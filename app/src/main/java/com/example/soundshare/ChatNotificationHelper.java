@@ -79,7 +79,7 @@ public class ChatNotificationHelper {
             channel.enableVibration(true);
             channel.setVibrationPattern(new long[]{0, 300, 150, 300});
             channel.enableLights(true);
-            channel.setLightColor(0xFF42A5F5);
+            channel.setLightColor(0xFFF9BC60);
             channel.setShowBadge(true);
             channel.setSound(soundUri, audioAttr);
             channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
@@ -185,8 +185,8 @@ public class ChatNotificationHelper {
                             .setAutoCancel(true)
                             .setSound(soundUri)
                             .setVibrate(new long[]{0, 300, 150, 300})
-                            .setLights(0xFF42A5F5, 500, 500)
-                            .setColor(0xFF42A5F5)
+                            .setLights(0xFFF9BC60, 500, 500)
+                            .setColor(0xFF00473E)
                             .setNumber(unreadCount)
                             .setTicker("💬 " + sender + ": " + message)
                             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

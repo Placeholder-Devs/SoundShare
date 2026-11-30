@@ -287,9 +287,10 @@ public class ReceiveFragment extends Fragment {
         animateSlideUp(statsCard, 0);
         animateSlideUp(chatCard, 100);
 
-        btnReceive.setText("Stop Receiving");
-        btnReceive.setBackgroundTintList(
-                ContextCompat.getColorStateList(requireContext(), R.color.accent_red));
+        btnReceive.setText("Stop receiving");
+        btnReceive.setBackgroundTintList(null);
+        btnReceive.setBackgroundResource(R.drawable.bg_button_red);
+        btnReceive.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_alert_text));
         ipInput.setEnabled(false);
         tvSampleRate.setText("—");
         tvFormat.setText("—");
@@ -335,9 +336,10 @@ public class ReceiveFragment extends Fragment {
             ivReceiveAlbumArt.setPadding(16, 16, 16, 16);
         }
 
-        btnReceive.setText("Start Receiving");
-        btnReceive.setBackgroundTintList(
-                ContextCompat.getColorStateList(requireContext(), R.color.accent_green));
+        btnReceive.setText("Start receiving");
+        btnReceive.setBackgroundTintList(null);
+        btnReceive.setBackgroundResource(R.drawable.bg_button_green);
+        btnReceive.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_on_action));
         ipInput.setEnabled(true);
         updateDot(statusDot, R.color.accent_orange);
     }

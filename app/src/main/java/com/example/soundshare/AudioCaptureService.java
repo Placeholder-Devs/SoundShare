@@ -461,7 +461,7 @@ public class AudioCaptureService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setColor(0xFF34D399);
+                .setColor(0xFF00473E);
 
         if (currentAlbumArt != null) {
             builder.setLargeIcon(currentAlbumArt);

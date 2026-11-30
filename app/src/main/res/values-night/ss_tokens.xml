@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design tokens, DARK (Happy Hues palette #10, happyhues.co/palettes/10):
+         background #004643, headline #fffffe, paragraph #abd1c6, button #f9bc60 / #001e1d,
+         stroke #001e1d, tertiary #e16162. Derived steps are mixes of those colours. -->
+    <color name="ss_bg">#004643</color>
+    <color name="ss_surface">#0F514E</color>
+    <color name="ss_surface_2">#1F5C5A</color>
+    <color name="ss_deep">#003432</color>
+    <color name="ss_divider">#1B5C58</color>
+    <color name="ss_text">#FFFFFE</color>
+    <color name="ss_text_2">#ABD1C6</color>
+    <color name="ss_text_3">#6FA098</color>
+    <color name="ss_action">#F9BC60</color>
+    <color name="ss_on_action">#001E1D</color>
+    <color name="ss_stroke">#001E1D</color>
+    <color name="ss_alert">#E16162</color>
+    <color name="ss_alert_text">#F0A3A3</color>
+    <color name="ss_ok">#ABD1C6</color>
+    <color name="ss_warn">#F9BC60</color>
+    <color name="ss_warn_text">#F9BC60</color>
+    <color name="ss_ripple">#26FFFFFE</color>
+    <color name="ss_ripple_on_action">#29001E1D</color>
+    <color name="ss_scrim">#E6001E1D</color>
+</resources>

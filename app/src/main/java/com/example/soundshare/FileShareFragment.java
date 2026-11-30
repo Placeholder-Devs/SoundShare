@@ -333,14 +333,14 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         currentStereoMode = mode;
         if (btnStereoBoth == null || btnStereoLeft == null || btnStereoRight == null) return;
 
-        btnStereoBoth.setBackgroundResource(mode == 0 ? R.drawable.bg_button_green : R.drawable.bg_ip_card);
-        btnStereoBoth.setTextColor(mode == 0 ? Color.WHITE : Color.parseColor("#8A7A9A"));
-
-        btnStereoLeft.setBackgroundResource(mode == 1 ? R.drawable.bg_button_blue : R.drawable.bg_ip_card);
-        btnStereoLeft.setTextColor(mode == 1 ? Color.WHITE : Color.parseColor("#8A7A9A"));
-
-        btnStereoRight.setBackgroundResource(mode == 2 ? R.drawable.bg_button_blue : R.drawable.bg_ip_card);
-        btnStereoRight.setTextColor(mode == 2 ? Color.WHITE : Color.parseColor("#8A7A9A"));
+        // Selected speaker mode = filled; the others are quiet outlines.
+        Button[] keys = {btnStereoBoth, btnStereoLeft, btnStereoRight};
+        for (int i = 0; i < keys.length; i++) {
+            boolean on = i == mode;
+            keys[i].setBackgroundResource(on ? R.drawable.bg_button_green : R.drawable.bg_button_blue);
+            keys[i].setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(),
+                    on ? R.color.ss_on_action : R.color.ss_text));
+        }
 
         if (callback != null) callback.onStereoModeChanged(mode);
     }
@@ -389,7 +389,7 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
             queueCard.setVisibility((items != null && !items.isEmpty()) ? View.VISIBLE : View.GONE);
         }
         if (tvQueueHeader != null && items != null) {
-            tvQueueHeader.setText("Playback Queue (" + items.size() + " tracks) - Drag to reorder");
+            tvQueueHeader.setText(items.size() == 1 ? "Queue, 1 song" : "Queue, " + items.size() + " songs");
         }
     }
 
@@ -638,7 +638,7 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
             ivPlaybackAlbumArt.setPadding(16, 16, 16, 16);
         }
         if (tvPlaybackTitle != null) tvPlaybackTitle.setText("--");
-        if (tvPlaybackArtist != null) tvPlaybackArtist.setText("Unknown Artist");
+        if (tvPlaybackArtist != null) tvPlaybackArtist.setText("Unknown artist");
 
         if (statusDot != null) {
             statusDot.setBackgroundResource(R.drawable.bg_status_dot_red);

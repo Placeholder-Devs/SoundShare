@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:textColor="#64748B"
+        android:textColor="@color/ss_text_3"
         android:textSize="14sp"
         android:lineSpacingExtra="3dp"
         android:text="Lyric Line" />

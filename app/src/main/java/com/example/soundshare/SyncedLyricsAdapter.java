@@ -52,12 +52,12 @@ public class SyncedLyricsAdapter extends RecyclerView.Adapter<SyncedLyricsAdapte
         holder.tvText.setText(item.text);
 
         if (position == activeIndex) {
-            holder.tvText.setTextColor(Color.WHITE);
+            holder.tvText.setTextColor(androidx.core.content.ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
             holder.tvText.setTextSize(16.5f);
             holder.tvText.setTypeface(null, Typeface.BOLD);
             holder.tvText.setAlpha(1.0f);
         } else {
-            holder.tvText.setTextColor(Color.parseColor("#94A3B8"));
+            holder.tvText.setTextColor(androidx.core.content.ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_3));
             holder.tvText.setTextSize(14f);
             holder.tvText.setTypeface(null, Typeface.NORMAL);
             holder.tvText.setAlpha(0.6f);

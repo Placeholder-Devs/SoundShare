@@ -1,0 +1,9 @@
+# Android 16 KB page size (SPEC §17.4, §21). Owned by the Android agent.
+# NDK r28c+ already defaults to 16 KB; the explicit flag is still REQUIRED.
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+

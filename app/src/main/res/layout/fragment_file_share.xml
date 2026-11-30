@@ -26,17 +26,17 @@
             android:textSize="26sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:letterSpacing="-0.01"
             android:paddingBottom="4dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Share audio files and play in sync"
+            android:text="Every phone plays the same song, in sync"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
-            android:fontFamily="sans-serif-light"
+            android:fontFamily="@font/figtree_regular"
             android:paddingBottom="24dp" />
 
         <!-- ====== DEVICE IP CARD ====== -->
@@ -55,33 +55,30 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Your Device IP"
-                android:textSize="11sp"
+                android:text="This phone's address"
+                android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.06"
-                android:textAllCaps="true"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="8dp" />
 
             <TextView
                 android:id="@+id/tvDeviceIp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Loading..."
+                android:text="Loading…"
                 android:textSize="26sp"
                 android:textStyle="bold"
                 android:textColor="@color/accent_secondary"
-                android:fontFamily="sans-serif-light"
-                android:letterSpacing="0.04"
+                android:fontFamily="@font/figtree_regular"
                 android:paddingBottom="6dp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Tap to copy"
-                android:textSize="11sp"
+                android:textSize="13sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
         </LinearLayout>
 
         <!-- ====== CONNECT ZONE / PEER IP CARD ====== -->
@@ -97,12 +94,10 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Host / Peer IP Address"
-                android:textSize="11sp"
+                android:text="Host address"
+                android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.06"
-                android:textAllCaps="true"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="12dp" />
 
             <LinearLayout
@@ -125,8 +120,7 @@
                     android:imeOptions="actionGo"
                     android:background="@drawable/bg_input_field"
                     android:paddingHorizontal="16dp"
-                    android:fontFamily="sans-serif-light"
-                    android:letterSpacing="0.04"
+                    android:fontFamily="@font/figtree_regular"
                     android:autofillHints="" />
 
                 <Button
@@ -139,7 +133,7 @@
                     android:paddingHorizontal="16dp"
                     android:text="Scan"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/ss_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -159,15 +153,15 @@
                 android:layout_height="56dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
-                android:text="Host Session"
+                android:text="Host"
                 android:textSize="15sp"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/ss_on_action"
                 android:textAllCaps="false"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:background="@drawable/bg_button_green"
                 android:drawableStart="@drawable/ic_stream"
                 android:drawablePadding="10dp"
-                android:drawableTint="#FFFFFF"
+                android:drawableTint="@color/ss_on_action"
                 android:paddingHorizontal="16dp"
                 android:stateListAnimator="@null"
                 android:elevation="0dp" />
@@ -178,15 +172,15 @@
                 android:layout_height="56dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
-                android:text="Join Session"
+                android:text="Join"
                 android:textSize="15sp"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/ss_text"
                 android:textAllCaps="false"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:background="@drawable/bg_button_blue"
                 android:drawableStart="@drawable/ic_connect"
                 android:drawablePadding="10dp"
-                android:drawableTint="#FFFFFF"
+                android:drawableTint="@color/ss_text"
                 android:paddingHorizontal="16dp"
                 android:stateListAnimator="@null"
                 android:elevation="0dp" />
@@ -207,15 +201,15 @@
                 android:layout_height="56dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
-                android:text="Add Songs"
+                android:text="Add songs"
                 android:textSize="15sp"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/ss_text"
                 android:textAllCaps="false"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:background="@drawable/bg_button_orange"
                 android:drawableStart="@drawable/ic_nav_fileshare"
                 android:drawablePadding="10dp"
-                android:drawableTint="#FFFFFF"
+                android:drawableTint="@color/ss_text"
                 android:paddingHorizontal="16dp"
                 android:stateListAnimator="@null"
                 android:elevation="0dp" />
@@ -227,13 +221,13 @@
                 android:layout_marginStart="6dp"
                 android:text="Stop"
                 android:textSize="15sp"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/ss_alert_text"
                 android:textAllCaps="false"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:background="@drawable/bg_button_red"
                 android:drawableStart="@drawable/ic_stop"
                 android:drawablePadding="10dp"
-                android:drawableTint="#FFFFFF"
+                android:drawableTint="@color/ss_alert_text"
                 android:paddingHorizontal="20dp"
                 android:stateListAnimator="@null"
                 android:elevation="0dp" />
@@ -261,7 +255,7 @@
                 android:text="Idle"
                 android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
         </LinearLayout>
 
         <!-- ====== TRANSFER PROGRESS CARD ====== -->
@@ -285,12 +279,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="File Transfer"
-                    android:textSize="11sp"
+                    android:text="Copying songs"
+                    android:textSize="13sp"
                     android:textColor="@color/text_secondary"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.06"
-                    android:textAllCaps="true" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvTransferPercent"
@@ -300,7 +292,7 @@
                     android:textSize="13sp"
                     android:textStyle="bold"
                     android:textColor="@color/accent_cyan"
-                    android:fontFamily="sans-serif-light" />
+                    android:fontFamily="@font/figtree_regular" />
             </LinearLayout>
 
             <ProgressBar
@@ -325,10 +317,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Waiting..."
+                    android:text="Waiting…"
                     android:textSize="12sp"
                     android:textColor="@color/text_secondary"
-                    android:fontFamily="sans-serif-light" />
+                    android:fontFamily="@font/figtree_regular" />
 
                 <TextView
                     android:id="@+id/tvTransferSpeed"
@@ -338,80 +330,11 @@
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:textColor="@color/accent_cyan"
-                    android:fontFamily="sans-serif-light" />
+                    android:fontFamily="@font/figtree_regular" />
             </LinearLayout>
         </LinearLayout>
 
         <!-- ====== STEREO CHANNEL SELECTOR CARD ====== -->
-        <LinearLayout
-            android:id="@+id/stereoCard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_card_dark"
-            android:padding="18dp"
-            android:layout_marginBottom="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Speaker Channel Mode (Wireless Stereo)"
-                android:textSize="11sp"
-                android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.06"
-                android:textAllCaps="true"
-                android:paddingBottom="12dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnStereoBoth"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_button_green"
-                    android:stateListAnimator="@null"
-                    android:text="Stereo (L+R)"
-                    android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium" />
-
-                <Button
-                    android:id="@+id/btnStereoLeft"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:background="@drawable/bg_ip_card"
-                    android:stateListAnimator="@null"
-                    android:text="Left (L)"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium" />
-
-                <Button
-                    android:id="@+id/btnStereoRight"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:background="@drawable/bg_ip_card"
-                    android:stateListAnimator="@null"
-                    android:text="Right (R)"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium" />
-            </LinearLayout>
-        </LinearLayout>
-
         <!-- ====== NOW PLAYING / SYNC PLAYBACK CARD ====== -->
         <LinearLayout
             android:id="@+id/playbackCard"
@@ -426,12 +349,10 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Now Playing"
-                android:textSize="11sp"
+                android:text="Now playing"
+                android:textSize="13sp"
                 android:textColor="@color/accent_primary"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.06"
-                android:textAllCaps="true"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="14dp" />
 
             <!-- Large Hero Album Artwork with Synced Bottom Lyrics Overlay -->
@@ -446,7 +367,7 @@
                     android:layout_width="220dp"
                     android:layout_height="220dp"
                     app:cardCornerRadius="18dp"
-                    app:cardElevation="8dp"
+                    app:cardElevation="0dp"
                     app:cardBackgroundColor="@color/card_dark_elevated">
 
                     <FrameLayout
@@ -489,10 +410,10 @@
                                 android:gravity="center"
                                 android:maxLines="2"
                                 android:ellipsize="end"
-                                android:textColor="#FFFFFF"
+                                android:textColor="#FFFFFE"
                                 android:textSize="12.5sp"
                                 android:textStyle="bold"
-                                android:fontFamily="sans-serif-medium"
+                                android:fontFamily="@font/figtree_medium"
                                 android:shadowColor="#D0000000"
                                 android:shadowDx="0"
                                 android:shadowDy="2"
@@ -514,7 +435,7 @@
                     android:textColor="@color/text_primary"
                     android:textSize="18sp"
                     android:textStyle="bold"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvPlaybackArtist"
@@ -524,10 +445,10 @@
                     android:gravity="center"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="Unknown Artist"
+                    android:text="Unknown artist"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp"
-                    android:fontFamily="sans-serif-light" />
+                    android:fontFamily="@font/figtree_regular" />
 
                 <TextView
                     android:id="@+id/tvPlaybackDetailsBadge"
@@ -539,9 +460,10 @@
                     android:paddingVertical="4dp"
                     android:text="FLAC Lossless"
                     android:textColor="@color/accent_primary"
-                    android:textSize="11sp"
-                    android:fontFamily="monospace"
-                    android:textStyle="bold" />
+                    android:textSize="13sp"
+                    android:fontFamily="@font/figtree_medium"
+                    android:textStyle="bold"
+                    android:fontFeatureSettings="tnum"/>
             </LinearLayout>
 
             <SeekBar
@@ -568,7 +490,7 @@
                     android:text="0:00"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp"
-                    android:fontFamily="sans-serif-light" />
+                    android:fontFamily="@font/figtree_regular" />
 
                 <TextView
                     android:id="@+id/tvPlaybackDuration"
@@ -577,7 +499,7 @@
                     android:text="0:00"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp"
-                    android:fontFamily="sans-serif-light" />
+                    android:fontFamily="@font/figtree_regular" />
             </LinearLayout>
 
             <!-- Transport Controls -->
@@ -608,7 +530,8 @@
                     android:contentDescription="Play or Pause"
                     android:src="@drawable/ic_play"
                     android:scaleType="centerInside"
-                    android:padding="15dp" />
+                    android:padding="15dp"
+                    app:tint="@color/ss_on_action"/>
 
                 <ImageButton
                     android:id="@+id/btnSyncSkipFwd"
@@ -645,7 +568,7 @@
                         android:textAllCaps="false"
                         android:textColor="@color/accent_primary"
                         android:textSize="12sp"
-                        android:fontFamily="sans-serif-medium" />
+                        android:fontFamily="@font/figtree_medium" />
 
                     <Button
                         android:id="@+id/btnSaveCurrentTrack"
@@ -654,11 +577,11 @@
                         android:layout_marginStart="10dp"
                         android:background="@drawable/bg_ip_card"
                         android:paddingHorizontal="16dp"
-                        android:text="Save to Device"
+                        android:text="Save to this phone"
                         android:textAllCaps="false"
                         android:textColor="@color/accent_cyan"
                         android:textSize="12sp"
-                        android:fontFamily="sans-serif-medium" />
+                        android:fontFamily="@font/figtree_medium" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -683,20 +606,18 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Lyrics"
-                            android:textSize="11sp"
+                            android:textSize="13sp"
                             android:textColor="@color/text_secondary"
-                            android:fontFamily="sans-serif-medium"
-                            android:letterSpacing="0.06"
-                            android:textAllCaps="true" />
+                            android:fontFamily="@font/figtree_medium" />
 
                         <TextView
                             android:id="@+id/tvLyricsSource"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Fetching..."
+                            android:text="Fetching…"
                             android:textColor="@color/text_secondary"
-                            android:textSize="11sp"
-                            android:fontFamily="sans-serif-light" />
+                            android:textSize="13sp"
+                            android:fontFamily="@font/figtree_regular" />
                     </LinearLayout>
 
                     <!-- Time-Synchronized Lyrics List -->
@@ -722,11 +643,11 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_horizontal"
                             android:lineSpacingExtra="5dp"
-                            android:text="Loading lyrics..."
+                            android:text="Loading lyrics…"
                             android:textColor="@color/text_primary"
                             android:textIsSelectable="true"
                             android:textSize="14sp"
-                            android:fontFamily="sans-serif-light" />
+                            android:fontFamily="@font/figtree_regular" />
                     </androidx.core.widget.NestedScrollView>
                 </LinearLayout>
             </LinearLayout>
@@ -754,12 +675,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Playback Queue"
-                    android:textSize="11sp"
+                    android:text="Queue"
+                    android:textSize="13sp"
                     android:textColor="@color/text_secondary"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.06"
-                    android:textAllCaps="true" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <Button
                     android:id="@+id/btnAddQueueSongs"
@@ -768,11 +687,11 @@
                     android:background="@drawable/bg_button_orange"
                     android:stateListAnimator="@null"
                     android:paddingHorizontal="14dp"
-                    android:text="+ Add Audio"
+                    android:text="Add songs"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/ss_text"
                     android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
             </LinearLayout>
 
             <androidx.recyclerview.widget.RecyclerView
@@ -783,6 +702,73 @@
                 android:nestedScrollingEnabled="false"
                 android:overScrollMode="never" />
 
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/stereoCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card_dark"
+            android:padding="18dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="This phone plays"
+                android:textSize="13sp"
+                android:textColor="@color/text_secondary"
+                android:fontFamily="@font/figtree_medium"
+                android:paddingBottom="12dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnStereoBoth"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/bg_button_green"
+                    android:stateListAnimator="@null"
+                    android:text="Both"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ss_on_action"
+                    android:textSize="12sp"
+                    android:fontFamily="@font/figtree_medium" />
+
+                <Button
+                    android:id="@+id/btnStereoLeft"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="4dp"
+                    android:background="@drawable/bg_ip_card"
+                    android:stateListAnimator="@null"
+                    android:text="Left"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:fontFamily="@font/figtree_medium" />
+
+                <Button
+                    android:id="@+id/btnStereoRight"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/bg_ip_card"
+                    android:stateListAnimator="@null"
+                    android:text="Right"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:fontFamily="@font/figtree_medium" />
+            </LinearLayout>
         </LinearLayout>
 
     </LinearLayout>

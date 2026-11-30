@@ -2,6 +2,7 @@ package com.example.soundshare;
 
 import android.annotation.SuppressLint;
 import android.graphics.Color;
+import androidx.core.content.ContextCompat;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -141,16 +142,16 @@ public class FileQueueAdapter extends RecyclerView.Adapter<FileQueueAdapter.View
 
         boolean isPlaying = (position == currentPlayingIndex);
         if (isPlaying) {
-            holder.tvTrackNumber.setTextColor(Color.parseColor("#50E3C2")); // Cyan
-            holder.tvQueueTitle.setTextColor(Color.parseColor("#50E3C2"));
+            holder.tvTrackNumber.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
+            holder.tvQueueTitle.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
             holder.tvQueueStatus.setText("Playing");
-            holder.tvQueueStatus.setTextColor(Color.parseColor("#50E3C2"));
+            holder.tvQueueStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
             holder.tvQueueStatus.setVisibility(View.VISIBLE);
         } else {
-            holder.tvTrackNumber.setTextColor(Color.parseColor("#9D00FF"));
-            holder.tvQueueTitle.setTextColor(Color.parseColor("#F0E8F5"));
+            holder.tvTrackNumber.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_3));
+            holder.tvQueueTitle.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
             holder.tvQueueStatus.setText(item.isReady() ? "Ready" : "Syncing");
-            holder.tvQueueStatus.setTextColor(item.isReady() ? Color.parseColor("#8A7A9A") : Color.parseColor("#FF8800"));
+            holder.tvQueueStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), item.isReady() ? R.color.ss_text_2 : R.color.ss_warn_text));
             holder.tvQueueStatus.setVisibility(View.VISIBLE);
         }
 

@@ -229,8 +229,8 @@ public class SettingsFragment extends Fragment {
                     }
                 } else {
                     // Not saved: the last valid port stays in effect.
-                    etCustomPort.setError("Use 1025–65535. Ports 5001–5007 are reserved by "
-                            + "SoundShare (ping, chat, duplex, file share, sync, discovery). "
+                    etCustomPort.setError("Use 1025–65535. Ports 5001–5007 and 5010–5015 are reserved by "
+                            + "SoundShare (ping, chat, duplex, discovery, 5.1 surround, file share sync). "
                             + "Default: " + DEFAULT_STREAM_PORT);
                 }
             }

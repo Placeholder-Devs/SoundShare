@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Primary action button — vivid purple gradient -->
+<!-- Primary action: solid button colour, its own text colour (ss_on_action). -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#309D00FF">
+    android:color="@color/ss_ripple_on_action">
     <item>
         <shape android:shape="rectangle">
-            <gradient
-                android:angle="135"
-                android:startColor="#7A00CC"
-                android:endColor="#9D00FF"
-                android:type="linear" />
-            <corners android:radius="24dp" />
+            <solid android:color="@color/ss_action" />
+            <corners android:radius="14dp" />
         </shape>
     </item>
 </ripple>

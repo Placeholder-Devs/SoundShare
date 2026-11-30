@@ -774,6 +774,22 @@ public class MainActivity extends AppCompatActivity
             bottomNav.setSelectedItemId(navId);
         }
 
+        // 5.1 Surround entry row above the divider; not a BottomNavigationView item (SPEC §1.3).
+        android.widget.LinearLayout root = (android.widget.LinearLayout) bottomNav.getParent();
+        TextView surroundRow = new TextView(this);
+        surroundRow.setText("5.1 Surround");
+        surroundRow.setTextColor(ContextCompat.getColor(this, R.color.ss_text));
+        surroundRow.setTextSize(14);
+        surroundRow.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.figtree_semibold));
+        surroundRow.setBackgroundColor(ContextCompat.getColor(this, R.color.ss_surface));
+        surroundRow.setGravity(android.view.Gravity.CENTER);
+        surroundRow.setOnClickListener(v -> {
+            String other = activeOtherMode("Surround");
+            if (other != null) { Toast.makeText(this, modeBusyMessage(other), Toast.LENGTH_SHORT).show(); return; }
+            startActivity(new Intent(this, com.example.soundshare.surround.SurroundActivity.class));
+        });
+        root.addView(surroundRow, root.indexOfChild(bottomNav) - 1, new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, Math.round(40 * getResources().getDisplayMetrics().density)));
         // Track Wi-Fi/Ethernet LAN network for socket binding and IP display (FIX_PLAN #2, M3).
         registerLanNetworkCallback();
 
@@ -995,6 +1011,7 @@ public class MainActivity extends AppCompatActivity
         if (!"Receive".equals(self) && (isReceiving.get() || currentReceiveSession.get() != null)) return "Receive";
         if (!"Duplex".equals(self) && isDuplexActive.get()) return "Duplex";
         if (!"File Share".equals(self) && isFileShareActive.get()) return "File Share";
+        if (!"Surround".equals(self) && com.example.soundshare.surround.SurroundService.isActive()) return "Surround";
         return null;
     }
 
@@ -4925,35 +4942,42 @@ public class MainActivity extends AppCompatActivity
     // ==================== FILE SHARE & SYNC PLAY ==============================
     // ==========================================================================
 
-    static class FileSharePeer {
-        final Socket socket;
-        final DataInputStream dis;
-        final DataOutputStream dos;
-        final String ip;
-        volatile long clockOffset = 0;
-        /**
-         * Set when the peer sends SYNC_INIT_REQ (clock calibration finished). Until then host
-         * broadcasts skip it, so a pulse/queue frame can't land inside the joiner's
-         * SYNC_CLOCK_RSP reads (FIX_PLAN #26). INIT sends the full queue snapshot anyway.
-         */
-        volatile boolean initialized = false;
+    // Phase 4 (FILESHARE_SYNC_SPEC, user decision 2026-11-30): File Share runs on the Rust sync
+    // engine (fileshare.FileShareController): SPAKE2 pairing code, encrypted TCP 5014 / UDP 5015,
+    // one host timeline played by every phone in stereo through a drift PLL. The old TCP 5006
+    // protocol, its wall-clock offset and the MediaPlayer speed nudging are gone (new protocol
+    // only). UDP 5007 discovery is unchanged.
+    private com.example.soundshare.fileshare.FileShareController fs2;
 
-        FileSharePeer(Socket socket, DataInputStream dis, DataOutputStream dos, String ip) {
-            this.socket = socket;
-            this.dis = dis;
-            this.dos = dos;
-            this.ip = ip;
-        }
+    private final com.example.soundshare.fileshare.FileShareController.Ui fs2Ui =
+            new com.example.soundshare.fileshare.FileShareController.Ui() {
+                @Override
+                public FileShareFragment fileShareFragment() {
+                    return fileShareFragment;
+                }
 
-        void close() {
-            try { socket.close(); } catch (Exception ignored) {}
-        }
-    }
+                @Override
+                public FileShareNotificationHelper fileShareNotifications() {
+                    return fileShareNotifHelper;
+                }
 
-    private final List<FileSharePeer> connectedFileSharePeers = new CopyOnWriteArrayList<>();
+                @Override
+                public String deviceIp() {
+                    return getDeviceIp();
+                }
+
+                @Override
+                public void onFileShareSessionEnded() {
+                    if (isFileShareActive.get()) stopFileShare();
+                }
+            };
 
     @Override
     public void onPickAndAddSongs() {
+        if (fs2 == null) {
+            Toast.makeText(this, "Host or join a session first", Toast.LENGTH_SHORT).show();
+            return;
+        }
         multipleFilePickerLauncher.launch("audio/*");
     }
 
@@ -4964,13 +4988,19 @@ public class MainActivity extends AppCompatActivity
             Toast.makeText(this, modeBusyMessage(other), Toast.LENGTH_SHORT).show();
             return;
         }
+        com.example.soundshare.fileshare.FileShareController c =
+                new com.example.soundshare.fileshare.FileShareController(this, fs2Ui, true);
         isFileShareHost = true;
         isFileShareActive.set(true);
-        connectedFileSharePeers.clear();
+        fs2 = c;
+        if (!c.start(null, null)) {
+            fs2 = null;
+            isFileShareActive.set(false);
+            return;
+        }
         fileShareFragment.showConnectedUI();
-        fileShareFragment.setStatus("Host waiting for receivers on port " + SYNC_CTRL_PORT + "...");
+        fileShareFragment.setStatus("Hosting. Other phones join with the code shown above.");
         startUniversalDiscoveryServer("FILE");
-        startSyncControlServer();
         startFileShareService();               // user tap → foreground start allowed (FIX_PLAN #14)
         BatteryOptHelper.maybeShowHint(this);  // FIX_PLAN #31
     }
@@ -4982,12 +5012,47 @@ public class MainActivity extends AppCompatActivity
             Toast.makeText(this, modeBusyMessage(other), Toast.LENGTH_SHORT).show();
             return;
         }
+        if (ip == null || ip.trim().isEmpty()) {
+            Toast.makeText(this, "Enter the host's IP or tap Scan", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // The host's screen shows a 6-digit code; it proves this phone may join (SPAKE2).
+        final EditText codeInput = new EditText(this);
+        codeInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        codeInput.setHint("6-digit code");
+        codeInput.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.LengthFilter(6)});
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Join " + ip.trim())
+                .setMessage("Enter the code shown on the host phone.")
+                .setView(codeInput)
+                .setPositiveButton("Join", (d, w) -> {
+                    String code = codeInput.getText().toString().trim();
+                    if (code.length() != 6) {
+                        Toast.makeText(this, "The code has 6 digits", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    startFileShareJoin(ip.trim(), code);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void startFileShareJoin(String ip, String code) {
+        if (activeOtherMode("File Share") != null || isFileShareActive.get()) return;
+        com.example.soundshare.fileshare.FileShareController c =
+                new com.example.soundshare.fileshare.FileShareController(this, fs2Ui, false);
         isFileShareHost = false;
         isFileShareActive.set(true);
         connectedPeerIp = ip;
+        fs2 = c;
+        if (!c.start(ip, code)) {
+            fs2 = null;
+            isFileShareActive.set(false);
+            return;
+        }
         fileShareFragment.showConnectedUI();
         fileShareFragment.setStatus("Connecting to host " + ip + "...");
-        startSyncControlClient(ip);
         startFileShareService();               // user tap → foreground start allowed (FIX_PLAN #14)
         BatteryOptHelper.maybeShowHint(this);  // FIX_PLAN #31
     }
@@ -5000,218 +5065,54 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void onStereoModeChanged(int mode) {
         currentStereoMode = mode;
-        applyStereoVolume();
-    }
-
-    private void applyStereoVolume() {
-        if (syncMediaPlayer == null) return;
-        try {
-            if (currentStereoMode == 0) {
-                syncMediaPlayer.setVolume(1.0f, 1.0f); // Both Left & Right
-            } else if (currentStereoMode == 1) {
-                syncMediaPlayer.setVolume(1.0f, 0.0f); // Left Channel Speaker only
-            } else if (currentStereoMode == 2) {
-                syncMediaPlayer.setVolume(0.0f, 1.0f); // Right Channel Speaker only
-            }
-        } catch (Exception ignored) {}
+        if (fs2 != null) fs2.setStereoMode(mode);
     }
 
     @Override
     public void onSyncPlayPause() {
-        if (syncMediaPlayer == null) {
-            if (!fileShareQueue.isEmpty()) {
-                int targetIndex = currentPlayingQueueIndex >= 0 ? currentPlayingQueueIndex : 0;
-                changeAndPlayTrack(targetIndex);
-            }
-            return;
-        }
-
-        boolean playing;
-        try {
-            playing = syncMediaPlayer.isPlaying();
-        } catch (Exception e) {
-            playing = isSyncPlaying.get();
-        }
-
-        if (playing) {
-            int pos = 0;
-            try { pos = syncMediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
-            long pauseAt;
-            if (isFileShareHost) {
-                pauseAt = System.currentTimeMillis() + 60;
-                broadcastSyncCommand(SYNC_PAUSE_CMD, pos, pauseAt, null);
-                pauseLocalAt(pos, pauseAt);
-            } else {
-                long localPauseAt = System.currentTimeMillis() + 60;
-                pauseAt = localPauseAt + clockOffset;
-                sendSyncCommand(SYNC_PAUSE_CMD, pos, pauseAt);
-                pauseLocalAt(pos, localPauseAt);
-            }
-        } else {
-            int pos = 0;
-            try { pos = syncMediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
-            long playAt;
-            if (isFileShareHost) {
-                playAt = System.currentTimeMillis() + 450;
-                broadcastSyncCommand(SYNC_PLAY, pos, playAt, null);
-                scheduleLocalPlay(pos, playAt);
-            } else {
-                long localPlayAt = System.currentTimeMillis() + 450;
-                playAt = localPlayAt + clockOffset;
-                sendSyncCommand(SYNC_PLAY, pos, playAt);
-                scheduleLocalPlay(pos, localPlayAt);
-            }
-        }
+        if (fs2 != null) fs2.playPause();
     }
 
     @Override
     public void onSyncSeek(int positionMs) {
-        if (syncMediaPlayer == null) return;
-        boolean wasPlaying = false;
-        try {
-            wasPlaying = syncMediaPlayer.isPlaying() || isSyncPlaying.get();
-        } catch (Exception ignored) {
-            wasPlaying = isSyncPlaying.get();
-        }
-
-        if (wasPlaying) {
-            long playAt;
-            if (isFileShareHost) {
-                playAt = System.currentTimeMillis() + 450;
-                broadcastSyncCommand(SYNC_SEEK, positionMs, playAt, null);
-                scheduleLocalPlay(positionMs, playAt);
-            } else {
-                long localPlayAt = System.currentTimeMillis() + 450;
-                playAt = localPlayAt + clockOffset;
-                sendSyncCommand(SYNC_SEEK, positionMs, playAt);
-                scheduleLocalPlay(positionMs, localPlayAt);
-            }
-        } else {
-            try { syncMediaPlayer.seekTo(positionMs); } catch (Exception ignored) {}
-            long pauseAt;
-            if (isFileShareHost) {
-                pauseAt = System.currentTimeMillis() + 40;
-                broadcastSyncCommand(SYNC_PAUSE_CMD, positionMs, pauseAt, null);
-                pauseLocalAt(positionMs, pauseAt);
-            } else {
-                long localPauseAt = System.currentTimeMillis() + 40;
-                pauseAt = localPauseAt + clockOffset;
-                sendSyncCommand(SYNC_PAUSE_CMD, positionMs, pauseAt);
-                pauseLocalAt(positionMs, localPauseAt);
-            }
-        }
+        if (fs2 != null) fs2.seek(positionMs);
     }
 
     @Override
     public void onSyncSkipNext() {
-        if (fileShareQueue.isEmpty()) return;
-        int nextIndex = currentPlayingQueueIndex + 1;
-        if (nextIndex >= fileShareQueue.size()) nextIndex = 0;
-        changeAndPlayTrack(nextIndex);
+        if (fs2 != null) fs2.next();
     }
 
     @Override
     public void onSyncSkipPrev() {
-        if (fileShareQueue.isEmpty()) return;
-        if (syncMediaPlayer != null && syncMediaPlayer.getCurrentPosition() > 3000) {
-            onSyncSeek(0);
-            return;
-        }
-        int prevIndex = currentPlayingQueueIndex - 1;
-        if (prevIndex < 0) prevIndex = fileShareQueue.size() - 1;
-        changeAndPlayTrack(prevIndex);
+        if (fs2 != null) fs2.prev();
     }
 
     @Override
     public void onTrackSelected(int position, FileQueueItem item) {
-        changeAndPlayTrack(position);
+        if (fs2 != null) fs2.select(position);
     }
 
     @Override
     public void onTrackRemoved(int position, FileQueueItem item) {
-        if (position >= 0 && position < fileShareQueue.size()) {
-            fileShareQueue.remove(position);
-            fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-
-            if (isFileShareHost) {
-                broadcastQueueRemove(item.getId(), null);
-            } else if (syncControlOut != null) {
-                new Thread(() -> {
-                    try {
-                        DataOutputStream out = syncControlOut;
-                        if (out != null) {
-                            synchronized (out) {
-                                out.writeByte(SYNC_QUEUE_REMOVE);
-                                byte[] idBytes = item.getId().getBytes(StandardCharsets.UTF_8);
-                                out.writeShort(idBytes.length);
-                                out.write(idBytes);
-                                out.flush();
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                }, "SyncQueueRemove").start();
-            }
-
-            if (currentPlayingQueueIndex == position) {
-                if (!fileShareQueue.isEmpty()) {
-                    int nextIdx = Math.min(position, fileShareQueue.size() - 1);
-                    changeAndPlayTrack(nextIdx);
-                } else {
-                    stopPlayback();
-                }
-            } else if (currentPlayingQueueIndex > position) {
-                currentPlayingQueueIndex--;
-                fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-            }
-        }
+        if (fs2 != null) fs2.remove(position);
     }
 
     @Override
     public void onTrackMoved(int fromPosition, int toPosition) {
-        if (fromPosition < 0 || fromPosition >= fileShareQueue.size() ||
-            toPosition < 0 || toPosition >= fileShareQueue.size()) return;
-
-        FileQueueItem movedItem = fileShareQueue.remove(fromPosition);
-        fileShareQueue.add(toPosition, movedItem);
-
-        if (currentPlayingQueueIndex == fromPosition) {
-            currentPlayingQueueIndex = toPosition;
-        } else if (fromPosition < currentPlayingQueueIndex && toPosition >= currentPlayingQueueIndex) {
-            currentPlayingQueueIndex--;
-        } else if (fromPosition > currentPlayingQueueIndex && toPosition <= currentPlayingQueueIndex) {
-            currentPlayingQueueIndex++;
-        }
-
-        fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-
-        if (isFileShareHost) {
-            broadcastQueueReorder(fromPosition, toPosition, null);
-        } else if (syncControlOut != null) {
-            new Thread(() -> {
-                try {
-                    DataOutputStream out = syncControlOut;
-                    if (out != null) {
-                        synchronized (out) {
-                            out.writeByte(SYNC_QUEUE_REORDER);
-                            out.writeInt(fromPosition);
-                            out.writeInt(toPosition);
-                            out.flush();
-                        }
-                    }
-                } catch (Exception ignored) {}
-            }, "SyncQueueReorder").start();
-        }
+        if (fs2 != null) fs2.move(fromPosition, toPosition);
     }
 
     @Override
     public void onSaveCurrentTrack() {
-        if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex < fileShareQueue.size()) {
-            FileQueueItem item = fileShareQueue.get(currentPlayingQueueIndex);
+        FileQueueItem item = fs2 != null ? fs2.currentItem() : null;
+        if (item != null) {
             saveAudioTrackToLocal(item);
         } else {
             Toast.makeText(this, "No track is currently playing", Toast.LENGTH_SHORT).show();
         }
     }
+
 
     @Override
     public void onTrackDownload(int position, FileQueueItem item) {
@@ -5294,1891 +5195,41 @@ public class MainActivity extends AppCompatActivity
         }, "SaveAudioTrackThread").start();
     }
 
-    private void changeAndPlayTrack(int index) {
-        if (index < 0 || index >= fileShareQueue.size()) return;
-        FileQueueItem item = fileShareQueue.get(index);
-
-        // Check if track is available locally on this device
-        if (item.getLocalUri() == null && item.getLocalFilePath() == null) {
-            pendingPlayIndex = index;
-            mainHandler.post(() -> {
-                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                    fileShareFragment.setStatus("Downloading " + item.getFileName() + "... Will play when ready");
-                }
-            });
-            return;
-        }
-
-        // If on Host with connected peers, ensure the file is transferred before triggering play
-        if (isFileShareHost && !connectedFileSharePeers.isEmpty() && !item.isReady()) {
-            pendingPlayIndex = index;
-            mainHandler.post(() -> {
-                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                    fileShareFragment.setStatus("Uploading " + item.getFileName() + "... Will play when transfer completes");
-                }
-            });
-            return;
-        }
-
-        pendingPlayIndex = -1;
-        long playAt;
-        if (isFileShareHost) {
-            playAt = System.currentTimeMillis() + 750;
-            broadcastTrackChange(index, playAt, null);
-            playQueueTrack(index, playAt);
-        } else {
-            long localPlayAt = System.currentTimeMillis() + 750;
-            playAt = localPlayAt + clockOffset;
-            sendTrackChange(index, playAt);
-            playQueueTrack(index, localPlayAt);
-        }
-    }
-
-    private void sendTrackChange(int index, long playAt) {
-        new Thread(() -> {
-            try {
-                DataOutputStream out = syncControlOut;
-                if (out != null) {
-                    synchronized (out) {
-                        out.writeByte(SYNC_TRACK_CHANGE);
-                        out.writeInt(index);
-                        out.writeLong(playAt);
-                        out.flush();
-                    }
-                }
-            } catch (Exception ignored) {}
-        }, "SyncTrackChange").start();
-    }
 
     // ---------- MULTI-FILE PICKER HANDLER ----------
 
     private void handlePickedMultipleFiles(List<android.net.Uri> uris) {
-        // Size probing may copy the file to cache (FIX_PLAN #27): keep that off the UI thread.
-        // Everything below already posts its UI work to mainHandler, and changeAndPlayTrack
-        // is also invoked from network threads elsewhere.
+        // Metadata, size probing and hashing do I/O: keep it off the UI thread.
+        final com.example.soundshare.fileshare.FileShareController c = fs2;
+        if (c == null) {
+            Toast.makeText(this, "Host or join a session first", Toast.LENGTH_SHORT).show();
+            return;
+        }
         final List<android.net.Uri> picked = new ArrayList<>(uris);
-        new Thread(() -> handlePickedMultipleFilesBlocking(picked), "PickedFiles").start();
+        new Thread(() -> c.addUrisBlocking(picked), "PickedFiles").start();
     }
-
-    private void handlePickedMultipleFilesBlocking(List<android.net.Uri> uris) {
-        for (android.net.Uri uri : uris) {
-            String name = "Audio Track";
-            long size = 0;
-            android.database.Cursor cursor = null;
-            try {
-                cursor = getContentResolver().query(uri, null, null, null, null);
-                if (cursor != null && cursor.moveToFirst()) {
-                    int nameIdx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-                    int sizeIdx = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE);
-                    if (nameIdx >= 0 && cursor.getString(nameIdx) != null) name = cursor.getString(nameIdx);
-                    if (sizeIdx >= 0) size = cursor.getLong(sizeIdx);
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Picked file query failed: " + e.getMessage());
-            } finally {
-                if (cursor != null) cursor.close();
-            }
-
-            // FIX_PLAN #27: OpenableColumns.SIZE is 0/unknown/stale for many providers, and it is
-            // the length announced on the wire. Use the real length; if the provider can't tell,
-            // copy to cache and send that file instead.
-            String trackIdEarly = String.valueOf(System.currentTimeMillis()) + "_" + (int)(Math.random() * 10000);
-            android.net.Uri sourceUri = uri;
-            String sourcePath = null;
-            long realSize = queryAssetLength(uri);
-            if (realSize > 0) {
-                size = realSize;
-            } else {
-                File copy = copyUriToCache(uri, "fileshare_src_" + NetUtils.sanitizeFileName(trackIdEarly)
-                        + "_" + NetUtils.sanitizeFileName(name));
-                if (copy != null && copy.length() > 0) {
-                    sourceUri = null;
-                    sourcePath = copy.getAbsolutePath();
-                    size = copy.length();
-                }
-            }
-
-            String mimeType = getContentResolver().getType(uri);
-            if (mimeType == null) mimeType = "audio/*";
-
-            int durMs = 0;
-            String durationStr = "";
-            String artist = "Unknown Artist";
-            String album = "";
-            try {
-                MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-                mmr.setDataSource(this, uri);
-                String art = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
-                if (art != null && !art.isEmpty()) artist = art;
-                String alb = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
-                if (alb != null && !alb.isEmpty()) album = alb;
-                String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-                if (durStr != null) {
-                    durMs = Integer.parseInt(durStr);
-                    long min = (durMs / 1000) / 60;
-                    long sec = (durMs / 1000) % 60;
-                    durationStr = String.format(Locale.US, "%d:%02d", min, sec);
-                }
-                mmr.release();
-            } catch (Exception ignored) {}
-
-            String formatDesc = getAudioFormatDescription(name, mimeType);
-            String trackId = trackIdEarly;
-
-            FileQueueItem queueItem = new FileQueueItem(
-                    trackId, name, artist, album, size, mimeType, durMs, durationStr, formatDesc,
-                    sourceUri, sourcePath, true);
-
-            fileShareQueue.add(queueItem);
-
-            if (isFileShareHost) {
-                broadcastQueueAdd(queueItem, null);
-                transferTrackToAllPeers(queueItem);
-            } else if (syncControlOut != null) {
-                sendQueueAddOverStream(syncControlOut, queueItem);
-                transferTrackToPeer(queueItem);
-            }
-        }
-
-        mainHandler.post(() -> {
-            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                fileShareFragment.setStatus("Added " + uris.size() + " track(s) to queue");
-            }
-        });
-
-        if (currentPlayingQueueIndex == -1 && !fileShareQueue.isEmpty()) {
-            if (isFileShareHost && connectedFileSharePeers.isEmpty()) {
-                changeAndPlayTrack(0);
-            } else {
-                pendingPlayIndex = 0;
-                mainHandler.post(() -> {
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.setStatus("Uploading audio... Playback will start when ready");
-                    }
-                });
-            }
-        }
-    }
-
-    /** Real byte length of a content Uri, or -1 when the provider can't tell (FIX_PLAN #27). */
-    private long queryAssetLength(android.net.Uri uri) {
-        try (android.content.res.AssetFileDescriptor afd =
-                     getContentResolver().openAssetFileDescriptor(uri, "r")) {
-            if (afd == null) return -1;
-            long len = afd.getLength();
-            if (len == android.content.res.AssetFileDescriptor.UNKNOWN_LENGTH || len <= 0) {
-                // UNKNOWN_LENGTH = "to end of file": a plain file descriptor may still know it.
-                long st = afd.getParcelFileDescriptor() != null
-                        ? afd.getParcelFileDescriptor().getStatSize() - afd.getStartOffset() : -1;
-                return st > 0 ? st : -1;
-            }
-            return len;
-        } catch (Exception e) {
-            Log.w(TAG, "openAssetFileDescriptor failed: " + e.getMessage());
-            return -1;
-        }
-    }
-
-    /** Copies a content Uri into the cache dir; returns null on failure. {@code fileName} must be sanitized. */
-    private File copyUriToCache(android.net.Uri uri, String fileName) {
-        File out = new File(getCacheDir(), fileName);
-        try (InputStream in = getContentResolver().openInputStream(uri);
-             FileOutputStream fos = new FileOutputStream(out)) {
-            if (in == null) throw new IOException("openInputStream returned null");
-            byte[] buf = new byte[64 * 1024];
-            int r;
-            while ((r = in.read(buf)) != -1) fos.write(buf, 0, r);
-            return out;
-        } catch (Exception e) {
-            Log.w(TAG, "Copy to cache failed: " + e.getMessage());
-            //noinspection ResultOfMethodCallIgnored
-            out.delete();
-            return null;
-        }
-    }
-
-    /** Opens the bytes to transfer for a queue item: its content Uri, else its local file; null if neither. */
-    private InputStream openTransferSource(FileQueueItem item) throws IOException {
-        if (item.getLocalUri() != null) return getContentResolver().openInputStream(item.getLocalUri());
-        if (item.getLocalFilePath() != null) return new FileInputStream(item.getLocalFilePath());
-        return null;
-    }
-
-    private void sendQueueAddOverStream(DataOutputStream out, FileQueueItem item) {
-        new Thread(() -> {
-            try {
-                if (out != null) {
-                    synchronized (out) {
-                        out.writeByte(SYNC_QUEUE_ADD);
-                        byte[] idBytes = item.getId().getBytes(StandardCharsets.UTF_8);
-                        out.writeShort(idBytes.length);
-                        out.write(idBytes);
-
-                        byte[] nameBytes = item.getFileName().getBytes(StandardCharsets.UTF_8);
-                        out.writeShort(nameBytes.length);
-                        out.write(nameBytes);
-
-                        byte[] artistBytes = item.getArtist().getBytes(StandardCharsets.UTF_8);
-                        out.writeShort(artistBytes.length);
-                        out.write(artistBytes);
-
-                        byte[] albumBytes = item.getAlbum().getBytes(StandardCharsets.UTF_8);
-                        out.writeShort(albumBytes.length);
-                        out.write(albumBytes);
-
-                        out.writeLong(item.getFileSize());
-
-                        byte[] mimeBytes = item.getMimeType().getBytes(StandardCharsets.UTF_8);
-                        out.writeShort(mimeBytes.length);
-                        out.write(mimeBytes);
-
-                        out.writeInt(item.getDurationMs());
-
-                        byte[] durBytes = item.getDurationStr().getBytes(StandardCharsets.UTF_8);
-                        out.writeShort(durBytes.length);
-                        out.write(durBytes);
-
-                        byte[] fmtBytes = item.getFormatDesc().getBytes(StandardCharsets.UTF_8);
-                        out.writeShort(fmtBytes.length);
-                        out.write(fmtBytes);
-
-                        out.flush();
-                    }
-                }
-            } catch (Exception ignored) {}
-        }, "SendQueueAdd").start();
-    }
-
-    // ---------- MULTI-RECEIVER BROADCAST METHODS (HOST) ----------
-
-    private void broadcastSyncCommand(byte cmd, long position, long playAt, FileSharePeer excludePeer) {
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            if (excludePeer != null && peer == excludePeer) continue;
-            if (!peer.initialized) continue;   // still calibrating (FIX_PLAN #26)
-            new Thread(() -> {
-                try {
-                    synchronized (peer.dos) {
-                        peer.dos.writeByte(cmd);
-                        peer.dos.writeLong(position);
-                        if (cmd == SYNC_PLAY || cmd == SYNC_SEEK || cmd == SYNC_PAUSE_CMD) {
-                            peer.dos.writeLong(playAt);
-                        }
-                        peer.dos.flush();
-                    }
-                } catch (Exception e) {
-                    removeFileSharePeer(peer);
-                }
-            }, "BroadcastSyncCmd").start();
-        }
-    }
-
-    private void broadcastSyncPulse(int index, long pos, long hostTime) {
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            if (!peer.initialized) continue;   // still calibrating (FIX_PLAN #26)
-            new Thread(() -> {
-                try {
-                    synchronized (peer.dos) {
-                        peer.dos.writeByte(SYNC_TIME_PULSE);
-                        peer.dos.writeInt(index);
-                        peer.dos.writeLong(pos);
-                        peer.dos.writeLong(hostTime);
-                        peer.dos.flush();
-                    }
-                } catch (Exception e) {
-                    removeFileSharePeer(peer);
-                }
-            }, "SyncPulse").start();
-        }
-    }
-
-    private void broadcastQueueAdd(FileQueueItem item, FileSharePeer excludePeer) {
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            if (peer == excludePeer) continue;
-            if (!peer.initialized) continue;   // INIT will send the full queue (FIX_PLAN #26)
-            sendQueueAddOverStream(peer.dos, item);
-        }
-    }
-
-    private void broadcastTrackChange(int index, long playAt, FileSharePeer excludePeer) {
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            if (peer == excludePeer) continue;
-            if (!peer.initialized) continue;   // INIT sends the current track (FIX_PLAN #26)
-            new Thread(() -> {
-                try {
-                    synchronized (peer.dos) {
-                        peer.dos.writeByte(SYNC_TRACK_CHANGE);
-                        peer.dos.writeInt(index);
-                        peer.dos.writeLong(playAt);
-                        peer.dos.flush();
-                    }
-                } catch (Exception e) {
-                    removeFileSharePeer(peer);
-                }
-            }, "BroadcastTrackChange").start();
-        }
-    }
-
-    private void broadcastQueueReorder(int fromPos, int toPos, FileSharePeer excludePeer) {
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            if (peer == excludePeer) continue;
-            if (!peer.initialized) continue;   // FIX_PLAN #26
-            new Thread(() -> {
-                try {
-                    synchronized (peer.dos) {
-                        peer.dos.writeByte(SYNC_QUEUE_REORDER);
-                        peer.dos.writeInt(fromPos);
-                        peer.dos.writeInt(toPos);
-                        peer.dos.flush();
-                    }
-                } catch (Exception e) {
-                    removeFileSharePeer(peer);
-                }
-            }, "BroadcastQueueReorder").start();
-        }
-    }
-
-    private void broadcastQueueRemove(String trackId, FileSharePeer excludePeer) {
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            if (peer == excludePeer) continue;
-            if (!peer.initialized) continue;   // FIX_PLAN #26
-            new Thread(() -> {
-                try {
-                    synchronized (peer.dos) {
-                        peer.dos.writeByte(SYNC_QUEUE_REMOVE);
-                        byte[] idBytes = trackId.getBytes(StandardCharsets.UTF_8);
-                        peer.dos.writeShort(idBytes.length);
-                        peer.dos.write(idBytes);
-                        peer.dos.flush();
-                    }
-                } catch (Exception e) {
-                    removeFileSharePeer(peer);
-                }
-            }, "BroadcastQueueRemove").start();
-        }
-    }
-
-    private void removeFileSharePeer(FileSharePeer peer) {
-        connectedFileSharePeers.remove(peer);
-        peer.close();
-        mainHandler.post(() -> {
-            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                fileShareFragment.setStatus("Host (" + connectedFileSharePeers.size() + " receiver(s) connected)");
-            }
-        });
-    }
-
-    // ---------- SYMMETRIC FILE TRANSFER ENGINE ----------
-
-    private void transferTrackToAllPeers(FileQueueItem item) {
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            // SYNC_FILE_INCOMING on the control stream would break calibration; INIT
-            // transfers every available track anyway (FIX_PLAN #26).
-            if (!peer.initialized) continue;
-            transferTrackToSpecificPeer(item, peer);
-        }
-    }
-
-    private void transferTrackToSpecificPeer(FileQueueItem item, FileSharePeer peer) {
-        new Thread(() -> transferTrackToSpecificPeerBlocking(item, peer), "PeerTrackSender").start();
-    }
-
-    private void transferAllAvailableTracksToPeer(FileSharePeer peer) {
-        new Thread(() -> {
-            List<FileQueueItem> queueSnapshot = new ArrayList<>(fileShareQueue);
-            if (queueSnapshot.isEmpty()) return;
-
-            // Prioritize the currently active playing track so late joiner starts playing immediately!
-            if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex < queueSnapshot.size()) {
-                FileQueueItem currentPlayingItem = queueSnapshot.get(currentPlayingQueueIndex);
-                if (currentPlayingItem.getLocalUri() != null || currentPlayingItem.getLocalFilePath() != null) {
-                    transferTrackToSpecificPeerBlocking(currentPlayingItem, peer);
-                }
-            }
-
-            // Transfer all remaining tracks
-            for (int i = 0; i < queueSnapshot.size(); i++) {
-                if (i == currentPlayingQueueIndex) continue; // already transferred first
-                if (!isFileShareActive.get() || peer.socket.isClosed() || !peer.socket.isConnected()) break;
-                FileQueueItem item = queueSnapshot.get(i);
-                if (item.getLocalUri() != null || item.getLocalFilePath() != null) {
-                    transferTrackToSpecificPeerBlocking(item, peer);
-                }
-            }
-        }, "PeerAllTracksSender-" + peer.ip).start();
-    }
-
-    private void transferTrackToSpecificPeerBlocking(FileQueueItem item, FileSharePeer peer) {
-        ServerSocket transferServer = null;
-        Socket transferClient = null;
-        try {
-            transferServer = new ServerSocket(0);
-            int dynamicPort = transferServer.getLocalPort();
-
-            DataOutputStream ctrlOut = peer.dos;
-            synchronized (ctrlOut) {
-                ctrlOut.writeByte(SYNC_FILE_INCOMING);
-                byte[] idBytes = item.getId().getBytes(StandardCharsets.UTF_8);
-                ctrlOut.writeShort(idBytes.length);
-                ctrlOut.write(idBytes);
-
-                byte[] nameBytes = item.getFileName().getBytes(StandardCharsets.UTF_8);
-                ctrlOut.writeShort(nameBytes.length);
-                ctrlOut.write(nameBytes);
-
-                ctrlOut.writeLong(item.getFileSize());
-
-                byte[] mimeBytes = item.getMimeType().getBytes(StandardCharsets.UTF_8);
-                ctrlOut.writeShort(mimeBytes.length);
-                ctrlOut.write(mimeBytes);
-
-                ctrlOut.writeInt(dynamicPort);
-                ctrlOut.flush();
-            }
-
-            mainHandler.post(() -> {
-                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                    fileShareFragment.showTransferProgress(true);
-                }
-            });
-
-            transferServer.setSoTimeout(15000);
-            transferClient = transferServer.accept();
-            transferClient.setTcpNoDelay(true);
-            transferClient.setSendBufferSize(65536);
-
-            DataOutputStream dos = new DataOutputStream(transferClient.getOutputStream());
-
-            dos.writeInt(FILE_SHARE_MAGIC);
-            byte[] idBytes = item.getId().getBytes(StandardCharsets.UTF_8);
-            dos.writeShort(idBytes.length);
-            dos.write(idBytes);
-            dos.writeLong(item.getFileSize());
-            dos.flush();
-
-            // try-with-resources: the stream no longer leaks on errors (FIX_PLAN #27)
-            try (InputStream fileIn = openTransferSource(item)) {
-            if (fileIn == null) return;
-
-            byte[] buffer = new byte[8192];
-            long sent = 0;
-            long lastUpdate = System.currentTimeMillis();
-            long lastSentForSpeed = 0;
-            long fileSize = item.getFileSize();
-
-            int read;
-            // Never send more than the size announced in the SSFD header.
-            while (sent < fileSize
-                    && (read = fileIn.read(buffer, 0, (int) Math.min(buffer.length, fileSize - sent))) != -1
-                    && isFileShareActive.get()) {
-                dos.write(buffer, 0, read);
-                sent += read;
-
-                long now = System.currentTimeMillis();
-                if (now - lastUpdate >= 200) {
-                    long elapsed = now - lastUpdate;
-                    long bytesSince = sent - lastSentForSpeed;
-                    double speedMBps = (elapsed > 0)
-                            ? (bytesSince / 1024.0 / 1024.0) / (elapsed / 1000.0) : 0;
-                    int percent = fileSize > 0 ? (int) ((sent * 100) / fileSize) : 0;
-                    String speedStr = String.format(Locale.US, "%.1f MB/s", speedMBps);
-                    final int p = percent;
-                    mainHandler.post(() -> {
-                        if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                            fileShareFragment.updateTransferProgress(p, speedStr);
-                        }
-                    });
-                    lastUpdate = now;
-                    lastSentForSpeed = sent;
-                }
-            }
-            dos.flush();
-            }
-
-            mainHandler.post(() -> {
-                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                    fileShareFragment.setTransferComplete();
-                }
-            });
-
-        } catch (Exception e) {
-            if (isFileShareActive.get()) {
-                Log.e(TAG, "Transfer to peer error: " + e.getMessage());
-            }
-        } finally {
-            closeQuietly(transferClient);
-            closeQuietly(transferServer);
-        }
-    }
-
-    private void transferTrackToPeer(FileQueueItem item) {
-        new Thread(() -> {
-            ServerSocket transferServer = null;
-            Socket transferClient = null;
-            try {
-                transferServer = new ServerSocket(0);
-                int dynamicPort = transferServer.getLocalPort();
-
-                DataOutputStream ctrlOut = syncControlOut;
-                if (ctrlOut != null) {
-                    synchronized (ctrlOut) {
-                        ctrlOut.writeByte(SYNC_FILE_INCOMING);
-                        byte[] idBytes = item.getId().getBytes(StandardCharsets.UTF_8);
-                        ctrlOut.writeShort(idBytes.length);
-                        ctrlOut.write(idBytes);
-
-                        byte[] nameBytes = item.getFileName().getBytes(StandardCharsets.UTF_8);
-                        ctrlOut.writeShort(nameBytes.length);
-                        ctrlOut.write(nameBytes);
-
-                        ctrlOut.writeLong(item.getFileSize());
-
-                        byte[] mimeBytes = item.getMimeType().getBytes(StandardCharsets.UTF_8);
-                        ctrlOut.writeShort(mimeBytes.length);
-                        ctrlOut.write(mimeBytes);
-
-                        ctrlOut.writeInt(dynamicPort);
-                        ctrlOut.flush();
-                    }
-                }
-
-                mainHandler.post(() -> {
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.showTransferProgress(true);
-                    }
-                });
-
-                transferServer.setSoTimeout(15000);
-                transferClient = transferServer.accept();
-                transferClient.setTcpNoDelay(true);
-                transferClient.setSendBufferSize(65536);
-
-                DataOutputStream dos = new DataOutputStream(transferClient.getOutputStream());
-
-                dos.writeInt(FILE_SHARE_MAGIC);
-                byte[] idBytes = item.getId().getBytes(StandardCharsets.UTF_8);
-                dos.writeShort(idBytes.length);
-                dos.write(idBytes);
-                dos.writeLong(item.getFileSize());
-                dos.flush();
-
-                // try-with-resources (FIX_PLAN #27); the source may be a content Uri or a
-                // cache copy made when the provider didn't report a size.
-                try (InputStream fileIn = openTransferSource(item)) {
-                if (fileIn == null) throw new IOException("Cannot open local audio stream");
-
-                byte[] buffer = new byte[8192];
-                long sent = 0;
-                long lastUpdate = System.currentTimeMillis();
-                long lastSentForSpeed = 0;
-                long fileSize = item.getFileSize();
-
-                int read;
-                // Never send more than the size announced in the SSFD header.
-                while (sent < fileSize
-                        && (read = fileIn.read(buffer, 0, (int) Math.min(buffer.length, fileSize - sent))) != -1
-                        && isFileShareActive.get()) {
-                    dos.write(buffer, 0, read);
-                    sent += read;
-
-                    long now = System.currentTimeMillis();
-                    if (now - lastUpdate >= 200) {
-                        long elapsed = now - lastUpdate;
-                        long bytesSince = sent - lastSentForSpeed;
-                        double speedMBps = (elapsed > 0)
-                                ? (bytesSince / 1024.0 / 1024.0) / (elapsed / 1000.0) : 0;
-                        int percent = fileSize > 0 ? (int) ((sent * 100) / fileSize) : 0;
-                        String speedStr = String.format(Locale.US, "%.1f MB/s", speedMBps);
-                        final int p = percent;
-                        mainHandler.post(() -> {
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.updateTransferProgress(p, speedStr);
-                            }
-                        });
-                        lastUpdate = now;
-                        lastSentForSpeed = sent;
-                    }
-                }
-                dos.flush();
-                }
-
-                mainHandler.post(() -> {
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.setTransferComplete();
-                    }
-                });
-
-            } catch (Exception e) {
-                if (isFileShareActive.get()) {
-                    Log.e(TAG, "Transfer sender error: " + e.getMessage(), e);
-                }
-            } finally {
-                closeQuietly(transferClient);
-                closeQuietly(transferServer);
-            }
-        }, "TrackSenderThread").start();
-    }
-
-    private void receiveTrackFromPeer(String targetIp, int targetPort, String trackId,
-                                      String fileName, long fileSize, String mimeType) {
-        new Thread(() -> {
-            Socket receiverSocket = null;
-            try {
-                boolean connected = false;
-                for (int i = 0; i < 5 && !connected && isFileShareActive.get(); i++) {
-                    try {
-                        receiverSocket = new Socket();
-                        bindToLan(receiverSocket, targetIp);
-                        receiverSocket.connect(new InetSocketAddress(targetIp, targetPort), 3000);
-                        connected = true;
-                    } catch (Exception e) {
-                        closeQuietly(receiverSocket);
-                        receiverSocket = null;
-                        Thread.sleep(150);
-                    }
-                }
-                if (!connected) throw new IOException("Failed to connect to sender transfer socket on " + targetIp + ":" + targetPort);
-
-                receiverSocket.setTcpNoDelay(true);
-                receiverSocket.setReceiveBufferSize(65536);
-                // A stalled sender must not hang this thread forever (FIX_PLAN #27).
-                receiverSocket.setSoTimeout(15000);
-
-                DataInputStream dis = new DataInputStream(
-                        new BufferedInputStream(receiverSocket.getInputStream()));
-
-                int magic = dis.readInt();
-                if (magic != FILE_SHARE_MAGIC) throw new IOException("Transfer header mismatch");
-
-                int idLen = dis.readShort() & 0xFFFF;
-                byte[] idBytes = new byte[idLen];
-                dis.readFully(idBytes);
-
-                long actualSize = dis.readLong();
-
-                mainHandler.post(() -> {
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.showTransferProgress(true);
-                        fileShareFragment.setStatus("Receiving " + fileName + "...");
-                    }
-                });
-
-                // trackId and fileName come from the network: sanitize so a "/" or "../"
-                // can't escape the cache dir (FIX_PLAN #27, path traversal).
-                File outFile = new File(getCacheDir(), "fileshare_"
-                        + NetUtils.sanitizeFileName(trackId) + "_"
-                        + NetUtils.sanitizeFileName(fileName));
-                byte[] buffer = new byte[8192];
-                long received = 0;
-                long lastUpdate = System.currentTimeMillis();
-                long lastRecvForSpeed = 0;
-                boolean complete = false;
-
-                try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                while (received < actualSize && isFileShareActive.get()) {
-                    int toRead = (int) Math.min(buffer.length, actualSize - received);
-                    int rd = dis.read(buffer, 0, toRead);
-                    if (rd == -1) break;
-                    fos.write(buffer, 0, rd);
-                    received += rd;
-
-                    long now = System.currentTimeMillis();
-                    if (now - lastUpdate >= 200) {
-                        long elapsed = now - lastUpdate;
-                        long bytesSince = received - lastRecvForSpeed;
-                        double speedMBps = (elapsed > 0)
-                                ? (bytesSince / 1024.0 / 1024.0) / (elapsed / 1000.0) : 0;
-                        int percent = actualSize > 0 ? (int) ((received * 100) / actualSize) : 0;
-                        String speedStr = String.format(Locale.US, "%.1f MB/s", speedMBps);
-                        final int p = percent;
-                        mainHandler.post(() -> {
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.updateTransferProgress(p, speedStr);
-                            }
-                        });
-                        lastUpdate = now;
-                        lastRecvForSpeed = received;
-                    }
-                }
-                complete = received == actualSize;
-                } finally {
-                    if (!complete) {
-                        // Truncated/aborted: never mark a partial file ready (FIX_PLAN #27).
-                        //noinspection ResultOfMethodCallIgnored
-                        outFile.delete();
-                    }
-                }
-                if (!complete) {
-                    final long got = received, want = actualSize;
-                    PipelineLog.w("CONNECT", "File transfer incomplete: " + got + "/" + want + " bytes");
-                    if (isFileShareActive.get()) {
-                        mainHandler.post(() -> {
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.showTransferProgress(false);
-                                fileShareFragment.setStatus("Transfer of " + fileName
-                                        + " incomplete (" + got + "/" + want + " bytes)");
-                            }
-                        });
-                    }
-                    return;
-                }
-
-                for (FileQueueItem qItem : fileShareQueue) {
-                    if (qItem.getId().equals(trackId)) {
-                        qItem.setLocalFilePath(outFile.getAbsolutePath());
-                        qItem.setReady(true);
-                        break;
-                    }
-                }
-
-                mainHandler.post(() -> {
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.setTransferComplete();
-                        fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                    }
-                });
-
-                if (isFileShareHost) {
-                    for (FileQueueItem item : fileShareQueue) {
-                        if (item.getId().equals(trackId)) {
-                            transferTrackToAllPeers(item);
-                            break;
-                        }
-                    }
-                }
-
-                DataOutputStream ctrlOut = syncControlOut;
-                if (ctrlOut != null) {
-                    synchronized (ctrlOut) {
-                        ctrlOut.writeByte(FILE_READY);
-                        byte[] readyIdBytes = trackId.getBytes(StandardCharsets.UTF_8);
-                        ctrlOut.writeShort(readyIdBytes.length);
-                        ctrlOut.write(readyIdBytes);
-                        ctrlOut.flush();
-                    }
-                }
-
-                // If receiver was waiting for this download to start playing:
-                if (pendingPlayIndex >= 0 && pendingPlayIndex < fileShareQueue.size()) {
-                    FileQueueItem pendingItem = fileShareQueue.get(pendingPlayIndex);
-                    if (pendingItem.getId().equals(trackId) || pendingItem.isReady()) {
-                        int playIdx = pendingPlayIndex;
-                        pendingPlayIndex = -1;
-                        changeAndPlayTrack(playIdx);
-                    }
-                }
-
-            } catch (Exception e) {
-                if (isFileShareActive.get()) {
-                    Log.e(TAG, "Transfer receiver error: " + e.getMessage(), e);
-                }
-            } finally {
-                closeQuietly(receiverSocket);
-            }
-        }, "TrackReceiverThread").start();
-    }
-
-    // ---------- MULTI-CLIENT SYNC CONTROL SERVER (HOST, PORT 5006) ----------
-
-    private void startSyncControlServer() {
-        syncControlThread = new Thread(() -> {
-            ServerSocket ss = null;
-            try {
-                ss = new ServerSocket(SYNC_CTRL_PORT);
-                syncControlServerSocket = ss;
-                while (isFileShareActive.get()) {
-                    Socket client = ss.accept();
-                    client.setTcpNoDelay(true);
-                    String clientIp = client.getInetAddress().getHostAddress();
-
-                    DataInputStream dis = new DataInputStream(client.getInputStream());
-                    DataOutputStream dos = new DataOutputStream(client.getOutputStream());
-
-                    FileSharePeer peer = new FileSharePeer(client, dis, dos, clientIp);
-                    connectedFileSharePeers.add(peer);
-
-                    mainHandler.post(() -> {
-                        if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                            fileShareFragment.setStatus("Host (" + connectedFileSharePeers.size() + " receiver(s) connected)");
-                        }
-                    });
-
-                    new Thread(() -> handleFileSharePeer(peer), "PeerHandler_" + clientIp).start();
-                }
-            } catch (Exception e) {
-                // Our server (bind failed, or our socket is still the published one) died while the
-                // host is active: nobody can reach this host, so end File Share instead of leaving
-                // its foreground service running (phase5 review L2). A superseded thread does nothing.
-                final boolean ours = ss == null || syncControlServerSocket == ss;
-                if (isFileShareActive.get() && ours) {
-                    Log.e(TAG, "SyncControlServer error: " + e.getMessage());
-                    final String why = ss == null
-                            ? "Port " + SYNC_CTRL_PORT + " is in use. File Share host stopped"
-                            : "File Share host stopped (network error)";
-                    mainHandler.post(() -> {
-                        if (!isFileShareActive.get()) return;
-                        stopFileShare();   // posts resetUI(); show the reason after it
-                        mainHandler.post(() -> {
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.setStatus(why);
-                            }
-                        });
-                    });
-                }
-            } finally {
-                closeQuietly(ss);   // FIX_PLAN #12: our socket only; keep a newer session's
-                if (syncControlServerSocket == ss) syncControlServerSocket = null;
-            }
-        }, "SyncControlServer");
-        syncControlThread.start();
-    }
-
-    private void handleFileSharePeer(FileSharePeer peer) {
-        try {
-            while (isFileShareActive.get()) {
-                byte cmd = peer.dis.readByte();
-
-                switch (cmd) {
-                    case SYNC_CLOCK_REQ: {
-                        long t1 = peer.dis.readLong();
-                        long t2 = System.currentTimeMillis();
-                        synchronized (peer.dos) {
-                            peer.dos.writeByte(SYNC_CLOCK_RSP);
-                            peer.dos.writeLong(t1);
-                            peer.dos.writeLong(t2);
-                            peer.dos.writeLong(System.currentTimeMillis());
-                            peer.dos.flush();
-                        }
-                        break;
-                    }
-                    case SYNC_INIT_REQ: {
-                        // Late joiner or new joiner is now fully calibrated and waiting for playlist!
-                        // From now on it receives broadcasts (FIX_PLAN #26). Set before the
-                        // snapshot so nothing added concurrently is missed.
-                        peer.initialized = true;
-                        for (FileQueueItem item : new ArrayList<>(fileShareQueue)) {
-                            synchronized (peer.dos) {
-                                peer.dos.writeByte(SYNC_QUEUE_ADD);
-                                byte[] idBytes = item.getId().getBytes(StandardCharsets.UTF_8);
-                                peer.dos.writeShort(idBytes.length);
-                                peer.dos.write(idBytes);
-
-                                byte[] nameBytes = item.getFileName().getBytes(StandardCharsets.UTF_8);
-                                peer.dos.writeShort(nameBytes.length);
-                                peer.dos.write(nameBytes);
-
-                                byte[] artistBytes = item.getArtist().getBytes(StandardCharsets.UTF_8);
-                                peer.dos.writeShort(artistBytes.length);
-                                peer.dos.write(artistBytes);
-
-                                byte[] albumBytes = item.getAlbum().getBytes(StandardCharsets.UTF_8);
-                                peer.dos.writeShort(albumBytes.length);
-                                peer.dos.write(albumBytes);
-
-                                peer.dos.writeLong(item.getFileSize());
-
-                                byte[] mimeBytes = item.getMimeType().getBytes(StandardCharsets.UTF_8);
-                                peer.dos.writeShort(mimeBytes.length);
-                                peer.dos.write(mimeBytes);
-
-                                peer.dos.writeInt(item.getDurationMs());
-
-                                byte[] durBytes = item.getDurationStr().getBytes(StandardCharsets.UTF_8);
-                                peer.dos.writeShort(durBytes.length);
-                                peer.dos.write(durBytes);
-
-                                byte[] fmtBytes = item.getFormatDesc().getBytes(StandardCharsets.UTF_8);
-                                peer.dos.writeShort(fmtBytes.length);
-                                peer.dos.write(fmtBytes);
-
-                                peer.dos.flush();
-                            }
-                        }
-
-                        // Send active track index if host is playing
-                        if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex < fileShareQueue.size()) {
-                            long playAt = System.currentTimeMillis() + 650;
-                            synchronized (peer.dos) {
-                                peer.dos.writeByte(SYNC_TRACK_CHANGE);
-                                peer.dos.writeInt(currentPlayingQueueIndex);
-                                peer.dos.writeLong(playAt);
-                                peer.dos.flush();
-                            }
-                        }
-
-                        // Upload all audio files in the playlist sequentially to this peer (active song first)
-                        transferAllAvailableTracksToPeer(peer);
-                        break;
-                    }
-                    case SYNC_QUEUE_ADD: {
-                        int idLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] idBytes = new byte[idLen];
-                        peer.dis.readFully(idBytes);
-                        String qId = new String(idBytes, StandardCharsets.UTF_8);
-
-                        int nameLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] nameBytes = new byte[nameLen];
-                        peer.dis.readFully(nameBytes);
-                        String qName = new String(nameBytes, StandardCharsets.UTF_8);
-
-                        int artistLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] artistBytes = new byte[artistLen];
-                        peer.dis.readFully(artistBytes);
-                        String qArtist = new String(artistBytes, StandardCharsets.UTF_8);
-
-                        int albumLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] albumBytes = new byte[albumLen];
-                        peer.dis.readFully(albumBytes);
-                        String qAlbum = new String(albumBytes, StandardCharsets.UTF_8);
-
-                        long qSize = peer.dis.readLong();
-
-                        int mimeLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] mimeBytes = new byte[mimeLen];
-                        peer.dis.readFully(mimeBytes);
-                        String qMime = new String(mimeBytes, StandardCharsets.UTF_8);
-
-                        int qDurMs = peer.dis.readInt();
-
-                        int durLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] durBytes = new byte[durLen];
-                        peer.dis.readFully(durBytes);
-                        String qDurStr = new String(durBytes, StandardCharsets.UTF_8);
-
-                        int fmtLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] fmtBytes = new byte[fmtLen];
-                        peer.dis.readFully(fmtBytes);
-                        String qFmt = new String(fmtBytes, StandardCharsets.UTF_8);
-
-                        FileQueueItem newItem = new FileQueueItem(
-                                qId, qName, qArtist, qAlbum, qSize, qMime, qDurMs, qDurStr, qFmt,
-                                null, null, false);
-                        fileShareQueue.add(newItem);
-
-                        broadcastQueueAdd(newItem, peer);
-
-                        mainHandler.post(() -> {
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                                fileShareFragment.setStatus("Receiver added: " + qName);
-                            }
-                        });
-                        break;
-                    }
-                    case SYNC_FILE_INCOMING: {
-                        int idLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] idBytes = new byte[idLen];
-                        peer.dis.readFully(idBytes);
-                        String trId = new String(idBytes, StandardCharsets.UTF_8);
-
-                        int nameLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] nameBytes = new byte[nameLen];
-                        peer.dis.readFully(nameBytes);
-                        String trName = new String(nameBytes, StandardCharsets.UTF_8);
-
-                        long trSize = peer.dis.readLong();
-
-                        int mimeLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] mimeBytes = new byte[mimeLen];
-                        peer.dis.readFully(mimeBytes);
-                        String trMime = new String(mimeBytes, StandardCharsets.UTF_8);
-
-                        int trPort = peer.dis.readInt();
-
-                        receiveTrackFromPeer(peer.ip, trPort, trId, trName, trSize, trMime);
-                        break;
-                    }
-                    case FILE_READY: {
-                        int idLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] idBytes = new byte[idLen];
-                        peer.dis.readFully(idBytes);
-                        String rId = new String(idBytes, StandardCharsets.UTF_8);
-
-                        for (FileQueueItem item : fileShareQueue) {
-                            if (item.getId().equals(rId)) {
-                                item.setReady(true);
-                                break;
-                            }
-                        }
-                        mainHandler.post(() -> {
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                            }
-                        });
-
-                        // If pending playback was waiting for upload/transfer to complete:
-                        if (pendingPlayIndex >= 0 && pendingPlayIndex < fileShareQueue.size()) {
-                            FileQueueItem pendingItem = fileShareQueue.get(pendingPlayIndex);
-                            if (pendingItem.getId().equals(rId) || pendingItem.isReady()) {
-                                int playIdx = pendingPlayIndex;
-                                pendingPlayIndex = -1;
-                                changeAndPlayTrack(playIdx);
-                            }
-                        } else if ((isSyncPlaying.get() || (syncMediaPlayer != null && syncMediaPlayer.isPlaying())) && currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex < fileShareQueue.size()) {
-                            // If Host is actively playing, send live catch-up play packet to the receiver!
-                            FileQueueItem currentItem = fileShareQueue.get(currentPlayingQueueIndex);
-                            if (currentItem.getId().equals(rId)) {
-                                int currentPos = (syncMediaPlayer != null) ? syncMediaPlayer.getCurrentPosition() : 0;
-                                long playAt = System.currentTimeMillis() + 650;
-                                synchronized (peer.dos) {
-                                    peer.dos.writeByte(SYNC_TRACK_CHANGE);
-                                    peer.dos.writeInt(currentPlayingQueueIndex);
-                                    peer.dos.writeLong(playAt);
-
-                                    peer.dos.writeByte(SYNC_PLAY);
-                                    peer.dos.writeLong(currentPos);
-                                    peer.dos.writeLong(playAt);
-                                    peer.dos.flush();
-                                }
-                            }
-                        }
-                        break;
-                    }
-                    case SYNC_TRACK_CHANGE: {
-                        int newIndex = peer.dis.readInt();
-                        long playAt = peer.dis.readLong();
-                        playQueueTrack(newIndex, playAt);
-                        broadcastTrackChange(newIndex, playAt, peer);
-                        break;
-                    }
-                    case SYNC_QUEUE_REORDER: {
-                        int fromPos = peer.dis.readInt();
-                        int toPos = peer.dis.readInt();
-                        if (fromPos >= 0 && fromPos < fileShareQueue.size() &&
-                            toPos >= 0 && toPos < fileShareQueue.size()) {
-                            FileQueueItem movedItem = fileShareQueue.remove(fromPos);
-                            fileShareQueue.add(toPos, movedItem);
-
-                            if (currentPlayingQueueIndex == fromPos) {
-                                currentPlayingQueueIndex = toPos;
-                            } else if (fromPos < currentPlayingQueueIndex && toPos >= currentPlayingQueueIndex) {
-                                currentPlayingQueueIndex--;
-                            } else if (fromPos > currentPlayingQueueIndex && toPos <= currentPlayingQueueIndex) {
-                                currentPlayingQueueIndex++;
-                            }
-
-                            mainHandler.post(() -> {
-                                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                    fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                                }
-                            });
-
-                            broadcastQueueReorder(fromPos, toPos, peer);
-                        }
-                        break;
-                    }
-                    case SYNC_QUEUE_REMOVE: {
-                        int idLen = peer.dis.readShort() & 0xFFFF;
-                        byte[] idBytes = new byte[idLen];
-                        peer.dis.readFully(idBytes);
-                        String rmId = new String(idBytes, StandardCharsets.UTF_8);
-
-                        for (int i = 0; i < fileShareQueue.size(); i++) {
-                            if (fileShareQueue.get(i).getId().equals(rmId)) {
-                                fileShareQueue.remove(i);
-                                break;
-                            }
-                        }
-                        mainHandler.post(() -> {
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                            }
-                        });
-                        broadcastQueueRemove(rmId, peer);
-                        break;
-                    }
-                    case SYNC_PLAY: {
-                        long pos = peer.dis.readLong();
-                        long playAt = peer.dis.readLong();
-                        scheduleLocalPlay(pos, playAt);
-                        broadcastSyncCommand(SYNC_PLAY, pos, playAt, peer);
-                        break;
-                    }
-                    case SYNC_PAUSE_CMD: {
-                        long pos = peer.dis.readLong();
-                        long pauseAt = peer.dis.readLong();
-                        pauseLocalAt(pos, pauseAt);
-                        broadcastSyncCommand(SYNC_PAUSE_CMD, pos, pauseAt, peer);
-                        break;
-                    }
-                    case SYNC_SEEK: {
-                        long pos = peer.dis.readLong();
-                        long playAt = peer.dis.readLong();
-                        scheduleLocalPlay(pos, playAt);
-                        broadcastSyncCommand(SYNC_SEEK, pos, playAt, peer);
-                        break;
-                    }
-                }
-            }
-        } catch (Exception e) {
-            removeFileSharePeer(peer);
-        }
-    }
-
-    // ---------- SYNC CONTROL CLIENT (JOINER, PORT 5006) ----------
-
-    private void startSyncControlClient(String hostIp) {
-        new Thread(() -> {
-            try {
-                Socket socket = new Socket();
-                bindToLan(socket, hostIp);
-                socket.connect(new InetSocketAddress(hostIp, SYNC_CTRL_PORT), 5000);
-                PipelineLog.i("CONNECT", "Sync control connected to " + PipelineLog.redactIps(hostIp));
-                syncControlSocket = socket;
-                socket.setTcpNoDelay(true);
-
-                DataInputStream dis = new DataInputStream(socket.getInputStream());
-                DataOutputStream dos = new DataOutputStream(socket.getOutputStream());
-                syncControlOut = dos;
-
-                // High-precision NTP 8-sample clock sync with outlier rejection
-                int syncCount = 8;
-                List<Long> offsetSamples = new ArrayList<>();
-                for (int i = 0; i < syncCount; i++) {
-                    long t1 = System.currentTimeMillis();
-                    synchronized (dos) {
-                        dos.writeByte(SYNC_CLOCK_REQ);
-                        dos.writeLong(t1);
-                        dos.flush();
-                    }
-
-                    byte rsp = dis.readByte();
-                    if (rsp != SYNC_CLOCK_RSP) {
-                        // FIX_PLAN #26: anything else here means the stream is out of sync;
-                        // fail loudly instead of parsing a bogus offset and desyncing.
-                        throw new IOException(String.format(Locale.US,
-                                "Unexpected 0x%02X during clock calibration", rsp & 0xFF));
-                    }
-                    long origT1 = dis.readLong();
-                    long t2 = dis.readLong();
-                    long t3 = dis.readLong();
-                    long t4 = System.currentTimeMillis();
-
-                    long offset = ((t2 - t1) + (t3 - t4)) / 2;
-                    offsetSamples.add(offset);
-                    Thread.sleep(25);
-                }
-                Collections.sort(offsetSamples);
-                clockOffset = (offsetSamples.get(3) + offsetSamples.get(4)) / 2;
-                Log.d(TAG, "Calibrated clock sync offset: " + clockOffset + "ms");
-
-                mainHandler.post(() -> {
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.setStatus("Connected to host (sync latency: " + Math.abs(clockOffset) + "ms)");
-                    }
-                });
-
-                // Request initial playlist queue and file transfers from host!
-                synchronized (dos) {
-                    dos.writeByte(SYNC_INIT_REQ);
-                    dos.flush();
-                }
-
-                while (isFileShareActive.get()) {
-                    byte cmd = dis.readByte();
-
-                    switch (cmd) {
-                        case SYNC_QUEUE_ADD: {
-                            int idLen = dis.readShort() & 0xFFFF;
-                            byte[] idBytes = new byte[idLen];
-                            dis.readFully(idBytes);
-                            String qId = new String(idBytes, StandardCharsets.UTF_8);
-
-                            int nameLen = dis.readShort() & 0xFFFF;
-                            byte[] nameBytes = new byte[nameLen];
-                            dis.readFully(nameBytes);
-                            String qName = new String(nameBytes, StandardCharsets.UTF_8);
-
-                            int artistLen = dis.readShort() & 0xFFFF;
-                            byte[] artistBytes = new byte[artistLen];
-                            dis.readFully(artistBytes);
-                            String qArtist = new String(artistBytes, StandardCharsets.UTF_8);
-
-                            int albumLen = dis.readShort() & 0xFFFF;
-                            byte[] albumBytes = new byte[albumLen];
-                            dis.readFully(albumBytes);
-                            String qAlbum = new String(albumBytes, StandardCharsets.UTF_8);
-
-                            long qSize = dis.readLong();
-
-                            int mimeLen = dis.readShort() & 0xFFFF;
-                            byte[] mimeBytes = new byte[mimeLen];
-                            dis.readFully(mimeBytes);
-                            String qMime = new String(mimeBytes, StandardCharsets.UTF_8);
-
-                            int qDurMs = dis.readInt();
-
-                            int durLen = dis.readShort() & 0xFFFF;
-                            byte[] durBytes = new byte[durLen];
-                            dis.readFully(durBytes);
-                            String qDurStr = new String(durBytes, StandardCharsets.UTF_8);
-
-                            int fmtLen = dis.readShort() & 0xFFFF;
-                            byte[] fmtBytes = new byte[fmtLen];
-                            dis.readFully(fmtBytes);
-                            String qFmt = new String(fmtBytes, StandardCharsets.UTF_8);
-
-                            boolean exists = false;
-                            for (FileQueueItem item : fileShareQueue) {
-                                if (item.getId().equals(qId)) {
-                                    exists = true;
-                                    break;
-                                }
-                            }
-                            if (!exists) {
-                                FileQueueItem newItem = new FileQueueItem(
-                                        qId, qName, qArtist, qAlbum, qSize, qMime, qDurMs, qDurStr, qFmt,
-                                        null, null, false);
-                                fileShareQueue.add(newItem);
-
-                                mainHandler.post(() -> {
-                                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                        fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                                        fileShareFragment.setStatus("Host added: " + qName);
-                                    }
-                                });
-                            }
-                            break;
-                        }
-                        case SYNC_FILE_INCOMING: {
-                            int idLen = dis.readShort() & 0xFFFF;
-                            byte[] idBytes = new byte[idLen];
-                            dis.readFully(idBytes);
-                            String trId = new String(idBytes, StandardCharsets.UTF_8);
-
-                            int nameLen = dis.readShort() & 0xFFFF;
-                            byte[] nameBytes = new byte[nameLen];
-                            dis.readFully(nameBytes);
-                            String trName = new String(nameBytes, StandardCharsets.UTF_8);
-
-                            long trSize = dis.readLong();
-
-                            int mimeLen = dis.readShort() & 0xFFFF;
-                            byte[] mimeBytes = new byte[mimeLen];
-                            dis.readFully(mimeBytes);
-                            String trMime = new String(mimeBytes, StandardCharsets.UTF_8);
-
-                            int trPort = dis.readInt();
-
-                            receiveTrackFromPeer(hostIp, trPort, trId, trName, trSize, trMime);
-                            break;
-                        }
-                        case FILE_READY: {
-                            int idLen = dis.readShort() & 0xFFFF;
-                            byte[] idBytes = new byte[idLen];
-                            dis.readFully(idBytes);
-                            String rId = new String(idBytes, StandardCharsets.UTF_8);
-
-                            for (FileQueueItem item : fileShareQueue) {
-                                if (item.getId().equals(rId)) {
-                                    item.setReady(true);
-                                    break;
-                                }
-                            }
-                            mainHandler.post(() -> {
-                                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                    fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                                }
-                            });
-                            break;
-                        }
-                        case SYNC_TRACK_CHANGE: {
-                            int newIndex = dis.readInt();
-                            long playAt = dis.readLong();
-                            long localPlayAt = playAt - clockOffset;
-                            playQueueTrack(newIndex, localPlayAt);
-                            break;
-                        }
-                        case SYNC_QUEUE_REORDER: {
-                            int fromPos = dis.readInt();
-                            int toPos = dis.readInt();
-                            if (fromPos >= 0 && fromPos < fileShareQueue.size() &&
-                                toPos >= 0 && toPos < fileShareQueue.size()) {
-                                FileQueueItem movedItem = fileShareQueue.remove(fromPos);
-                                fileShareQueue.add(toPos, movedItem);
-
-                                if (currentPlayingQueueIndex == fromPos) {
-                                    currentPlayingQueueIndex = toPos;
-                                } else if (fromPos < currentPlayingQueueIndex && toPos >= currentPlayingQueueIndex) {
-                                    currentPlayingQueueIndex--;
-                                } else if (fromPos > currentPlayingQueueIndex && toPos <= currentPlayingQueueIndex) {
-                                    currentPlayingQueueIndex++;
-                                }
-
-                                mainHandler.post(() -> {
-                                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                        fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                                    }
-                                });
-                            }
-                            break;
-                        }
-                        case SYNC_QUEUE_REMOVE: {
-                            int idLen = dis.readShort() & 0xFFFF;
-                            byte[] idBytes = new byte[idLen];
-                            dis.readFully(idBytes);
-                            String rmId = new String(idBytes, StandardCharsets.UTF_8);
-
-                            for (int i = 0; i < fileShareQueue.size(); i++) {
-                                if (fileShareQueue.get(i).getId().equals(rmId)) {
-                                    fileShareQueue.remove(i);
-                                    break;
-                                }
-                            }
-                            mainHandler.post(() -> {
-                                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                    fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-                                }
-                            });
-                            break;
-                        }
-                        case SYNC_PLAY: {
-                            long pos = dis.readLong();
-                            long playAt = dis.readLong();
-                            long localPlayAt = playAt - clockOffset;
-                            scheduleLocalPlay(pos, localPlayAt);
-                            break;
-                        }
-                        case SYNC_PAUSE_CMD: {
-                            long pos = dis.readLong();
-                            long pauseAt = dis.readLong();
-                            long localPauseAt = pauseAt - clockOffset;
-                            pauseLocalAt(pos, localPauseAt);
-                            break;
-                        }
-                        case SYNC_SEEK: {
-                            long pos = dis.readLong();
-                            long playAt = dis.readLong();
-                            long localPlayAt = playAt - clockOffset;
-                            scheduleLocalPlay(pos, localPlayAt);
-                            break;
-                        }
-                        case SYNC_TIME_PULSE: {
-                            final int pulseIdx = dis.readInt();
-                            final long hostPos = dis.readLong();
-                            final long hostTime = dis.readLong();
-                            // All MediaPlayer work happens on the main thread with a local player
-                            // reference, so a concurrent release can't throw here and end the
-                            // whole FileShare session (FIX_PLAN #14 / F-12)
-                            mainHandler.post(() -> {
-                                try {
-                                    if (!isFileShareActive.get()) return;
-                                    if (pulseIdx < 0 || pulseIdx >= fileShareQueue.size()) return;
-                                    FileQueueItem item = fileShareQueue.get(pulseIdx);
-                                    if (item.getLocalFilePath() == null || !item.isReady()) return;
-                                    long now = System.currentTimeMillis();
-                                    long hostTimeInClientClock = hostTime - clockOffset;
-                                    long expectedPos = hostPos + (now - hostTimeInClientClock);
-                                    android.media.MediaPlayer mp = syncMediaPlayer;
-
-                                    if (mp == null || currentPlayingQueueIndex != pulseIdx) {
-                                        // Auto-catchup (late join): one schedule that starts at the
-                                        // host's position at playAt (no second scheduleLocalPlay)
-                                        currentPlayingQueueIndex = pulseIdx;
-                                        playQueueTrack(pulseIdx, now + 50, expectedPos + 50);
-                                    } else if (!mp.isPlaying() || !isSyncPlaying.get()) {
-                                        // Receiver player is initialized but paused/stalled: resume it in sync!
-                                        scheduleLocalPlay(expectedPos, now);
-                                    } else {
-                                        // Player is actively playing: seamless drift micro-correction
-                                        long localPos = mp.getCurrentPosition();
-                                        long signedDrift = expectedPos - localPos;
-                                        long absDrift = Math.abs(signedDrift);
-                                        if (absDrift > 600) {
-                                            mp.seekTo((int) expectedPos);
-                                            adjustPlaybackSpeed(1.0f);
-                                        } else if (absDrift > 35) {
-                                            adjustPlaybackSpeed(signedDrift > 0 ? 1.02f : 0.98f);
-                                        } else {
-                                            adjustPlaybackSpeed(1.0f);
-                                        }
-                                    }
-                                } catch (Exception e) {
-                                    Log.w(TAG, "Sync pulse handling failed: " + e.getClass().getSimpleName());
-                                }
-                            });
-                            break;
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                if (isFileShareActive.get()) {
-                    Log.d(TAG, "SyncControlClient disconnected / host offline: " + e.getMessage());
-                    mainHandler.post(() -> {
-                        Toast.makeText(this, "Host disconnected", Toast.LENGTH_SHORT).show();
-                    });
-                    // stopFileShare() touches views and the MediaPlayer: run it on the main thread
-                    // (phase5 review H1: CalledFromWrongThreadException killed the process here).
-                    mainHandler.post(() -> {
-                        if (isFileShareActive.get()) stopFileShare();
-                    });
-                }
-            } finally {
-                closeQuietly(syncControlSocket);
-                syncControlSocket = null;
-                syncControlOut = null;
-            }
-        }, "SyncControlClient").start();
-    }
-
-    // ---------- PLAYBACK QUEUE PLAYER ----------
-
-    private void playQueueTrack(int index, long playAtMs) {
-        playQueueTrack(index, playAtMs, 0);
-    }
-
-    /** Incremented per playQueueTrack; album-art results for an older track are dropped. Main thread only. */
-    private volatile int albumArtRequestId = 0;
-    /** Speed requested while the player was not playing (never applied implicitly — FIX_PLAN #14). */
-    private volatile float pendingPlaybackSpeed = 1.0f;
-    private volatile Runnable pendingSchedulePauseRunnable;
-
-    /** Decodes embedded cover art with inSampleSize so the longest side is ≤ maxSide px. */
-    private static Bitmap decodeBoundedArt(byte[] bytes, int maxSide) {
-        if (bytes == null || bytes.length == 0) return null;
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
-        int sample = 1;
-        while (bounds.outWidth > 0 && bounds.outHeight > 0
-                && (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide)) {
-            sample *= 2;
-        }
-        BitmapFactory.Options opts = new BitmapFactory.Options();
-        opts.inSampleSize = sample;
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
-    }
-
-    /**
-     * @param startPosMs position to start from at playAtMs (late join); 0 = from the beginning.
-     */
-    private void playQueueTrack(int index, long playAtMs, long startPosMs) {
-        mainHandler.post(() -> {
-            if (index < 0 || index >= fileShareQueue.size()) return;
-            FileQueueItem item = fileShareQueue.get(index);
-            currentPlayingQueueIndex = index;
-            if (pendingSchedulePauseRunnable != null) {
-                mainHandler.removeCallbacks(pendingSchedulePauseRunnable);
-                pendingSchedulePauseRunnable = null;
-            }
-
-            try {
-                if (syncMediaPlayer != null) {
-                    try { syncMediaPlayer.stop(); } catch (Exception ignored) {}
-                    try { syncMediaPlayer.release(); } catch (Exception ignored) {}
-                    syncMediaPlayer = null;
-                }
-
-                syncMediaPlayer = new android.media.MediaPlayer();
-                syncMediaPlayer.setAudioAttributes(
-                        new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build());
-                // Keep the CPU awake while playing with the screen off (FIX_PLAN #14)
-                syncMediaPlayer.setWakeMode(getApplicationContext(),
-                        android.os.PowerManager.PARTIAL_WAKE_LOCK);
-                // Without an error listener MediaPlayer calls onCompletion after an error,
-                // which made the host auto-advance the whole group (F-10)
-                syncMediaPlayer.setOnErrorListener((errMp, what, extra) -> {
-                    PipelineLog.e("MP_ERROR", "MediaPlayer error what=" + what + " extra=" + extra, null);
-                    if (errMp == syncMediaPlayer) {
-                        isSyncPlaying.set(false);
-                        if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                            fileShareFragment.setStatus("Playback error (" + what + "/" + extra + ")");
-                            fileShareFragment.setPlayPauseIcon(false);
-                        }
-                    }
-                    return true;
-                });
-
-                if (item.getLocalUri() != null) {
-                    syncMediaPlayer.setDataSource(this, item.getLocalUri());
-                } else if (item.getLocalFilePath() != null) {
-                    syncMediaPlayer.setDataSource(item.getLocalFilePath());
-                } else {
-                    fileShareFragment.setStatus("Waiting for track download: " + item.getFileName());
-                    return;
-                }
-
-                syncMediaPlayer.prepare();
-                applyStereoVolume();
-
-                // Extract embedded album artwork off the UI thread (FIX_PLAN #14 / F-13);
-                // the result is posted back and ignored if the track changed meanwhile.
-                currentFileAlbumArt = null;
-                final int artRequest = ++albumArtRequestId;
-                final android.net.Uri artUri = item.getLocalUri();
-                final String artPath = item.getLocalFilePath();
-                final android.media.MediaPlayer artPlayer = syncMediaPlayer;
-                final Context appCtx = getApplicationContext();
-                new Thread(() -> {
-                    Bitmap art = null;
-                    MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-                    try {
-                        if (artUri != null) {
-                            mmr.setDataSource(appCtx, artUri);
-                        } else if (artPath != null) {
-                            mmr.setDataSource(artPath);
-                        }
-                        art = decodeBoundedArt(mmr.getEmbeddedPicture(), 512);
-                    } catch (Exception ignored) {
-                    } finally {
-                        try { mmr.release(); } catch (Exception ignored) {}
-                    }
-                    if (art == null) return;
-                    final Bitmap finalArt = art;
-                    mainHandler.post(() -> {
-                        if (artRequest != albumArtRequestId || syncMediaPlayer != artPlayer
-                                || currentPlayingQueueIndex != index) {
-                            return;   // stale result for an older track
-                        }
-                        currentFileAlbumArt = finalArt;
-                        if (fileShareFragment != null && fileShareFragment.isAdded()
-                                && fileShareFragment.getView() != null) {
-                            android.widget.ImageView iv = fileShareFragment.getView()
-                                    .findViewById(R.id.ivPlaybackAlbumArt);
-                            if (iv != null) {
-                                iv.setImageBitmap(finalArt);
-                                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                                iv.setPadding(0, 0, 0, 0);
-                            }
-                        }
-                        try { updateFileNotification(isSyncPlaying.get()); } catch (Exception ignored) {}
-                    });
-                }, "AlbumArtDecode").start();
-
-                int duration = syncMediaPlayer.getDuration();
-                fileShareFragment.showPlaybackControls(true);
-                fileShareFragment.setCurrentPlayingTrack(
-                        index, item.getFileName(), item.getArtist(), item.getAlbum(),
-                        item.getFormatDesc(), currentFileAlbumArt, duration);
-                fileShareFragment.updateQueue(fileShareQueue, currentPlayingQueueIndex);
-
-                // Fetch embedded lyrics or online lyrics from LRCLIB/lyrics.ovh
-                fileShareFragment.setLyricsLoading();
-                LyricsHelper.fetchLyrics(this, item, new LyricsHelper.LyricsCallback() {
-                    @Override
-                    public void onLyricsLoaded(LyricsHelper.ParsedLyrics lyrics) {
-                        if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                            fileShareFragment.setLyrics(lyrics);
-                        }
-                    }
-
-                    @Override
-                    public void onLyricsError(String message) {
-                        if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                            fileShareFragment.setLyrics(null);
-                        }
-                    }
-                });
-
-                updateFileNotification(true);
-
-                // Auto-advance to next song on completion
-                syncMediaPlayer.setOnCompletionListener(mp -> {
-                    mainHandler.post(() -> {
-                        if (isFileShareHost && !fileShareQueue.isEmpty()) {
-                            int nextIdx = currentPlayingQueueIndex + 1;
-                            if (nextIdx < fileShareQueue.size()) {
-                                changeAndPlayTrack(nextIdx);
-                            }
-                        }
-                    });
-                });
-
-                startPlaybackUpdateLoop();
-                scheduleLocalPlay(Math.max(0, startPosMs), playAtMs);
-
-            } catch (Exception e) {
-                Log.e(TAG, "playQueueTrack error: " + e.getMessage(), e);
-                fileShareFragment.setStatus("Playback error: " + e.getMessage());
-            }
-        });
-    }
-
-    private void updateFileNotification(boolean isPlaying) {
-        if (fileShareNotifHelper == null) return;
-        if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex < fileShareQueue.size()) {
-            FileQueueItem item = fileShareQueue.get(currentPlayingQueueIndex);
-            int dur = (syncMediaPlayer != null) ? syncMediaPlayer.getDuration() : item.getDurationMs();
-            int pos = (syncMediaPlayer != null) ? syncMediaPlayer.getCurrentPosition() : 0;
-            fileShareNotifHelper.updateNotification(
-                    item.getFileName(),
-                    item.getArtist(),
-                    item.getFormatDesc(),
-                    currentFileAlbumArt,
-                    isPlaying,
-                    dur,
-                    pos
-            );
-        }
-    }
-
-    private void stopPlayback() {
-        if (pendingSchedulePlayRunnable != null) {
-            mainHandler.removeCallbacks(pendingSchedulePlayRunnable);
-            pendingSchedulePlayRunnable = null;
-        }
-        if (pendingSchedulePauseRunnable != null) {
-            mainHandler.removeCallbacks(pendingSchedulePauseRunnable);
-            pendingSchedulePauseRunnable = null;
-        }
-        albumArtRequestId++;   // drop any album-art decode still in flight
-        if (syncMediaPlayer != null) {
-            try { syncMediaPlayer.stop(); } catch (Exception ignored) {}
-            try { syncMediaPlayer.release(); } catch (Exception ignored) {}
-            syncMediaPlayer = null;
-        }
-        currentPlayingQueueIndex = -1;
-        if (fileShareFragment != null && fileShareFragment.isAdded()) {
-            fileShareFragment.showPlaybackControls(false);
-            fileShareFragment.setPlayPauseIcon(false);
-        }
-        if (fileShareNotifHelper != null) {
-            fileShareNotifHelper.clearNotification();
-        }
-    }
-
-    private volatile long lastSyncPulseTime = 0;
-
-    private void startPlaybackUpdateLoop() {
-        if (playbackUpdateRunnable != null) {
-            mainHandler.removeCallbacks(playbackUpdateRunnable);
-        }
-        playbackUpdateRunnable = new Runnable() {
-            @Override
-            public void run() {
-                if (syncMediaPlayer != null && isFileShareActive.get()) {
-                    try {
-                        boolean playing = syncMediaPlayer.isPlaying();
-                        int pos = syncMediaPlayer.getCurrentPosition();
-                        int dur = syncMediaPlayer.getDuration();
-                        if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                            fileShareFragment.updatePlayback(pos, dur, playing);
-                        }
-
-                        // Host transmits sync pulses every 3 seconds to eliminate any playback drift
-                        if (isFileShareHost && playing && System.currentTimeMillis() - lastSyncPulseTime >= 3000) {
-                            lastSyncPulseTime = System.currentTimeMillis();
-                            broadcastSyncPulse(currentPlayingQueueIndex, pos, System.currentTimeMillis());
-                        }
-
-                    } catch (Exception ignored) {}
-                    mainHandler.postDelayed(this, 50);
-                }
-            }
-        };
-        mainHandler.post(playbackUpdateRunnable);
-    }
-
-    // ---------- SYNCHRONIZED PLAYBACK TIMING ----------
-
-    /**
-     * Changes the playback speed only while the player is actually playing. On a prepared/paused
-     * player setPlaybackParams(speed≠0) is documented to START playback, which made peers start
-     * early (F-11); in that case the speed is only remembered.
-     */
-    private void adjustPlaybackSpeed(float targetSpeed) {
-        android.media.MediaPlayer mp = syncMediaPlayer;
-        if (mp == null) return;
-        try {
-            if (!mp.isPlaying()) {
-                pendingPlaybackSpeed = targetSpeed;
-                return;
-            }
-            PlaybackParams current = null;
-            try {
-                current = mp.getPlaybackParams();
-            } catch (Exception ignored) {}
-            if (current == null) {
-                current = new PlaybackParams().setSpeed(1.0f);
-            }
-            float currentSpeed = current.getSpeed();
-            if (Math.abs(currentSpeed - targetSpeed) > 0.005f) {
-                current.setSpeed(targetSpeed);
-                mp.setPlaybackParams(current);
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private void scheduleLocalPlay(long positionMs, long playAtMs) {
-        mainHandler.post(() -> {
-            if (pendingSchedulePlayRunnable != null) {
-                mainHandler.removeCallbacks(pendingSchedulePlayRunnable);
-                pendingSchedulePlayRunnable = null;
-            }
-            if (pendingSchedulePauseRunnable != null) {
-                mainHandler.removeCallbacks(pendingSchedulePauseRunnable);
-                pendingSchedulePauseRunnable = null;
-            }
-            final android.media.MediaPlayer mp = syncMediaPlayer;
-            if (mp == null) return;
-            try {
-                // No speed change before start(): on a paused player it would start playback now
-                long now = System.currentTimeMillis();
-                if (now >= playAtMs) {
-                    // Start time was in the past (e.g. preparation lag): seek once and start immediately
-                    long timePassed = now - playAtMs;
-                    long compensatedPos = positionMs + timePassed;
-                    int dur = mp.getDuration();
-                    if (dur > 0 && compensatedPos >= dur) compensatedPos = dur;
-                    mp.seekTo((int) compensatedPos);
-                    mp.start();
-                    pendingPlaybackSpeed = 1.0f;
-                    adjustPlaybackSpeed(1.0f);   // reset any speed remembered from before the pause
-                    isSyncPlaying.set(true);
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.setPlayPauseIcon(true);
-                    }
-                    updateFileNotification(true);
-                } else {
-                    mp.seekTo((int) positionMs);
-                    long delay = playAtMs - now;
-                    pendingSchedulePlayRunnable = () -> {
-                        if (syncMediaPlayer == mp && isFileShareActive.get()) {
-                            try {
-                                mp.start();
-                                pendingPlaybackSpeed = 1.0f;
-                                adjustPlaybackSpeed(1.0f);
-                                isSyncPlaying.set(true);
-                                if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                    fileShareFragment.setPlayPauseIcon(true);
-                                }
-                                updateFileNotification(true);
-                            } catch (Exception ignored) {}
-                        }
-                    };
-                    mainHandler.postDelayed(pendingSchedulePlayRunnable, delay);
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "scheduleLocalPlay error: " + e.getMessage());
-            }
-        });
-    }
-
-    private void pauseLocalAt(long positionMs, long pauseAtMs) {
-        mainHandler.post(() -> {
-            final android.media.MediaPlayer mp = syncMediaPlayer;
-            if (mp == null) return;
-            if (pendingSchedulePauseRunnable != null) {
-                mainHandler.removeCallbacks(pendingSchedulePauseRunnable);
-                pendingSchedulePauseRunnable = null;
-            }
-            long now = System.currentTimeMillis();
-            if (now >= pauseAtMs) {
-                try {
-                    // Speed back to 1.0 in the same main-thread step as pause(), while still
-                    // playing, so no drift correction can slip in between (F-11)
-                    adjustPlaybackSpeed(1.0f);
-                    mp.pause();
-                    pendingPlaybackSpeed = 1.0f;
-                    isSyncPlaying.set(false);
-                    if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                        fileShareFragment.setPlayPauseIcon(false);
-                    }
-                    updateFileNotification(false);
-                } catch (Exception ignored) {}
-            } else {
-                long delay = pauseAtMs - now;
-                pendingSchedulePauseRunnable = () -> {
-                    pendingSchedulePauseRunnable = null;
-                    if (syncMediaPlayer == mp) {
-                        try {
-                            adjustPlaybackSpeed(1.0f);
-                            mp.pause();
-                            pendingPlaybackSpeed = 1.0f;
-                            isSyncPlaying.set(false);
-                            if (fileShareFragment != null && fileShareFragment.isAdded()) {
-                                fileShareFragment.setPlayPauseIcon(false);
-                            }
-                            updateFileNotification(false);
-                        } catch (Exception ignored) {}
-                    }
-                };
-                mainHandler.postDelayed(pendingSchedulePauseRunnable, delay);
-            }
-        });
-    }
-
-    private void sendSyncCommand(byte cmd, long position, long playAt) {
-        new Thread(() -> {
-            try {
-                DataOutputStream out = syncControlOut;
-                if (out == null) return;
-                synchronized (out) {
-                    out.writeByte(cmd);
-                    out.writeLong(position);
-                    if (cmd == SYNC_PLAY || cmd == SYNC_SEEK || cmd == SYNC_PAUSE_CMD) {
-                        out.writeLong(playAt);
-                    }
-                    out.flush();
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "sendSyncCommand error: " + e.getMessage());
-            }
-        }, "SyncCmdSend").start();
-    }
-
-    // ---------- FILE SHARE CLEANUP ----------
 
     private void stopFileShare() {
         isFileShareActive.set(false);
         isSyncPlaying.set(false);
-        stopPlayback();
         stopDiscoveryServer();
-
-        if (playbackUpdateRunnable != null) {
-            mainHandler.removeCallbacks(playbackUpdateRunnable);
-            playbackUpdateRunnable = null;
+        if (fs2 != null) {
+            fs2.stop();
+            fs2 = null;
         }
-
-        if (pendingSchedulePlayRunnable != null) {
-            mainHandler.removeCallbacks(pendingSchedulePlayRunnable);
-            pendingSchedulePlayRunnable = null;
-        }
-
         if (fileShareNotifHelper != null) {
             fileShareNotifHelper.clearNotification();
         }
         stopFileShareService();   // FIX_PLAN #14 (no-op unless the service runs in fileshare mode)
-
-        for (FileSharePeer peer : connectedFileSharePeers) {
-            peer.close();
-        }
-        connectedFileSharePeers.clear();
-
-        closeQuietly(fileShareSocket);
-        closeQuietly(fileShareServerSocket);
-        closeQuietly(syncControlSocket);
-        closeQuietly(syncControlServerSocket);
-        fileShareSocket = null;
-        fileShareServerSocket = null;
-        syncControlSocket = null;
-        syncControlServerSocket = null;
-        syncControlOut = null;
         connectedPeerIp = null;
-
-        peerReady.set(false);
-        clockOffset = 0;
-
-        for (FileQueueItem item : fileShareQueue) {
-            if (item.getLocalFilePath() != null) {
-                try { new File(item.getLocalFilePath()).delete(); } catch (Exception ignored) {}
-            }
-        }
-        fileShareQueue.clear();
-        currentPlayingQueueIndex = -1;
-        pendingPlayIndex = -1;
-
         mainHandler.post(() -> {
             if (fileShareFragment != null && fileShareFragment.isAdded()) {
                 fileShareFragment.resetUI();
             }
         });
-
         Log.d(TAG, "File share session stopped");
     }
+
 
     // ---------- UTILITY METHODS ----------
 

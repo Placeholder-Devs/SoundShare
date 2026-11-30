@@ -25,7 +25,7 @@
             android:textSize="26sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:letterSpacing="-0.01"
             android:paddingBottom="4dp" />
 
@@ -33,10 +33,10 @@
             android:id="@+id/tvDeviceModel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Configure audio and connection parameters"
+            android:text="Audio and connection options"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
-            android:fontFamily="sans-serif-light"
+            android:fontFamily="@font/figtree_regular"
             android:paddingBottom="24dp" />
 
         <!-- ======================================================== -->
@@ -45,12 +45,11 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="AUDIO &amp; SIGNAL ENGINE"
+            android:text="Audio"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="@color/accent_primary_light"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.08"
+            android:fontFamily="@font/figtree_medium"
             android:paddingBottom="10dp" />
 
         <!-- Buffer Size -->
@@ -73,11 +72,11 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Buffer Size"
+                    android:text="Buffer size"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvBufferValue"
@@ -86,7 +85,7 @@
                     android:text="Auto"
                     android:textSize="14sp"
                     android:textColor="@color/accent_secondary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
             </LinearLayout>
 
             <TextView
@@ -95,7 +94,7 @@
                 android:text="Lower values decrease latency; higher values prevent underruns"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
 
             <SeekBar
                 android:id="@+id/seekBufferSize"
@@ -127,20 +126,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Performance Mode"
+                    android:text="Performance mode"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvPerfMode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Low Latency"
+                    android:text="Low latency"
                     android:textSize="14sp"
                     android:textColor="@color/accent_secondary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
             </LinearLayout>
 
             <TextView
@@ -149,7 +148,7 @@
                 android:text="Controls Android AudioTrack / AudioRecord HAL thread priority"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
 
             <SeekBar
                 android:id="@+id/seekPerfMode"
@@ -181,11 +180,11 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Output Gain Boost"
+                    android:text="Volume boost"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvAudioGain"
@@ -194,7 +193,7 @@
                     android:text="0 dB (Flat)"
                     android:textSize="14sp"
                     android:textColor="@color/accent_secondary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
             </LinearLayout>
 
             <TextView
@@ -203,7 +202,7 @@
                 android:text="Digital pre-amp amplification for quiet streams"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
 
             <SeekBar
                 android:id="@+id/seekAudioGain"
@@ -235,20 +234,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Channel Mode"
+                    android:text="Channels"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvChannelMode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Stereo (L/R)"
+                    android:text="Stereo"
                     android:textSize="14sp"
                     android:textColor="@color/accent_secondary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
             </LinearLayout>
 
             <TextView
@@ -257,7 +256,7 @@
                 android:text="Stereo standard, mono downmix, or inverted channels"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
 
             <SeekBar
                 android:id="@+id/seekChannelMode"
@@ -288,11 +287,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Auto-Pause on Disconnect"
+                    android:text="Pause when headphones disconnect"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -300,7 +299,7 @@
                     android:text="Pause stream when wired or Bluetooth headphones disconnect"
                     android:textSize="11.5sp"
                     android:textColor="@color/text_hint"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:paddingTop="2dp" />
             </LinearLayout>
 
@@ -317,12 +316,11 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="NETWORK &amp; TRANSMISSION"
+            android:text="Network"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="@color/accent_primary_light"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.08"
+            android:fontFamily="@font/figtree_medium"
             android:paddingBottom="10dp" />
 
         <!-- TCP_NODELAY Toggle -->
@@ -344,11 +342,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="TCP_NODELAY (Bypass Nagle)"
+                    android:text="Send immediately (no batching)"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -356,7 +354,7 @@
                     android:text="Sends packets instantly without OS buffering for minimal latency"
                     android:textSize="11.5sp"
                     android:textColor="@color/text_hint"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:paddingTop="2dp" />
             </LinearLayout>
 
@@ -387,11 +385,11 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Socket Buffer Multiplier"
+                    android:text="Network buffer size"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvSocketBuffer"
@@ -400,7 +398,7 @@
                     android:text="4×"
                     android:textSize="14sp"
                     android:textColor="@color/accent_secondary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
             </LinearLayout>
 
             <TextView
@@ -409,7 +407,7 @@
                 android:text="Socket receive window multiplier for high-bandwidth Wi-Fi"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
 
             <SeekBar
                 android:id="@+id/seekSocketBuffer"
@@ -441,11 +439,11 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Connection Timeout"
+                    android:text="Connection timeout"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:id="@+id/tvConnTimeout"
@@ -454,7 +452,7 @@
                     android:text="3000 ms"
                     android:textSize="14sp"
                     android:textColor="@color/accent_secondary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
             </LinearLayout>
 
             <TextView
@@ -463,7 +461,7 @@
                 android:text="Maximum handshake wait time before reporting timeout"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
 
             <SeekBar
                 android:id="@+id/seekConnTimeout"
@@ -487,11 +485,11 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Custom Streaming Port"
+                android:text="Streaming port"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:textColor="@color/text_primary"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="2dp" />
 
             <TextView
@@ -500,7 +498,7 @@
                 android:text="Default: 5000. Use 1025–65535; 5001–5007 are reserved by SoundShare. Both phones must use the same port"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light"
+                android:fontFamily="@font/figtree_regular"
                 android:paddingBottom="10dp" />
 
             <EditText
@@ -515,7 +513,7 @@
                 android:imeOptions="actionDone"
                 android:background="@drawable/bg_input_field"
                 android:paddingHorizontal="16dp"
-                android:fontFamily="sans-serif-light"
+                android:fontFamily="@font/figtree_regular"
                 android:maxLines="1"
                 android:autofillHints="" />
         </LinearLayout>
@@ -539,11 +537,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Auto-Reconnect on Drop"
+                    android:text="Reconnect automatically"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -551,7 +549,7 @@
                     android:text="Automatically attempt to resume session on Wi-Fi glitches"
                     android:textSize="11.5sp"
                     android:textColor="@color/text_hint"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:paddingTop="2dp" />
             </LinearLayout>
 
@@ -568,12 +566,11 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="SYSTEM &amp; POWER MANAGEMENT"
+            android:text="Power and screen"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="@color/accent_primary_light"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.08"
+            android:fontFamily="@font/figtree_medium"
             android:paddingBottom="10dp" />
 
         <!-- Client Name -->
@@ -588,11 +585,11 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Client Display Name"
+                android:text="Your name"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:textColor="@color/text_primary"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="2dp" />
 
             <TextView
@@ -601,7 +598,7 @@
                 android:text="Displayed to other devices in discovery and chat"
                 android:textSize="11.5sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light"
+                android:fontFamily="@font/figtree_regular"
                 android:paddingBottom="10dp" />
 
             <EditText
@@ -616,7 +613,7 @@
                 android:imeOptions="actionDone"
                 android:background="@drawable/bg_input_field"
                 android:paddingHorizontal="16dp"
-                android:fontFamily="sans-serif-light"
+                android:fontFamily="@font/figtree_regular"
                 android:maxLines="1"
                 android:autofillHints="" />
         </LinearLayout>
@@ -640,11 +637,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Keep Screen Awake"
+                    android:text="Keep the screen on"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -652,7 +649,7 @@
                     android:text="Prevent screen from locking or sleeping while actively streaming"
                     android:textSize="11.5sp"
                     android:textColor="@color/text_hint"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:paddingTop="2dp" />
             </LinearLayout>
 
@@ -682,11 +679,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="High Priority CPU WakeLock"
+                    android:text="Keep running in the background"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -694,7 +691,7 @@
                     android:text="Prevents aggressive OEM battery management from cutting background stream"
                     android:textSize="11.5sp"
                     android:textColor="@color/text_hint"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:paddingTop="2dp" />
             </LinearLayout>
 
@@ -724,11 +721,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Haptic Vibration Feedback"
+                    android:text="Vibrate on taps"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
-                    android:fontFamily="sans-serif-medium" />
+                    android:fontFamily="@font/figtree_medium" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -736,7 +733,7 @@
                     android:text="Subtle tactile feedback when tapping transport buttons"
                     android:textSize="11.5sp"
                     android:textColor="@color/text_hint"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:paddingTop="2dp" />
             </LinearLayout>
 
@@ -753,12 +750,11 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="HARDWARE &amp; DIAGNOSTICS"
+            android:text="Device"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="@color/accent_primary_light"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.08"
+            android:fontFamily="@font/figtree_medium"
             android:paddingBottom="10dp" />
 
         <LinearLayout
@@ -772,11 +768,11 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Audio Pipeline Capabilities"
+                android:text="What this phone supports"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:textColor="@color/text_primary"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="10dp" />
 
             <TextView
@@ -786,7 +782,7 @@
                 android:text="16-bit PCM"
                 android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-light"
+                android:fontFamily="@font/figtree_regular"
                 android:lineSpacingExtra="4dp" />
         </LinearLayout>
 
@@ -795,15 +791,15 @@
             android:id="@+id/btnResetDefaults"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="Reset to Defaults"
+            android:text="Reset to defaults"
             android:textSize="15sp"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/ss_alert_text"
             android:textAllCaps="false"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:background="@drawable/bg_button_red"
             android:drawableStart="@drawable/ic_reset"
             android:drawablePadding="10dp"
-            android:drawableTint="#FFFFFF"
+            android:drawableTint="@color/ss_alert_text"
             android:paddingHorizontal="18dp"
             android:layout_marginTop="8dp"
             android:stateListAnimator="@null"

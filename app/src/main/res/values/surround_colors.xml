@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 5.1 screen colours, mapped onto the ss_* tokens (the VFD look is retired). -->
+    <color name="ss51_chassis">#F2F7F5</color>
+    <color name="ss51_plate">#FFFFFE</color>
+    <color name="ss51_plate_edge">#D5E2DF</color>
+    <color name="ss51_metal_hi">#E3ECEA</color>
+    <color name="ss51_metal_lo">#E3ECEA</color>
+    <color name="ss51_metal_pressed">#E8F0EE</color>
+    <color name="ss51_metal_edge">#D5E2DF</color>
+    <color name="ss51_legend">#00473E</color>
+    <color name="ss51_legend_muted">#475D5B</color>
+    <color name="ss51_legend_faint">#7A8B89</color>
+    <color name="ss51_disabled_text">#7A8B89</color>
+    <color name="ss51_display">#E8F0EE</color>
+    <color name="ss51_display_edge">#D5E2DF</color>
+    <color name="ss51_vfd">#00473E</color>
+    <color name="ss51_vfd_soft">#475D5B</color>
+    <color name="ss51_vfd_dim">#7A8B89</color>
+    <color name="ss51_vfd_ghost">#D5E2DF</color>
+    <color name="ss51_vfd_glow">#00000000</color>
+    <color name="ss51_vfd_warn">#8A5A00</color>
+    <color name="ss51_led_red">#FA5246</color>
+    <color name="ss51_led_off">#D5E2DF</color>
+</resources>

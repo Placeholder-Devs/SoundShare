@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Secondary action button — lavender gradient -->
+<!-- Secondary action: outline only. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#30A47DAB">
+    android:color="@color/ss_ripple">
     <item>
         <shape android:shape="rectangle">
-            <gradient
-                android:angle="135"
-                android:startColor="#7A5A8A"
-                android:endColor="#A47DAB"
-                android:type="linear" />
-            <corners android:radius="24dp" />
+            <solid android:color="@android:color/transparent" />
+            <corners android:radius="14dp" />
+            <stroke android:width="1.5dp" android:color="@color/ss_text" />
         </shape>
     </item>
 </ripple>

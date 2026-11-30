@@ -137,6 +137,24 @@ public class NetUtilsTest {
         assertFalse(NetUtils.isAllowedCustomPort(65536));
     }
 
+    @Test
+    public void isAllowedCustomPortExcludesSurroundPorts() {
+        assertFalse(NetUtils.isAllowedCustomPort(5010));
+        assertFalse(NetUtils.isAllowedCustomPort(5011));
+        assertFalse(NetUtils.isAllowedCustomPort(5012));
+        assertFalse(NetUtils.isAllowedCustomPort(5013));
+        assertTrue(NetUtils.isAllowedCustomPort(5008));
+        assertTrue(NetUtils.isAllowedCustomPort(5009));
+    }
+
+    @Test
+    public void isAllowedCustomPortExcludesFileSharePorts() {
+        // E4 (Phase 4): TCP 5014 / UDP 5015 carry File Share sync.
+        assertFalse(NetUtils.isAllowedCustomPort(5014));
+        assertFalse(NetUtils.isAllowedCustomPort(5015));
+        assertTrue(NetUtils.isAllowedCustomPort(5016));
+    }
+
     // ------------------------------------------------------------------ sanitizeFileName
 
     private static void assertSafe(String s) {

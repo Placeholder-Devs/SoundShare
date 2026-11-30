@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 5.1 Surround strings (SPEC §1.2: every new resource is prefixed surround_). -->
+<resources>
+    <string name="surround_title">5.1 Surround</string>
+    <string name="surround_mode_peer">Speaker</string>
+    <string name="surround_mode_host">Host</string>
+    <string name="surround_start">Start</string>
+    <string name="surround_stop">Stop</string>
+    <string name="surround_scan">Find hosts</string>
+    <string name="surround_host_ip_hint">Host address, for example 192.168.1.20</string>
+    <string name="surround_code_hint">Pairing code (6 digits)</string>
+    <string name="surround_connect">Connect</string>
+    <string name="surround_disconnect">Disconnect</string>
+    <string name="surround_request_role">Use this position</string>
+    <string name="surround_role_any">Any free position</string>
+    <string name="surround_nudge_label">Timing nudge: move this speaker earlier or later</string>
+    <string name="surround_nudge_minus">−1 ms</string>
+    <string name="surround_nudge_plus">+1 ms</string>
+    <string name="surround_latency_hint">Bluetooth or device delay in ms (0–200)</string>
+    <string name="surround_save">Save</string>
+    <string name="surround_host_name_hint">Name speakers see</string>
+    <string name="surround_bass_mgmt">Send deep bass to the subwoofer (bass management)</string>
+    <string name="surround_virtual51">Fill all speakers from stereo songs (Virtual 5.1)</string>
+    <string name="surround_rotate_code">New code</string>
+    <string name="surround_pick_file">Choose music</string>
+    <string name="surround_host_no_local_audio">This phone sends the music and does not play audio itself; speaker phones play it.</string>
+    <string name="surround_roster">Connected phones</string>
+    <string name="surround_kick">Remove</string>
+    <string name="surround_calibrate">Calibrate timing with this mic</string>
+    <string name="surround_calibrate_with">Calibrate</string>
+    <string name="surround_cal_hint">Hold this phone at your listening position. Each speaker plays a short chirp.</string>
+    <string name="surround_mic_denied">Microphone permission is needed to calibrate.</string>
+    <string name="surround_bitperfect_note">Lossless on the network (PCM/FLAC with FEC). Each speaker resamples by up to ±0.1% to stay in sync, so speaker output is not bit-perfect.</string>
+    <string name="surround_pairing_label">Enter this code on each speaker phone</string>
+    <string name="surround_manual_ip">Enter the host address manually</string>
+    <string name="surround_step_find">Find the host</string>
+    <string name="surround_step_position">Choose where this phone stands</string>
+    <string name="surround_format_label">Audio format on the network</string>
+    <string name="surround_name_label">Host name</string>
+    <string name="surround_details">Diagnostics</string>
+    <string name="surround_mode_hint">Speaker: this phone plays one channel. Host: this phone sends the music to the speakers.</string>
+    <string name="surround_role_caption">This phone plays</string>
+    <string name="surround_map_hint">Tap the speaker on the map where this phone stands.</string>
+    <string name="surround_any_role">Any free spot</string>
+    <string name="surround_room_label">Speakers in the room</string>
+    <string name="surround_live">● Live</string>
+</resources>

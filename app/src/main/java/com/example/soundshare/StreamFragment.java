@@ -274,9 +274,10 @@ public class StreamFragment extends Fragment {
         animateSlideUp(statsCard, 0);
         animateSlideUp(chatCard, 100);
 
-        btnSend.setText("Stop Streaming");
-        btnSend.setBackgroundTintList(
-                ContextCompat.getColorStateList(requireContext(), R.color.accent_red));
+        btnSend.setText("Stop streaming");
+        btnSend.setBackgroundTintList(null);
+        btnSend.setBackgroundResource(R.drawable.bg_button_red);
+        btnSend.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_alert_text));
         qualitySpinner.setEnabled(false);
         tvFormat.setText(format);
         tvLatency.setText("Waiting...");
@@ -313,9 +314,10 @@ public class StreamFragment extends Fragment {
             ivStreamAlbumArt.setPadding(16, 16, 16, 16);
         }
 
-        btnSend.setText("Start Streaming");
-        btnSend.setBackgroundTintList(
-                ContextCompat.getColorStateList(requireContext(), R.color.accent_green));
+        btnSend.setText("Start streaming");
+        btnSend.setBackgroundTintList(null);
+        btnSend.setBackgroundResource(R.drawable.bg_button_green);
+        btnSend.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_on_action));
         qualitySpinner.setEnabled(true);
         updateDot(statusDot, R.color.accent_orange);
     }

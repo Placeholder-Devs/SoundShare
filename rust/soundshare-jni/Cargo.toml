@@ -1,0 +1,31 @@
+[package]
+name = "soundshare-jni"
+description = "SoundShare 5.1 Surround JNI bridge for Android (SPEC docs/SURROUND_SPEC.md §15.3, §16)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "soundshare_jni"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+soundshare-core = { workspace = true }
+jni = { workspace = true }
+log = { workspace = true }
+rand_core = { workspace = true }
+sha2 = { workspace = true }
+# Phase 4 File Share: local playback decoders (D-FS1 hybrid). The surround transport rule
+# "lossless only" is unchanged: core's FileSource gates on FLAC/PCM explicitly.
+symphonia = { version = "0.5", default-features = false, features = ["flac", "wav", "pcm", "mkv", "mp3", "vorbis", "ogg", "alac", "isomp4"] }
+# D24b: open-source Atmos (E-AC-3 JOC) fallback. Not on crates.io: pinned to a reviewed commit.
+# default-features = false drops the embedded 2 x 18 MB HRTF assets (speaker output only).
+openjoc-api = { git = "https://github.com/chyinan/OpenJOC", rev = "a4ed13b8f48d7350bb100d1903f895944d4f862f", default-features = false }
+openjoc-container = { git = "https://github.com/chyinan/OpenJOC", rev = "a4ed13b8f48d7350bb100d1903f895944d4f862f" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk = { version = "0.9", features = ["audio", "api-level-31"] }
+android_logger = "0.14"

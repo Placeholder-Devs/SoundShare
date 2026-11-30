@@ -1,0 +1,36 @@
+[package]
+name = "soundshare-linux"
+description = "SoundShare 5.1 Surround Linux host (SPEC docs/SURROUND_SPEC.md v1.1 §18)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "soundshare_linux"
+path = "src/lib.rs"
+
+[[bin]]
+name = "soundshare-linux"
+path = "src/main.rs"
+
+[features]
+# SPEC §15.3 (D19): the `pipewire` feature pulls in the PipeWire sink and is NOT default, so
+# workspace gates build and test without libpipewire. Without it the host supports only
+# `--source wav:<path>` and `--source stdin`; `--source pipewire` / `--local-output` exit 2.
+default = []
+pipewire = ["dep:pipewire"]
+
+[dependencies]
+soundshare-core = { path = "../soundshare-core" }
+clap = { workspace = true }
+signal-hook = { workspace = true }
+log = { workspace = true }
+rand_core = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+pipewire = { workspace = true, optional = true }
+
+[dev-dependencies]
+hex = { workspace = true }

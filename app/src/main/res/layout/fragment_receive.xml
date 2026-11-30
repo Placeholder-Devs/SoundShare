@@ -26,17 +26,17 @@
             android:textSize="26sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:letterSpacing="-0.01"
             android:paddingBottom="4dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Connect to a streaming device"
+            android:text="Listen to another phone"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
-            android:fontFamily="sans-serif-light"
+            android:fontFamily="@font/figtree_regular"
             android:paddingBottom="24dp" />
 
         <!-- ====== CONNECT ZONE CARD ====== -->
@@ -52,12 +52,10 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Host IP Address"
-                android:textSize="11sp"
+                android:text="Host address"
+                android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.06"
-                android:textAllCaps="true"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="12dp" />
 
             <LinearLayout
@@ -80,8 +78,7 @@
                     android:imeOptions="actionGo"
                     android:background="@drawable/bg_input_field"
                     android:paddingHorizontal="16dp"
-                    android:fontFamily="sans-serif-light"
-                    android:letterSpacing="0.04"
+                    android:fontFamily="@font/figtree_regular"
                     android:autofillHints="" />
 
                 <Button
@@ -94,7 +91,7 @@
                     android:paddingHorizontal="16dp"
                     android:text="Scan"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/ss_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -105,15 +102,15 @@
             android:id="@+id/btnReceive"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="Start Receiving"
+            android:text="Start receiving"
             android:textSize="15sp"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/ss_text"
             android:textAllCaps="false"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:background="@drawable/bg_button_blue"
             android:drawableStart="@drawable/ic_connect"
             android:drawablePadding="10dp"
-            android:drawableTint="#FFFFFF"
+            android:drawableTint="@color/ss_text"
             android:paddingHorizontal="18dp"
             android:layout_marginBottom="16dp"
             android:stateListAnimator="@null"
@@ -141,7 +138,7 @@
                 android:text="Ready"
                 android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
         </LinearLayout>
 
         <!-- ====== STATS CARD ====== -->
@@ -179,10 +176,10 @@
                         android:id="@+id/tvConnectionStatus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Waiting..."
+                        android:text="Waiting…"
                         android:textSize="13sp"
                         android:textColor="@color/accent_orange"
-                        android:fontFamily="sans-serif-light"
+                        android:fontFamily="@font/figtree_regular"
                         android:paddingStart="10dp" />
                 </LinearLayout>
 
@@ -209,11 +206,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Bitrate"
-                            android:textSize="10sp"
+                            android:textSize="12sp"
                             android:textColor="@color/text_hint"
-                            android:fontFamily="sans-serif-medium"
-                            android:textAllCaps="true"
-                            android:letterSpacing="0.04"
+                            android:fontFamily="@font/figtree_medium"
                             android:paddingBottom="4dp" />
                         <TextView
                             android:id="@+id/tvBitrate"
@@ -223,7 +218,7 @@
                             android:textSize="20sp"
                             android:textStyle="bold"
                             android:textColor="@color/accent_cyan"
-                            android:fontFamily="sans-serif-light" />
+                            android:fontFamily="@font/figtree_regular" />
                     </LinearLayout>
 
                     <View
@@ -242,11 +237,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Received"
-                            android:textSize="10sp"
+                            android:textSize="12sp"
                             android:textColor="@color/text_hint"
-                            android:fontFamily="sans-serif-medium"
-                            android:textAllCaps="true"
-                            android:letterSpacing="0.04"
+                            android:fontFamily="@font/figtree_medium"
                             android:paddingBottom="4dp" />
                         <TextView
                             android:id="@+id/tvTotalSent"
@@ -256,7 +249,7 @@
                             android:textSize="20sp"
                             android:textStyle="bold"
                             android:textColor="@color/accent_green"
-                            android:fontFamily="sans-serif-light" />
+                            android:fontFamily="@font/figtree_regular" />
                     </LinearLayout>
 
                     <View
@@ -275,11 +268,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Duration"
-                            android:textSize="10sp"
+                            android:textSize="12sp"
                             android:textColor="@color/text_hint"
-                            android:fontFamily="sans-serif-medium"
-                            android:textAllCaps="true"
-                            android:letterSpacing="0.04"
+                            android:fontFamily="@font/figtree_medium"
                             android:paddingBottom="4dp" />
                         <TextView
                             android:id="@+id/tvDuration"
@@ -289,7 +280,7 @@
                             android:textSize="20sp"
                             android:textStyle="bold"
                             android:textColor="@color/accent_orange"
-                            android:fontFamily="sans-serif-light" />
+                            android:fontFamily="@font/figtree_regular" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -314,12 +305,10 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Sample Rate"
-                            android:textSize="10sp"
+                            android:text="Sample rate"
+                            android:textSize="12sp"
                             android:textColor="@color/text_hint"
-                            android:fontFamily="sans-serif-medium"
-                            android:textAllCaps="true"
-                            android:letterSpacing="0.04"
+                            android:fontFamily="@font/figtree_medium"
                             android:paddingBottom="4dp" />
                         <TextView
                             android:id="@+id/tvSampleRate"
@@ -329,7 +318,7 @@
                             android:textSize="14sp"
                             android:textStyle="bold"
                             android:textColor="@color/text_primary"
-                            android:fontFamily="sans-serif-light" />
+                            android:fontFamily="@font/figtree_regular" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -342,11 +331,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Format"
-                            android:textSize="10sp"
+                            android:textSize="12sp"
                             android:textColor="@color/text_hint"
-                            android:fontFamily="sans-serif-medium"
-                            android:textAllCaps="true"
-                            android:letterSpacing="0.04"
+                            android:fontFamily="@font/figtree_medium"
                             android:paddingBottom="4dp" />
                         <TextView
                             android:id="@+id/tvFormat"
@@ -356,7 +343,7 @@
                             android:textSize="14sp"
                             android:textStyle="bold"
                             android:textColor="@color/text_primary"
-                            android:fontFamily="sans-serif-light" />
+                            android:fontFamily="@font/figtree_regular" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -369,11 +356,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Latency"
-                            android:textSize="10sp"
+                            android:textSize="12sp"
                             android:textColor="@color/text_hint"
-                            android:fontFamily="sans-serif-medium"
-                            android:textAllCaps="true"
-                            android:letterSpacing="0.04"
+                            android:fontFamily="@font/figtree_medium"
                             android:paddingBottom="4dp" />
                         <TextView
                             android:id="@+id/tvLatency"
@@ -383,7 +368,7 @@
                             android:textSize="14sp"
                             android:textStyle="bold"
                             android:textColor="@color/accent_pink"
-                            android:fontFamily="sans-serif-light" />
+                            android:fontFamily="@font/figtree_regular" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -413,7 +398,7 @@
                     android:layout_width="200dp"
                     android:layout_height="200dp"
                     app:cardCornerRadius="18dp"
-                    app:cardElevation="8dp"
+                    app:cardElevation="0dp"
                     app:cardBackgroundColor="@color/card_dark_elevated">
 
                     <ImageView
@@ -448,7 +433,7 @@
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:textColor="@color/text_primary"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="@font/figtree_medium"
                         android:maxLines="1"
                         android:ellipsize="end" />
 
@@ -459,7 +444,7 @@
                         android:text="48.0 kHz · Stereo · 16-bit PCM"
                         android:textSize="12sp"
                         android:textColor="@color/text_secondary"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -507,7 +492,8 @@
                     android:background="@drawable/bg_media_button_large"
                     android:contentDescription="Play or Pause"
                     android:padding="16dp"
-                    android:layout_marginHorizontal="16dp" />
+                    android:layout_marginHorizontal="16dp"
+                    app:tint="@color/ss_on_action"/>
 
                 <ImageButton
                     android:id="@+id/btnSkipNext"
@@ -527,7 +513,7 @@
                 android:text="00:00"
                 android:textSize="12sp"
                 android:textColor="@color/accent_secondary"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:gravity="center"
                 android:paddingTop="8dp" />
 
@@ -536,9 +522,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Live"
-                android:textSize="11sp"
+                android:textSize="13sp"
                 android:textColor="@color/accent_green"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:gravity="center"
                 android:layout_gravity="center"
                 android:paddingTop="4dp" />
@@ -576,7 +562,7 @@
                         android:textSize="15sp"
                         android:textStyle="bold"
                         android:textColor="@color/text_primary"
-                        android:fontFamily="sans-serif-medium" />
+                        android:fontFamily="@font/figtree_medium" />
 
                     <View
                         android:id="@+id/chatStatusDot"
@@ -590,9 +576,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Connecting"
-                        android:textSize="11sp"
+                        android:textSize="13sp"
                         android:textColor="@color/accent_orange"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -631,7 +617,7 @@
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_weight="1"
-                        android:hint="Message..."
+                        android:hint="Message"
                         android:textColorHint="@color/text_hint"
                         android:textColor="@color/text_primary"
                         android:textSize="14sp"
@@ -641,7 +627,7 @@
                         android:paddingHorizontal="16dp"
                         android:maxLines="1"
                         android:layout_marginEnd="10dp"
-                        android:fontFamily="sans-serif-light"
+                        android:fontFamily="@font/figtree_regular"
                         android:autofillHints="" />
 
                     <ImageButton
@@ -651,7 +637,8 @@
                         android:src="@drawable/ic_send_message"
                         android:background="@drawable/bg_button_send"
                         android:contentDescription="Send message"
-                        android:padding="12dp" />
+                        android:padding="12dp"
+                        app:tint="@color/ss_on_action"/>
                 </LinearLayout>
             </LinearLayout>
         </androidx.cardview.widget.CardView>

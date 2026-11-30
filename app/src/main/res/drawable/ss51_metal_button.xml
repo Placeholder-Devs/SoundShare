@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Secondary key: quiet fill. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/ss_surface" />
+            <stroke android:width="1dp" android:color="@color/ss_divider" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item>
+        <ripple android:color="@color/ss_ripple">
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/ss_surface_2" />
+                    <corners android:radius="14dp" />
+                </shape>
+            </item>
+        </ripple>
+    </item>
+</selector>

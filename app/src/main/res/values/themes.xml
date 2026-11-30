@@ -1,27 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- One theme for day and night: the ss_* tokens switch with values-night. -->
     <style name="Theme.Soundshare" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Brand Purple from Palette -->
-        <item name="colorPrimary">@color/accent_primary</item>
-        <item name="colorPrimaryVariant">@color/accent_secondary</item>
-        <item name="colorOnPrimary">#F0E8F5</item>
+        <item name="colorPrimary">@color/ss_text</item>
+        <item name="colorPrimaryVariant">@color/ss_text</item>
+        <item name="colorOnPrimary">@color/ss_bg</item>
+        <item name="colorSecondary">@color/ss_action</item>
+        <item name="colorSecondaryVariant">@color/ss_action</item>
+        <item name="colorOnSecondary">@color/ss_on_action</item>
+        <item name="colorSurface">@color/ss_surface</item>
+        <item name="colorOnSurface">@color/ss_text</item>
+        <item name="colorError">@color/ss_alert</item>
+        <item name="colorControlActivated">@color/ss_text</item>
+        <item name="colorControlNormal">@color/ss_text_3</item>
+        <item name="colorControlHighlight">@color/ss_surface_2</item>
+        <item name="android:colorBackground">@color/ss_bg</item>
+        <item name="android:textColorPrimary">@color/ss_text</item>
+        <item name="android:textColorSecondary">@color/ss_text_2</item>
+        <item name="android:textColorHint">@color/ss_text_3</item>
+        <item name="android:fontFamily">@font/figtree</item>
+        <item name="fontFamily">@font/figtree</item>
 
-        <!-- Window -->
-        <item name="android:windowBackground">@color/bg_dark</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:navigationBarColor">@color/nav_bg</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:windowBackground">@color/ss_bg</item>
+        <item name="android:statusBarColor">@color/ss_bg</item>
+        <item name="android:navigationBarColor">@color/ss_bg</item>
+        <item name="android:windowLightStatusBar">@bool/ss_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/ss_light_bars</item>
     </style>
 
-    <!-- Bottom Nav Text -->
+    <!-- Bottom nav labels: same face, weight carries the state. -->
     <style name="BottomNavTextActive" parent="TextAppearance.MaterialComponents.Caption">
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/nav_active</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/figtree_semibold</item>
     </style>
     <style name="BottomNavTextInactive" parent="TextAppearance.MaterialComponents.Caption">
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/nav_inactive</item>
-        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:fontFamily">@font/figtree_medium</item>
     </style>
 </resources>

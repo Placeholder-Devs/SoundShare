@@ -27,7 +27,7 @@
         app:itemIconTint="@color/bottom_nav_colors"
         app:itemTextColor="@color/bottom_nav_colors"
         app:labelVisibilityMode="labeled"
-        app:itemRippleColor="#106366F1"
+        app:itemRippleColor="@color/ss_ripple"
         app:itemActiveIndicatorStyle="@null"
         app:itemIconSize="24dp"
         app:itemTextAppearanceActive="@style/BottomNavTextActive"

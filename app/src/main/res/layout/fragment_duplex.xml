@@ -26,17 +26,17 @@
             android:textSize="26sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:letterSpacing="-0.01"
             android:paddingBottom="4dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Send and receive simultaneously"
+            android:text="Talk and listen at the same time"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
-            android:fontFamily="sans-serif-light"
+            android:fontFamily="@font/figtree_regular"
             android:paddingBottom="24dp" />
 
         <!-- ====== IP CARD ====== -->
@@ -55,33 +55,30 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Your Device IP"
-                android:textSize="11sp"
+                android:text="This phone's address"
+                android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.06"
-                android:textAllCaps="true"
+                android:fontFamily="@font/figtree_medium"
                 android:paddingBottom="8dp" />
 
             <TextView
                 android:id="@+id/tvDuplexDeviceIp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Loading..."
+                android:text="Loading…"
                 android:textSize="26sp"
                 android:textStyle="bold"
                 android:textColor="@color/accent_secondary"
-                android:fontFamily="sans-serif-light"
-                android:letterSpacing="0.04"
+                android:fontFamily="@font/figtree_regular"
                 android:paddingBottom="6dp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Tap to copy"
-                android:textSize="11sp"
+                android:textSize="13sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
 
             <!-- Peer IP input + Scan -->
             <LinearLayout
@@ -96,14 +93,14 @@
                     android:layout_width="0dp"
                     android:layout_height="52dp"
                     android:layout_weight="1"
-                    android:hint="Peer IP (for join)"
+                    android:hint="Host address"
                     android:textColorHint="@color/text_hint"
                     android:textColor="@color/text_primary"
                     android:textSize="18sp"
                     android:inputType="textUri"
                     android:background="@drawable/bg_input_field"
                     android:paddingHorizontal="16dp"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:autofillHints="" />
 
                 <Button
@@ -116,7 +113,7 @@
                     android:paddingHorizontal="16dp"
                     android:text="Scan"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/ss_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -136,13 +133,13 @@
                 android:layout_weight="1"
                 android:text="Host"
                 android:textSize="15sp"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/ss_on_action"
                 android:textAllCaps="false"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:background="@drawable/bg_button_green"
                 android:drawableStart="@drawable/ic_stream"
                 android:drawablePadding="8dp"
-                android:drawableTint="#FFFFFF"
+                android:drawableTint="@color/ss_on_action"
                 android:paddingHorizontal="12dp"
                 android:layout_marginEnd="8dp"
                 android:stateListAnimator="@null"
@@ -155,13 +152,13 @@
                 android:layout_weight="1"
                 android:text="Join"
                 android:textSize="15sp"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/ss_text"
                 android:textAllCaps="false"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:background="@drawable/bg_button_blue"
                 android:drawableStart="@drawable/ic_connect"
                 android:drawablePadding="8dp"
-                android:drawableTint="#FFFFFF"
+                android:drawableTint="@color/ss_text"
                 android:paddingHorizontal="12dp"
                 android:layout_marginStart="8dp"
                 android:stateListAnimator="@null"
@@ -172,15 +169,15 @@
             android:id="@+id/btnDuplexStop"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="Stop Session"
+            android:text="Leave"
             android:textSize="15sp"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/ss_alert_text"
             android:textAllCaps="false"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:background="@drawable/bg_button_red"
             android:drawableStart="@drawable/ic_stop"
             android:drawablePadding="10dp"
-            android:drawableTint="#FFFFFF"
+            android:drawableTint="@color/ss_alert_text"
             android:paddingHorizontal="18dp"
             android:layout_marginBottom="16dp"
             android:visibility="gone"
@@ -202,7 +199,7 @@
                 android:text="Quality"
                 android:textSize="15sp"
                 android:textColor="@color/text_primary"
-                android:fontFamily="sans-serif-medium" />
+                android:fontFamily="@font/figtree_medium" />
 
             <Spinner
                 android:id="@+id/duplexQualitySpinner"
@@ -236,7 +233,7 @@
                 android:text="Ready"
                 android:textSize="13sp"
                 android:textColor="@color/text_secondary"
-                android:fontFamily="sans-serif-light" />
+                android:fontFamily="@font/figtree_regular" />
         </LinearLayout>
 
         <!-- ====== STATS CARD ====== -->
@@ -268,10 +265,10 @@
                     android:id="@+id/tvDuplexConnectionStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Waiting..."
+                    android:text="Waiting…"
                     android:textSize="13sp"
                     android:textColor="@color/accent_orange"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="@font/figtree_regular"
                     android:paddingStart="10dp" />
             </LinearLayout>
 
@@ -297,12 +294,10 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Send Rate"
-                        android:textSize="10sp"
+                        android:text="Send rate"
+                        android:textSize="12sp"
                         android:textColor="@color/text_hint"
-                        android:fontFamily="sans-serif-medium"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.04"
+                        android:fontFamily="@font/figtree_medium"
                         android:paddingBottom="4dp" />
                     <TextView
                         android:id="@+id/tvDuplexSendRate"
@@ -312,7 +307,7 @@
                         android:textSize="20sp"
                         android:textStyle="bold"
                         android:textColor="@color/accent_cyan"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -330,12 +325,10 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Recv Rate"
-                        android:textSize="10sp"
+                        android:text="Receive rate"
+                        android:textSize="12sp"
                         android:textColor="@color/text_hint"
-                        android:fontFamily="sans-serif-medium"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.04"
+                        android:fontFamily="@font/figtree_medium"
                         android:paddingBottom="4dp" />
                     <TextView
                         android:id="@+id/tvDuplexRecvRate"
@@ -345,7 +338,7 @@
                         android:textSize="20sp"
                         android:textStyle="bold"
                         android:textColor="@color/accent_green"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -364,11 +357,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Duration"
-                        android:textSize="10sp"
+                        android:textSize="12sp"
                         android:textColor="@color/text_hint"
-                        android:fontFamily="sans-serif-medium"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.04"
+                        android:fontFamily="@font/figtree_medium"
                         android:paddingBottom="4dp" />
                     <TextView
                         android:id="@+id/tvDuplexDuration"
@@ -378,7 +369,7 @@
                         android:textSize="20sp"
                         android:textStyle="bold"
                         android:textColor="@color/accent_orange"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -403,12 +394,10 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sample Rate"
-                        android:textSize="10sp"
+                        android:text="Sample rate"
+                        android:textSize="12sp"
                         android:textColor="@color/text_hint"
-                        android:fontFamily="sans-serif-medium"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.04"
+                        android:fontFamily="@font/figtree_medium"
                         android:paddingBottom="4dp" />
                     <TextView
                         android:id="@+id/tvDuplexSampleRate"
@@ -418,7 +407,7 @@
                         android:textSize="14sp"
                         android:textStyle="bold"
                         android:textColor="@color/text_primary"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -437,11 +426,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Ping"
-                        android:textSize="10sp"
+                        android:textSize="12sp"
                         android:textColor="@color/text_hint"
-                        android:fontFamily="sans-serif-medium"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.04"
+                        android:fontFamily="@font/figtree_medium"
                         android:paddingBottom="4dp" />
                     <TextView
                         android:id="@+id/tvDuplexPing"
@@ -451,7 +438,7 @@
                         android:textSize="14sp"
                         android:textStyle="bold"
                         android:textColor="@color/accent_pink"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -470,11 +457,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Channels"
-                        android:textSize="10sp"
+                        android:textSize="12sp"
                         android:textColor="@color/text_hint"
-                        android:fontFamily="sans-serif-medium"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.04"
+                        android:fontFamily="@font/figtree_medium"
                         android:paddingBottom="4dp" />
                     <TextView
                         android:id="@+id/tvDuplexChannels"
@@ -484,7 +469,7 @@
                         android:textSize="14sp"
                         android:textStyle="bold"
                         android:textColor="@color/text_primary"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -513,7 +498,7 @@
                     android:layout_width="200dp"
                     android:layout_height="200dp"
                     app:cardCornerRadius="18dp"
-                    app:cardElevation="8dp"
+                    app:cardElevation="0dp"
                     app:cardBackgroundColor="@color/card_dark_elevated">
 
                     <ImageView
@@ -548,7 +533,7 @@
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:textColor="@color/text_primary"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="@font/figtree_medium"
                         android:maxLines="1"
                         android:ellipsize="end" />
 
@@ -559,7 +544,7 @@
                         android:text="48.0 kHz · Stereo · 16-bit PCM"
                         android:textSize="12sp"
                         android:textColor="@color/text_secondary"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -598,7 +583,8 @@
                     android:background="@drawable/bg_media_button_large"
                     android:contentDescription="Play or Pause"
                     android:padding="16dp"
-                    android:layout_marginHorizontal="16dp" />
+                    android:layout_marginHorizontal="16dp"
+                    app:tint="@color/ss_on_action"/>
 
                 <ImageButton
                     android:id="@+id/btnDuplexSkipNext"
@@ -618,7 +604,7 @@
                 android:text="00:00"
                 android:textSize="12sp"
                 android:textColor="@color/accent_secondary"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/figtree_medium"
                 android:gravity="center"
                 android:paddingTop="8dp" />
         </LinearLayout>
@@ -655,7 +641,7 @@
                         android:textSize="15sp"
                         android:textStyle="bold"
                         android:textColor="@color/text_primary"
-                        android:fontFamily="sans-serif-medium" />
+                        android:fontFamily="@font/figtree_medium" />
 
                     <View
                         android:id="@+id/duplexChatStatusDot"
@@ -669,9 +655,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Connecting"
-                        android:textSize="11sp"
+                        android:textSize="13sp"
                         android:textColor="@color/accent_orange"
-                        android:fontFamily="sans-serif-light" />
+                        android:fontFamily="@font/figtree_regular" />
                 </LinearLayout>
 
                 <View
@@ -710,7 +696,7 @@
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_weight="1"
-                        android:hint="Message..."
+                        android:hint="Message"
                         android:textColorHint="@color/text_hint"
                         android:textColor="@color/text_primary"
                         android:textSize="14sp"
@@ -720,7 +706,7 @@
                         android:paddingHorizontal="16dp"
                         android:maxLines="1"
                         android:layout_marginEnd="10dp"
-                        android:fontFamily="sans-serif-light"
+                        android:fontFamily="@font/figtree_regular"
                         android:autofillHints="" />
 
                     <ImageButton
@@ -730,7 +716,8 @@
                         android:src="@drawable/ic_send_message"
                         android:background="@drawable/bg_button_send"
                         android:contentDescription="Send message"
-                        android:padding="12dp" />
+                        android:padding="12dp"
+                        app:tint="@color/ss_on_action"/>
                 </LinearLayout>
             </LinearLayout>
         </androidx.cardview.widget.CardView>

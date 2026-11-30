@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Input field with subtle green border -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/input_bg" />
-    <corners android:radius="18dp" />
-    <stroke
-        android:width="1.5dp"
-        android:color="@color/input_stroke" />
-</shape>
+<!-- Text field: inset, hairline edge. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="@color/ss_deep" />
+            <corners android:radius="12dp" />
+            <stroke android:width="1dp" android:color="@color/ss_divider" />
+        </shape>

@@ -13,9 +13,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Sender"
-        android:textSize="11sp"
+        android:textSize="13sp"
         android:textColor="@color/accent_secondary"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="@font/figtree_medium"
         android:visibility="gone"
         android:paddingStart="16dp"
         android:paddingBottom="2dp" />
@@ -34,7 +34,7 @@
             android:text="Message text"
             android:textSize="14sp"
             android:textColor="@color/text_primary"
-            android:fontFamily="sans-serif-light"
+            android:fontFamily="@font/figtree_regular"
             android:paddingHorizontal="14dp"
             android:paddingVertical="8dp"
             android:maxWidth="260dp"
@@ -48,9 +48,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="12:00"
-        android:textSize="10sp"
+        android:textSize="12sp"
         android:textColor="@color/text_hint"
-        android:fontFamily="sans-serif-light"
+        android:fontFamily="@font/figtree_regular"
         android:visibility="gone"
         android:paddingTop="2dp" />
 </LinearLayout>

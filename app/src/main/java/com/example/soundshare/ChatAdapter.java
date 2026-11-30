@@ -84,9 +84,9 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
                     bubbleContainer.setGravity(Gravity.END);
                     chatBubble.setBackgroundResource(R.drawable.bg_chat_sent);
                     tvSender.setText("You");
-                    tvSender.setTextColor(0xBBFFFFFF);
-                    tvMessage.setTextColor(0xFFFFFFFF);
-                    tvTime.setTextColor(0x88FFFFFF);
+                    tvSender.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.ss_text_2));
+                    tvMessage.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.ss_text));
+                    tvTime.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.ss_text_3));
                     break;
 
                 case ChatMessage.TYPE_RECEIVED:

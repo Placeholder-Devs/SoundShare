@@ -26,7 +26,7 @@
         android:textColor="@color/accent_primary"
         android:textSize="13sp"
         android:textStyle="bold"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="@font/figtree_medium"
         android:gravity="center" />
 
     <LinearLayout
@@ -41,11 +41,11 @@
             android:id="@+id/tvQueueTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Song Title"
+            android:text="Song title"
             android:textColor="@color/text_primary"
             android:textSize="14sp"
             android:textStyle="bold"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/figtree_medium"
             android:singleLine="true"
             android:ellipsize="middle" />
 
@@ -57,7 +57,7 @@
             android:text="3:45 | FLAC Lossless | 24 MB"
             android:textColor="@color/text_secondary"
             android:textSize="12sp"
-            android:fontFamily="sans-serif-light" />
+            android:fontFamily="@font/figtree_regular" />
     </LinearLayout>
 
     <TextView
@@ -66,8 +66,8 @@
         android:layout_height="wrap_content"
         android:text="Ready"
         android:textColor="@color/accent_cyan"
-        android:textSize="11sp"
-        android:fontFamily="sans-serif-medium"
+        android:textSize="13sp"
+        android:fontFamily="@font/figtree_medium"
         android:layout_marginEnd="8dp" />
 
     <ImageButton

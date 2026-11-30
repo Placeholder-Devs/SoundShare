@@ -79,10 +79,10 @@ final class NetUtils {
         return out;
     }
 
-    /** True for 1025..65535 excluding SoundShare's fixed ports 5001..5007. */
+    /** True for 1025..65535 excluding SoundShare's fixed ports 5001..5007 and 5010..5015. */
     static boolean isAllowedCustomPort(int p) {
         if (p < 1025 || p > 65535) return false;
-        return p < 5001 || p > 5007;
+        return (p < 5001 || p > 5007) && (p < 5010 || p > 5015);
     }
 
     /**

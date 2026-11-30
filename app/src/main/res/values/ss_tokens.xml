@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design tokens, LIGHT (Happy Hues palette #5, happyhues.co/palettes/5):
+         background #f2f7f5, headline #00473e, paragraph #475d5b, button #faae2b (fill only:
+         its text is #00473e), stroke #00332c, tertiary #fa5246. Derived steps (mixes of those
+         colours) are marked in docs/HANDOFF.md §A3. -->
+    <color name="ss_bg">#F2F7F5</color>
+    <color name="ss_surface">#FFFFFE</color>
+    <color name="ss_surface_2">#E3ECEA</color>
+    <color name="ss_deep">#E8F0EE</color>
+    <color name="ss_divider">#D5E2DF</color>
+    <color name="ss_text">#00473E</color>
+    <color name="ss_text_2">#475D5B</color>
+    <color name="ss_text_3">#7A8B89</color>
+    <color name="ss_action">#FAAE2B</color>
+    <color name="ss_on_action">#00473E</color>
+    <color name="ss_stroke">#00332C</color>
+    <color name="ss_alert">#FA5246</color>
+    <color name="ss_alert_text">#BC3E34</color>
+    <color name="ss_ok">#00473E</color>
+    <color name="ss_warn">#FAAE2B</color>
+    <color name="ss_warn_text">#8A5A00</color>
+    <color name="ss_ripple">#1F00473E</color>
+    <color name="ss_ripple_on_action">#2900473E</color>
+    <color name="ss_scrim">#E6001E1D</color>
+</resources>

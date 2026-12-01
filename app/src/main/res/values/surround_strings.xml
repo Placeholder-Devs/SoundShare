@@ -1,47 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 5.1 Surround strings (SPEC §1.2: every new resource is prefixed surround_). -->
+<!-- 5.1 Surround strings (Sentence case, zero decorative symbols or emojis). -->
 <resources>
     <string name="surround_title">5.1 Surround</string>
+    <string name="surround_live">Live</string>
+    <string name="surround_active_pill">Active</string>
+
+    <!-- Idle / Role setup -->
+    <string name="surround_choose_role">Choose this phone\'s role</string>
     <string name="surround_mode_peer">Speaker</string>
     <string name="surround_mode_host">Host</string>
+    <string name="surround_mode_peer_desc">Plays one surround position from a host phone.</string>
+    <string name="surround_mode_host_desc">Streams lossless music to connected speaker phones.</string>
+    <string name="surround_mode_hint">Speaker: plays one channel. Host: sends music to speakers.</string>
     <string name="surround_start">Start</string>
     <string name="surround_stop">Stop</string>
+    <string name="surround_starting">Starting…</string>
+    <string name="surround_stopping">Stopping…</string>
+
+    <!-- Host session & pairing -->
+    <string name="surround_hosting_on">Hosting on %1$s</string>
+    <string name="surround_no_network_ip">Connect to Wi-Fi or hotspot to share an IP</string>
+    <string name="surround_pairing_label">Enter this 6-digit code on each speaker phone</string>
+    <string name="surround_rotate_code">New code</string>
+    <string name="surround_host_no_local_audio">Audio plays on connected speaker phones, not this device.</string>
+
+    <!-- Host track & transport -->
+    <string name="surround_track_title">Track &amp; transport</string>
+    <string name="surround_pick_file">Choose music</string>
+    <string name="surround_change_track">Change track</string>
+    <string name="surround_nothing_playing">Nothing playing yet</string>
+    <string name="surround_nothing_playing_hint">Choose a FLAC, WAV, MKV, or Dolby Atmos file to stream.</string>
+    <string name="surround_virtual51">Virtual 5.1 (fill all speakers from stereo)</string>
+    <string name="surround_virtual51_desc">Upmixes stereo tracks to Centre, Subwoofer, and Surround.</string>
+    <string name="surround_virtual51_on">On</string>
+    <string name="surround_virtual51_off">Off</string>
+    <string name="surround_turn_on">Turn on</string>
+    <string name="surround_restart_virtual51">Restart with Virtual 5.1</string>
+    <string name="surround_host_retry">Retry</string>
+    <string name="surround_host_udp_diag">UDP %1$d · %2$d packets</string>
+
+    <!-- Host room & speakers -->
+    <string name="surround_room_label">Speakers in the room</string>
+    <string name="surround_host_map_hint">Tap a connected speaker on the map or list to calibrate or disconnect it.</string>
+    <string name="surround_roster">Connected phones</string>
+    <string name="surround_no_speakers">No speakers connected yet. Share the pairing code above.</string>
+    <string name="surround_manage">Manage</string>
+    <string name="surround_kick">Disconnect speaker</string>
+    <string name="surround_calibrate_room">Calibrate room</string>
+    <string name="surround_calibrate_with">Calibrate with this speaker</string>
+    <string name="surround_cal_section_title">Room calibration</string>
+    <string name="surround_cal_section_desc">Measures acoustic delay with a speaker phone\'s microphone so every channel arrives together.</string>
+
+    <!-- Host options & diagnostics -->
+    <string name="surround_host_options">Host audio options</string>
+    <string name="surround_name_label">Host name</string>
+    <string name="surround_host_name_hint">Name speakers see</string>
+    <string name="surround_format_label">Audio format on the network</string>
+    <string name="surround_bass_mgmt">Send deep bass to the subwoofer (bass management)</string>
+
+    <!-- Speaker pairing & active -->
+    <string name="surround_find_pair_title">Find &amp; pair with host</string>
+    <string name="surround_connected_host_title">Host connection</string>
+    <string name="surround_connected_host_summary">Connected to 5.1 Surround host</string>
+    <string name="surround_connected_host_ip">Connected to host %1$s</string>
+    <string name="surround_connecting_host_summary">Connecting to host…</string>
     <string name="surround_scan">Find hosts</string>
     <string name="surround_host_ip_hint">Host address, for example 192.168.1.20</string>
     <string name="surround_code_hint">Pairing code (6 digits)</string>
     <string name="surround_connect">Connect</string>
     <string name="surround_disconnect">Disconnect</string>
-    <string name="surround_request_role">Use this position</string>
-    <string name="surround_role_any">Any free position</string>
-    <string name="surround_nudge_label">Timing nudge: move this speaker earlier or later</string>
-    <string name="surround_nudge_minus">−1 ms</string>
-    <string name="surround_nudge_plus">+1 ms</string>
-    <string name="surround_latency_hint">Bluetooth or device delay in ms (0–200)</string>
-    <string name="surround_save">Save</string>
-    <string name="surround_host_name_hint">Name speakers see</string>
-    <string name="surround_bass_mgmt">Send deep bass to the subwoofer (bass management)</string>
-    <string name="surround_virtual51">Fill all speakers from stereo songs (Virtual 5.1)</string>
-    <string name="surround_rotate_code">New code</string>
-    <string name="surround_pick_file">Choose music</string>
-    <string name="surround_host_no_local_audio">This phone sends the music and does not play audio itself; speaker phones play it.</string>
-    <string name="surround_roster">Connected phones</string>
-    <string name="surround_kick">Remove</string>
+    <string name="surround_manual_ip">Enter the host address manually</string>
+
+    <!-- Speaker position & calibration -->
+    <string name="surround_role_caption">Active position</string>
+    <string name="surround_step_position">Speaker position</string>
+    <string name="surround_map_hint">Tap a position on the map where this phone stands.</string>
+    <string name="surround_any_role">Any free spot</string>
     <string name="surround_calibrate">Calibrate timing with this mic</string>
-    <string name="surround_calibrate_with">Calibrate</string>
     <string name="surround_cal_hint">Hold this phone at your listening position. Each speaker plays a short chirp.</string>
     <string name="surround_mic_denied">Microphone permission is needed to calibrate.</string>
-    <string name="surround_bitperfect_note">Lossless on the network (PCM/FLAC with FEC). Each speaker resamples by up to ±0.1% to stay in sync, so speaker output is not bit-perfect.</string>
-    <string name="surround_pairing_label">Enter this code on each speaker phone</string>
-    <string name="surround_manual_ip">Enter the host address manually</string>
-    <string name="surround_step_find">Find the host</string>
-    <string name="surround_step_position">Choose where this phone stands</string>
-    <string name="surround_format_label">Audio format on the network</string>
-    <string name="surround_name_label">Host name</string>
+    <string name="surround_nudge_title">Fine timing &amp; device delay</string>
+    <string name="surround_nudge_label">Timing nudge (moves this speaker earlier or later)</string>
+    <string name="surround_nudge_limit_hint">Role delay + nudge must stay within 100 ms.</string>
+    <string name="surround_nudge_minus">-1 ms</string>
+    <string name="surround_nudge_plus">+1 ms</string>
+    <string name="surround_latency_label">Speaker or Bluetooth delay (ms)</string>
+    <string name="surround_latency_hint">0–200 ms</string>
+    <string name="surround_save">Save</string>
+
+    <!-- Shared diagnostics & footer -->
     <string name="surround_details">Diagnostics</string>
-    <string name="surround_mode_hint">Speaker: this phone plays one channel. Host: this phone sends the music to the speakers.</string>
-    <string name="surround_role_caption">This phone plays</string>
-    <string name="surround_map_hint">Tap the speaker on the map where this phone stands.</string>
-    <string name="surround_any_role">Any free spot</string>
-    <string name="surround_room_label">Speakers in the room</string>
-    <string name="surround_live">● Live</string>
+    <string name="surround_advanced_show">Advanced &amp; diagnostics</string>
+    <string name="surround_advanced_hide">Hide advanced &amp; diagnostics</string>
+    <string name="surround_bitperfect_note">Lossless on the network (PCM or FLAC with FEC). Each speaker resamples by up to ±0.1% to stay in sync, so speaker output is not bit-perfect.</string>
+
+    <!-- Speaker management bottom sheet -->
+    <string name="surround_sheet_roles_title">Speaker position</string>
+    <string name="surround_sheet_roles_note">Speakers choose or switch their own position on their phone.</string>
+    <string name="surround_sheet_cal_default">Each speaker can also fine-tune its timing nudge (±50 ms) on the speaker phone. Tap Calibrate below to measure room delay using this phone\'s mic.</string>
+    <string name="surround_sheet_dismiss">Close</string>
 </resources>

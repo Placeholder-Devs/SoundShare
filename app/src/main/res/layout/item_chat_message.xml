@@ -5,41 +5,45 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingVertical="3dp">
+    android:paddingVertical="4dp">
 
     <!-- Sender name (for received messages) -->
     <TextView
         android:id="@+id/tvChatSender"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Sender"
-        android:textSize="13sp"
-        android:textColor="@color/accent_secondary"
         android:fontFamily="@font/figtree_medium"
-        android:visibility="gone"
-        android:paddingStart="16dp"
-        android:paddingBottom="2dp" />
+        android:paddingHorizontal="4dp"
+        android:paddingBottom="2dp"
+        android:text="Sender"
+        android:textColor="@color/ss_text_body"
+        android:textSize="@dimen/ss_text_caption"
+        android:visibility="gone" />
 
-    <!-- Bubble container (gets background drawable) -->
+    <!-- Bubble container (background drawable set by ChatAdapter: ss_surface_well / ss_surface / ss_surface_deep) -->
     <LinearLayout
         android:id="@+id/chatBubble"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:background="@drawable/ss_well_surface2"
+        android:elevation="0dp"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/tvChatMessage"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Message text"
-            android:textSize="14sp"
-            android:textColor="@color/text_primary"
+            android:autoLink="web"
             android:fontFamily="@font/figtree_regular"
+            android:lineSpacingExtra="2dp"
+            android:linksClickable="true"
+            android:maxWidth="260dp"
             android:paddingHorizontal="14dp"
             android:paddingVertical="8dp"
-            android:maxWidth="260dp"
-            android:autoLink="web"
-            android:linksClickable="true" />
+            android:text="Message text"
+            android:textColor="@color/ss_text_primary"
+            android:textColorLink="@color/ss_accent_teal_text"
+            android:textSize="@dimen/ss_text_body" />
     </LinearLayout>
 
     <!-- Timestamp -->
@@ -47,10 +51,12 @@
         android:id="@+id/tvChatTime"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:fontFamily="@font/figtree_medium"
+        android:fontFeatureSettings="tnum"
+        android:paddingHorizontal="4dp"
+        android:paddingTop="2dp"
         android:text="12:00"
-        android:textSize="12sp"
-        android:textColor="@color/text_hint"
-        android:fontFamily="@font/figtree_regular"
-        android:visibility="gone"
-        android:paddingTop="2dp" />
+        android:textColor="@color/ss_text_hint"
+        android:textSize="@dimen/ss_text_caption"
+        android:visibility="gone" />
 </LinearLayout>

@@ -1,88 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 5.1 Surround styles on the app's design system (ss_* tokens, Figtree). The AV-receiver look
-     (VFD phosphor, 14-segment readouts, brushed metal) is retired: same calm surfaces, sentence
-     case, one primary action per screen state. -->
 <resources>
     <style name="ThemeOverlay.SS51" parent="">
-        <item name="colorPrimary">@color/ss_text</item>
-        <item name="colorPrimaryVariant">@color/ss_text</item>
+        <item name="colorPrimary">@color/ss_accent_teal_text</item>
+        <item name="colorPrimaryVariant">@color/ss_accent_teal_text</item>
         <item name="colorOnPrimary">@color/ss_bg</item>
-        <item name="colorSecondary">@color/ss_action</item>
-        <item name="colorOnSecondary">@color/ss_on_action</item>
+        <item name="colorSecondary">@color/ss_accent_teal</item>
+        <item name="colorOnSecondary">@color/ss_accent_teal_ink</item>
         <item name="colorSurface">@color/ss_surface</item>
-        <item name="colorOnSurface">@color/ss_text</item>
-        <item name="colorError">@color/ss_alert</item>
-        <item name="colorControlNormal">@color/ss_text_3</item>
-        <item name="colorControlActivated">@color/ss_text</item>
-        <item name="android:textColorPrimary">@color/ss_text</item>
-        <item name="android:textColorSecondary">@color/ss_text_2</item>
-        <item name="android:textColorHint">@color/ss_text_3</item>
+        <item name="colorOnSurface">@color/ss_text_primary</item>
+        <item name="colorError">@color/ss_alert_crimson</item>
+        <item name="colorControlNormal">@color/ss_text_hint</item>
+        <item name="colorControlActivated">@color/ss_accent_teal</item>
+        <item name="android:textColorPrimary">@color/ss_text_primary</item>
+        <item name="android:textColorSecondary">@color/ss_text_body</item>
+        <item name="android:textColorHint">@color/ss_text_hint</item>
         <item name="android:fontFamily">@font/figtree</item>
     </style>
 
-    <!-- The one primary action (Start, Connect, Choose music). -->
-    <style name="Widget.SS51.Primary" parent="">
-        <item name="android:background">@drawable/bg_button_green</item>
-        <item name="android:textColor">@color/ss_on_action</item>
-        <item name="android:fontFamily">@font/figtree_semibold</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:minHeight">56dp</item>
-        <item name="android:paddingLeft">20dp</item>
-        <item name="android:paddingRight">20dp</item>
-        <item name="android:gravity">center</item>
-        <item name="android:stateListAnimator">@null</item>
+    <style name="Widget.SS51.Primary" parent="Widget.Soundshare.Button.Primary">
         <item name="android:layout_marginTop">12dp</item>
     </style>
 
-    <!-- Secondary keys: a quiet filled button. -->
-    <style name="Widget.SS51.Metal" parent="">
-        <item name="android:background">@drawable/ss51_metal_button</item>
-        <item name="android:textColor">@color/ss51_metal_text</item>
-        <item name="android:fontFamily">@font/figtree_semibold</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:minHeight">52dp</item>
-        <item name="android:paddingLeft">16dp</item>
-        <item name="android:paddingRight">16dp</item>
-        <item name="android:gravity">center</item>
-        <item name="android:stateListAnimator">@null</item>
+    <style name="Widget.SS51.Metal" parent="Widget.Soundshare.Button.Secondary">
         <item name="android:layout_marginTop">8dp</item>
     </style>
 
-    <!-- Text button (New code, Any free spot, Remove, ...). -->
     <style name="Widget.SS51.Key" parent="">
         <item name="android:background">?android:attr/selectableItemBackground</item>
-        <item name="android:textColor">@color/ss_text</item>
+        <item name="android:textColor">@color/ss_text_primary</item>
         <item name="android:fontFamily">@font/figtree_semibold</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">14sp</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="android:minHeight">@dimen/ss_touch_min</item>
         <item name="android:paddingLeft">12dp</item>
         <item name="android:paddingRight">12dp</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <!-- Section heading. -->
-    <style name="TextAppearance.SS51.Label" parent="">
-        <item name="android:fontFamily">@font/figtree_semibold</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:textColor">@color/ss_text</item>
-    </style>
+    <style name="TextAppearance.SS51.Label" parent="TextAppearance.Soundshare.CardTitle" />
 
-    <!-- Status headline (was the 14-segment readout). -->
     <style name="TextAppearance.SS51.Readout" parent="">
         <item name="android:fontFamily">@font/figtree_semibold</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">@color/ss_text</item>
+        <item name="android:textColor">@color/ss_text_primary</item>
     </style>
 
-    <!-- Secondary status line. -->
-    <style name="TextAppearance.SS51.DotMatrix" parent="">
+    <style name="TextAppearance.SS51.DotMatrix" parent="TextAppearance.Soundshare.Telemetry">
         <item name="android:fontFamily">@font/figtree_regular</item>
-        <item name="android:fontFeatureSettings">tnum</item>
-        <item name="android:textColor">@color/ss_text_2</item>
         <item name="android:textSize">14sp</item>
     </style>
 </resources>

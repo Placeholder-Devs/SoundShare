@@ -1,14 +1,20 @@
 package com.example.soundshare;
 
 import android.content.Context;
-import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.Patterns;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -16,32 +22,37 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.soundshare.ui.ConnectPanelView;
+import com.example.soundshare.ui.InlineBannerView;
+import com.example.soundshare.ui.PairingCodeView;
+
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Fragment for the File Share and Sync Play feature.
- * Supports:
- * - Connecting multiple receivers simultaneously to 1 host
- * - Dynamic queue reordering (drag & drop tracks)
- * - UDP host auto-discovery
- * - Multi-song queue & playlist management (add multiple files, change tracks, remove tracks)
- * - Bidirectional file transfer between host and joiners
- * - Synchronized playback with sub-millisecond precision
- * - Stereo separation mode (Left speaker, Right speaker, or Stereo L+R)
- * - Support for FLAC Lossless, MP3, MP4/M4A, WAV Lossless PCM, OGG, AAC, OPUS
+ * Fragment for File Share (Party Mode): synchronized multi-phone playback, queue management,
+ * file transfer, stereo channel selection, and opt-in synced lyrics.
  */
 public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQueueItemListener {
 
     public interface FileShareCallback {
         void onFileShareHost();
         void onFileShareJoin(String ip);
+
+        default void onFileShareJoinWithCode(String ip, String code6) {
+            onFileShareJoin(ip);
+        }
+
         void onFileShareStop();
         void onScanForHost();
         void onPickAndAddSongs();
@@ -54,67 +65,93 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         void onTrackMoved(int fromPosition, int toPosition);
         void onTrackDownload(int position, FileQueueItem item);
         void onSaveCurrentTrack();
-        void onStereoModeChanged(int mode); // 0=Stereo, 1=Left, 2=Right
+        void onStereoModeChanged(int mode); // 0=Both, 1=Left, 2=Right
         String getDeviceIp();
         void onCopyIp();
     }
 
     private FileShareCallback callback;
 
-    // ----- UI ELEMENTS -----
-    private TextView tvDeviceIp;
+    // Idle state views
+    private LinearLayout idleContainer;
     private LinearLayout ipCardContainer;
-    private EditText peerIpInput;
-    private Button btnScan, btnHost, btnJoin, btnPickSend, btnStop;
-    private LinearLayout hostJoinContainer, connectedActionsContainer;
+    private TextView tvDeviceIp;
+    private Button btnHost;
+    private Button btnJoin;
+    private ConnectPanelView connectPanel;
+    private InlineBannerView joinErrorBanner;
+
+    // Active session views
+    private LinearLayout sessionContainer;
+    private View dotSessionSync;
+    private TextView tvSyncPill;
+    private TextView tvStatus;
+    private TextView tvSessionHostIp;
+    private Button btnStop;
+    private LinearLayout sessionCodeContainer;
+    private PairingCodeView sessionPairingCode;
 
     // Transfer progress card
     private LinearLayout transferCard;
     private ProgressBar transferProgressBar;
-    private TextView tvTransferPercent, tvTransferSpeed, tvTransferStatus;
+    private TextView tvTransferPercent;
+    private TextView tvTransferStatus;
 
     // Sync playback card
     private LinearLayout playbackCard;
-    private android.widget.ImageView ivPlaybackAlbumArt;
-    private TextView tvPlaybackTitle, tvPlaybackArtist, tvPlaybackDetailsBadge, tvPlaybackElapsed, tvPlaybackDuration;
-    private ImageButton btnPlayPause, btnSkipBack, btnSkipFwd;
+    private View dotNowPlayingSync;
+    private TextView tvNowPlayingSyncPill;
+    private FrameLayout cardAlbumArt;
+    private ImageView ivPlaybackAlbumArt;
+    private LinearLayout layoutPhotoLyricsOverlay;
+    private TextView tvLiveLyricLine;
+    private TextView tvPlaybackTitle;
+    private TextView tvPlaybackArtist;
+    private TextView tvPlaybackDetailsBadge;
+    private TextView tvPlaybackElapsed;
+    private TextView tvPlaybackDuration;
+    private ImageButton btnPlayPause;
+    private ImageButton btnSkipBack;
+    private ImageButton btnSkipFwd;
     private SeekBar seekBarPlayback;
     private Button btnSaveCurrentTrack;
 
-    // Stereo Mode Buttons
-    private Button btnStereoBoth, btnStereoLeft, btnStereoRight;
-    private int currentStereoMode = 0; // 0=Both, 1=Left, 2=Right
-
-    // Photo Bottom Lyrics Overlay
-    private View lyricsPhotoGradient;
-    private LinearLayout layoutPhotoLyricsOverlay;
-    private TextView tvLiveLyricLine;
-
-    // Lyrics Section
+    // Lyrics section
     private Button btnToggleLyrics;
     private LinearLayout layoutLyricsContainer;
-    private TextView tvLyricsSource, tvLyricsContent;
+    private TextView tvLyricsSource;
+    private TextView tvLyricsContent;
+    private InlineBannerView lyricsOptInBanner;
     private RecyclerView rvSyncedLyrics;
     private NestedScrollView scrollLyrics;
     private SyncedLyricsAdapter syncedLyricsAdapter;
     private boolean isLyricsVisible = false;
     private LyricsHelper.ParsedLyrics currentLyrics = null;
     private int lastActiveLyricIndex = -1;
+    private FileQueueItem currentTrackItem = null;
 
-    // Queue Card
+    // Queue card
     private LinearLayout queueCard;
     private TextView tvQueueHeader;
+    private TextView tvQueueEmptyState;
     private Button btnAddQueueSongs;
     private RecyclerView rvPlaybackQueue;
     private FileQueueAdapter queueAdapter;
     private ItemTouchHelper itemTouchHelper;
 
-    // Status
-    private View statusDot;
-    private TextView tvStatus;
+    // Stereo mode card
+    private Button btnStereoBoth;
+    private Button btnStereoLeft;
+    private Button btnStereoRight;
+    private int currentStereoMode = 0; // 0=Both, 1=Left, 2=Right
 
+    // State
     private boolean isActive = false;
+    private boolean isHostingRole = false;
     private boolean isSeeking = false;
+    private boolean scanPending = false;
+    private String sessionHostIp = "";
+    private String cachedPairingCode = "";
 
     @Override
     public void onAttach(@NonNull Context context) {
@@ -132,35 +169,62 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
                              @Nullable Bundle savedInstanceState) {
         View v = inflater.inflate(R.layout.fragment_file_share, container, false);
 
-        // IP card
-        tvDeviceIp = v.findViewById(R.id.tvDeviceIp);
+        // Idle views
+        idleContainer = v.findViewById(R.id.idleContainer);
         ipCardContainer = v.findViewById(R.id.ipCardContainer);
-        peerIpInput = v.findViewById(R.id.peerIpInput);
-
-        // Buttons
-        btnScan = v.findViewById(R.id.btnScan);
+        tvDeviceIp = v.findViewById(R.id.tvDeviceIp);
         btnHost = v.findViewById(R.id.btnHost);
         btnJoin = v.findViewById(R.id.btnJoin);
-        btnPickSend = v.findViewById(R.id.btnPickSend);
-        btnStop = v.findViewById(R.id.btnStop);
-        hostJoinContainer = v.findViewById(R.id.hostJoinContainer);
-        connectedActionsContainer = v.findViewById(R.id.connectedActionsContainer);
+        connectPanel = v.findViewById(R.id.connectPanel);
+        joinErrorBanner = v.findViewById(R.id.joinErrorBanner);
 
-        // Stereo Mode Buttons
-        btnStereoBoth = v.findViewById(R.id.btnStereoBoth);
-        btnStereoLeft = v.findViewById(R.id.btnStereoLeft);
-        btnStereoRight = v.findViewById(R.id.btnStereoRight);
+        connectPanel.setRequiresPairingCode(true);
+        connectPanel.setOnScanListener(() -> {
+            scanPending = true;
+            if (joinErrorBanner != null) joinErrorBanner.hide();
+            if (callback != null) callback.onScanForHost();
+        });
+        connectPanel.getIpEditText().addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override
+            public void afterTextChanged(Editable s) {
+                connectPanel.getIpEditText().setError(null);
+                if (joinErrorBanner != null) joinErrorBanner.hide();
+            }
+        });
+        connectPanel.getPairingCodeView().setOnCodeCompleteListener(code6 -> {
+            connectPanel.getPairingCodeView().clearError();
+            if (joinErrorBanner != null) joinErrorBanner.hide();
+        });
+
+        // Session header views
+        sessionContainer = v.findViewById(R.id.sessionContainer);
+        dotSessionSync = v.findViewById(R.id.dotSessionSync);
+        tvSyncPill = v.findViewById(R.id.tvSyncPill);
+        tvStatus = v.findViewById(R.id.status);
+        tvSessionHostIp = v.findViewById(R.id.tvSessionHostIp);
+        btnStop = v.findViewById(R.id.btnStop);
+        sessionCodeContainer = v.findViewById(R.id.sessionCodeContainer);
+        sessionPairingCode = v.findViewById(R.id.sessionPairingCode);
+        sessionPairingCode.setInputMode(false);
+        sessionPairingCode.setShowCopyButton(true);
 
         // Transfer progress
         transferCard = v.findViewById(R.id.transferCard);
         transferProgressBar = v.findViewById(R.id.transferProgressBar);
         tvTransferPercent = v.findViewById(R.id.tvTransferPercent);
-        tvTransferSpeed = v.findViewById(R.id.tvTransferSpeed);
         tvTransferStatus = v.findViewById(R.id.tvTransferStatus);
 
         // Sync playback
         playbackCard = v.findViewById(R.id.playbackCard);
+        dotNowPlayingSync = v.findViewById(R.id.dotNowPlayingSync);
+        tvNowPlayingSyncPill = v.findViewById(R.id.tvNowPlayingSyncPill);
+        cardAlbumArt = v.findViewById(R.id.cardAlbumArt);
+        if (cardAlbumArt != null) cardAlbumArt.setClipToOutline(true);
         ivPlaybackAlbumArt = v.findViewById(R.id.ivPlaybackAlbumArt);
+        layoutPhotoLyricsOverlay = v.findViewById(R.id.layoutPhotoLyricsOverlay);
+        tvLiveLyricLine = v.findViewById(R.id.tvLiveLyricLine);
         tvPlaybackTitle = v.findViewById(R.id.tvPlaybackTitle);
         tvPlaybackArtist = v.findViewById(R.id.tvPlaybackArtist);
         tvPlaybackDetailsBadge = v.findViewById(R.id.tvPlaybackDetailsBadge);
@@ -171,25 +235,15 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         btnSkipFwd = v.findViewById(R.id.btnSyncSkipFwd);
         seekBarPlayback = v.findViewById(R.id.seekBarPlayback);
 
-        // Photo Bottom Lyrics Overlay
-        lyricsPhotoGradient = v.findViewById(R.id.lyricsPhotoGradient);
-        layoutPhotoLyricsOverlay = v.findViewById(R.id.layoutPhotoLyricsOverlay);
-        tvLiveLyricLine = v.findViewById(R.id.tvLiveLyricLine);
-
-        // Lyrics & Download
+        // Lyrics & Save
         btnToggleLyrics = v.findViewById(R.id.btnToggleLyrics);
         btnSaveCurrentTrack = v.findViewById(R.id.btnSaveCurrentTrack);
         layoutLyricsContainer = v.findViewById(R.id.layoutLyricsContainer);
         tvLyricsSource = v.findViewById(R.id.tvLyricsSource);
         tvLyricsContent = v.findViewById(R.id.tvLyricsContent);
+        lyricsOptInBanner = v.findViewById(R.id.lyricsOptInBanner);
         rvSyncedLyrics = v.findViewById(R.id.rvSyncedLyrics);
         scrollLyrics = v.findViewById(R.id.scrollLyrics);
-
-        if (btnSaveCurrentTrack != null) {
-            btnSaveCurrentTrack.setOnClickListener(view -> {
-                if (callback != null) callback.onSaveCurrentTrack();
-            });
-        }
 
         syncedLyricsAdapter = new SyncedLyricsAdapter();
         rvSyncedLyrics.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -198,10 +252,10 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         // Queue
         queueCard = v.findViewById(R.id.queueCard);
         tvQueueHeader = v.findViewById(R.id.tvQueueHeader);
+        tvQueueEmptyState = v.findViewById(R.id.tvQueueEmptyState);
         btnAddQueueSongs = v.findViewById(R.id.btnAddQueueSongs);
         rvPlaybackQueue = v.findViewById(R.id.rvPlaybackQueue);
 
-        // Setup Queue RecyclerView with drag reordering
         queueAdapter = new FileQueueAdapter(this);
         rvPlaybackQueue.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvPlaybackQueue.setAdapter(queueAdapter);
@@ -231,83 +285,101 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         itemTouchHelper.attachToRecyclerView(rvPlaybackQueue);
         queueAdapter.setOnStartDragListener(viewHolder -> itemTouchHelper.startDrag(viewHolder));
 
-        // Status
-        statusDot = v.findViewById(R.id.statusDot);
-        tvStatus = v.findViewById(R.id.status);
+        // Stereo Mode
+        btnStereoBoth = v.findViewById(R.id.btnStereoBoth);
+        btnStereoLeft = v.findViewById(R.id.btnStereoLeft);
+        btnStereoRight = v.findViewById(R.id.btnStereoRight);
+        updateStereoUI(currentStereoMode, false);
 
         // Initialize device IP from callback
         if (callback != null) {
             String ip = callback.getDeviceIp();
-            if (ip != null) tvDeviceIp.setText(ip);
+            if (ip != null && !ip.isEmpty()) {
+                tvDeviceIp.setText(ip);
+                sessionPairingCode.setHostIp(ip);
+            }
         }
 
-        // ----- CLICK LISTENERS -----
-
+        // Click listeners
         ipCardContainer.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (callback != null) callback.onCopyIp();
         });
 
-        btnScan.setOnClickListener(view -> {
-            if (callback != null) callback.onScanForHost();
-        });
-
         btnHost.setOnClickListener(view -> {
-            if (callback != null) callback.onFileShareHost();
-        });
-
-        btnJoin.setOnClickListener(view -> {
-            String ip = peerIpInput.getText().toString().trim();
-            if (ip.isEmpty()) {
-                peerIpInput.setError("Enter host IP or tap Scan");
-                return;
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+            isHostingRole = true;
+            if (callback != null) {
+                sessionHostIp = callback.getDeviceIp() != null ? callback.getDeviceIp() : "";
+                if (sessionPairingCode != null) {
+                    sessionPairingCode.setHostIp(sessionHostIp);
+                }
+                callback.onFileShareHost();
             }
-            if (callback != null) callback.onFileShareJoin(ip);
         });
 
-        btnPickSend.setOnClickListener(view -> {
-            if (callback != null) callback.onPickAndAddSongs();
-        });
+        btnJoin.setOnClickListener(view -> handleJoinClicked(view));
 
         btnAddQueueSongs.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (callback != null) callback.onPickAndAddSongs();
         });
 
         btnStop.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (callback != null) callback.onFileShareStop();
         });
 
         btnPlayPause.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (callback != null) callback.onSyncPlayPause();
         });
 
         btnSkipBack.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (callback != null) callback.onSyncSkipPrev();
         });
 
         btnSkipFwd.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (callback != null) callback.onSyncSkipNext();
         });
 
-        // Stereo Mode Buttons
-        btnStereoBoth.setOnClickListener(view -> updateStereoUI(0));
-        btnStereoLeft.setOnClickListener(view -> updateStereoUI(1));
-        btnStereoRight.setOnClickListener(view -> updateStereoUI(2));
+        btnSaveCurrentTrack.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+            if (callback != null) callback.onSaveCurrentTrack();
+        });
 
-        // Lyrics Toggle Button
-        if (btnToggleLyrics != null) {
-            btnToggleLyrics.setOnClickListener(view -> {
-                isLyricsVisible = !isLyricsVisible;
-                if (layoutLyricsContainer != null) {
-                    layoutLyricsContainer.setVisibility(isLyricsVisible ? View.VISIBLE : View.GONE);
-                }
-                btnToggleLyrics.setText(isLyricsVisible ? "Hide Lyrics" : "Lyrics");
-            });
-        }
+        btnStereoBoth.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            updateStereoUI(0, true);
+        });
+        btnStereoLeft.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            updateStereoUI(1, true);
+        });
+        btnStereoRight.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            updateStereoUI(2, true);
+        });
+
+        btnToggleLyrics.setOnClickListener(view -> {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+            isLyricsVisible = !isLyricsVisible;
+            if (layoutLyricsContainer != null) {
+                layoutLyricsContainer.setVisibility(isLyricsVisible ? View.VISIBLE : View.GONE);
+            }
+            btnToggleLyrics.setText(isLyricsVisible ? "Hide lyrics" : "Lyrics");
+            if (isLyricsVisible && currentLyrics == null && isAdded()
+                    && !SettingsFragment.isOnlineLyricsEnabled(requireContext())) {
+                showLyricsOptInPrompt();
+            }
+        });
 
         seekBarPlayback.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser) {
+                if (fromUser && tvPlaybackElapsed != null) {
                     tvPlaybackElapsed.setText(formatTime(progress));
                 }
             }
@@ -326,23 +398,96 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
             }
         });
 
+        renderPlaceholderArtwork();
         return v;
     }
 
-    private void updateStereoUI(int mode) {
-        currentStereoMode = mode;
-        if (btnStereoBoth == null || btnStereoLeft == null || btnStereoRight == null) return;
+    private void handleJoinClicked(View view) {
+        String ip = connectPanel != null ? connectPanel.getIp() : "";
+        String code = connectPanel != null ? connectPanel.getCode() : "";
 
-        // Selected speaker mode = filled; the others are quiet outlines.
-        Button[] keys = {btnStereoBoth, btnStereoLeft, btnStereoRight};
-        for (int i = 0; i < keys.length; i++) {
-            boolean on = i == mode;
-            keys[i].setBackgroundResource(on ? R.drawable.bg_button_green : R.drawable.bg_button_blue);
-            keys[i].setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(),
-                    on ? R.color.ss_on_action : R.color.ss_text));
+        if (ip.isEmpty()) {
+            if (connectPanel != null) {
+                connectPanel.openManualIp();
+                connectPanel.getIpEditText().setError("Enter host IP");
+            }
+            if (joinErrorBanner != null) {
+                joinErrorBanner.show(
+                        "Enter the host phone's IP address or scan Wi-Fi first.",
+                        null,
+                        InlineBannerView.TONE_ERROR);
+            }
+            return;
         }
 
-        if (callback != null) callback.onStereoModeChanged(mode);
+        if (!Patterns.IP_ADDRESS.matcher(ip).matches()) {
+            if (connectPanel != null) {
+                connectPanel.openManualIp();
+                connectPanel.getIpEditText().setError("Invalid IPv4 address");
+            }
+            if (joinErrorBanner != null) {
+                joinErrorBanner.show(
+                        "Enter a valid IPv4 address (for example 192.168.1.20).",
+                        null,
+                        InlineBannerView.TONE_ERROR);
+            }
+            return;
+        }
+
+        if (!code.isEmpty() && code.length() != 6) {
+            if (connectPanel != null) {
+                connectPanel.getPairingCodeView().setError("Enter all 6 digits");
+            }
+            if (joinErrorBanner != null) {
+                joinErrorBanner.show(
+                        "Enter all 6 digits of the pairing code shown on the host phone.",
+                        null,
+                        InlineBannerView.TONE_ERROR);
+            }
+            return;
+        }
+
+        if (joinErrorBanner != null) joinErrorBanner.hide();
+        if (connectPanel != null) {
+            connectPanel.getPairingCodeView().clearError();
+            connectPanel.saveRecentIp(ip);
+        }
+
+        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+        isHostingRole = false;
+        sessionHostIp = ip;
+
+        if (callback != null) {
+            if (code.length() == 6) {
+                callback.onFileShareJoinWithCode(ip, code);
+            } else {
+                callback.onFileShareJoin(ip);
+            }
+        }
+    }
+
+    private void updateStereoUI(int mode, boolean notifyCallback) {
+        currentStereoMode = mode;
+        if (btnStereoBoth == null || btnStereoLeft == null || btnStereoRight == null || !isAdded()) {
+            return;
+        }
+
+        Button[] buttons = {btnStereoBoth, btnStereoLeft, btnStereoRight};
+        String[] labels = {"Both", "Left", "Right"};
+        Typeface semi = ResourcesCompat.getFont(requireContext(), R.font.figtree_semibold);
+        Typeface med = ResourcesCompat.getFont(requireContext(), R.font.figtree_medium);
+
+        for (int i = 0; i < buttons.length; i++) {
+            boolean selected = (i == mode);
+            buttons[i].setSelected(selected);
+            Typeface tf = selected ? semi : med;
+            if (tf != null) buttons[i].setTypeface(tf);
+            buttons[i].setContentDescription(labels[i] + (selected ? ", selected" : ", not selected"));
+        }
+
+        if (notifyCallback && callback != null) {
+            callback.onStereoModeChanged(mode);
+        }
     }
 
     // ===== QUEUE ADAPTER CALLBACKS =====
@@ -367,29 +512,163 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         if (callback != null) callback.onTrackDownload(position, item);
     }
 
-    // ===== PUBLIC METHODS — called by MainActivity =====
+    // ===== PUBLIC METHODS — called by MainActivity & FileShareController =====
 
     public void setDeviceIp(String ip) {
-        if (tvDeviceIp != null) tvDeviceIp.setText(ip);
+        String clean = (ip == null || ip.trim().isEmpty()) ? "Loading…" : ip.trim();
+        if (tvDeviceIp != null) tvDeviceIp.setText(clean);
+        if (isHostingRole && !clean.equals("Loading…")) {
+            sessionHostIp = clean;
+            if (tvSessionHostIp != null) {
+                tvSessionHostIp.setText("Host IP: " + clean);
+            }
+            if (sessionPairingCode != null) {
+                sessionPairingCode.setHostIp(clean);
+            }
+        }
+    }
+
+    public void setPairingCode(@Nullable String code) {
+        cachedPairingCode = code == null ? "" : code.trim();
+        if (sessionPairingCode != null) {
+            sessionPairingCode.setHostIp(sessionHostIp);
+            sessionPairingCode.setCode(cachedPairingCode);
+        }
+        if (sessionCodeContainer != null) {
+            sessionCodeContainer.setVisibility(
+                    isHostingRole && !cachedPairingCode.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    public void setSessionInfo(boolean isHost, @Nullable String hostIp) {
+        this.isHostingRole = isHost;
+        if (hostIp != null && !hostIp.trim().isEmpty()) {
+            this.sessionHostIp = hostIp.trim();
+        }
+        if (btnStop != null) {
+            btnStop.setText(isHost ? "Stop" : "Leave");
+        }
+        if (tvSessionHostIp != null) {
+            String shown = sessionHostIp.isEmpty() ? "--" : sessionHostIp;
+            tvSessionHostIp.setText("Host IP: " + shown);
+        }
+        if (sessionPairingCode != null) {
+            sessionPairingCode.setHostIp(sessionHostIp);
+        }
+        if (sessionCodeContainer != null) {
+            sessionCodeContainer.setVisibility(
+                    isHost && !cachedPairingCode.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    public void setSyncStatus(boolean synced, int peerCount, boolean isHost) {
+        this.isHostingRole = isHost;
+        if (btnStop != null) {
+            btnStop.setText(isHost ? "Stop" : "Leave");
+        }
+        String pillText;
+        boolean sessionSyncedDot = false;
+        if (isHost) {
+            if (peerCount <= 0) {
+                pillText = "Party sync · Hosting";
+            } else if (synced) {
+                pillText = peerCount == 1 ? "Party sync · 1 phone" : "Party sync · " + peerCount + " phones";
+                sessionSyncedDot = true;
+            } else {
+                pillText = "Party sync · Syncing";
+            }
+        } else {
+            if (synced) {
+                pillText = peerCount > 1 ? "Party sync · " + peerCount + " phones" : "Party sync · Synced";
+                sessionSyncedDot = true;
+            } else {
+                pillText = "Party sync · Syncing";
+            }
+        }
+        if (dotSessionSync != null) {
+            dotSessionSync.setVisibility(sessionSyncedDot ? View.VISIBLE : View.GONE);
+        }
+        if (tvSyncPill != null) {
+            tvSyncPill.setText(pillText);
+            if (isAdded()) {
+                tvSyncPill.setTextColor(ContextCompat.getColor(requireContext(),
+                        sessionSyncedDot ? R.color.ss_accent_teal_text : R.color.ss_text_body));
+            }
+        }
+        boolean nowPlayingSynced = isHost ? (peerCount <= 0 || synced) : synced;
+        if (dotNowPlayingSync != null) {
+            dotNowPlayingSync.setVisibility(nowPlayingSynced ? View.VISIBLE : View.GONE);
+        }
+        if (tvNowPlayingSyncPill != null) {
+            tvNowPlayingSyncPill.setText(nowPlayingSynced ? "Synced" : "Syncing clock…");
+            if (isAdded()) {
+                tvNowPlayingSyncPill.setTextColor(ContextCompat.getColor(requireContext(),
+                        nowPlayingSynced ? R.color.ss_accent_teal_text : R.color.ss_text_body));
+            }
+        }
     }
 
     public void setStatus(String status) {
-        if (tvStatus != null) tvStatus.setText(status);
+        if (status != null && !isActive && connectPanel != null
+                && status.toLowerCase(Locale.US).contains("no host found")) {
+            scanPending = false;
+            connectPanel.notifyScanFinishedEmpty();
+        }
+        if (tvStatus != null && status != null) {
+            tvStatus.setText(status);
+        }
     }
 
     public void setPeerIp(String ip) {
-        if (peerIpInput != null) peerIpInput.setText(ip);
+        if (connectPanel != null) {
+            connectPanel.setIp(ip);
+            if (scanPending && ip != null && !ip.trim().isEmpty()) {
+                scanPending = false;
+                connectPanel.showDiscoveredHosts(Collections.singletonList(
+                        new ConnectPanelView.HostEntry("File Share host", ip.trim(), true)));
+            }
+        }
+        if (!isHostingRole && ip != null && !ip.trim().isEmpty()) {
+            sessionHostIp = ip.trim();
+            if (tvSessionHostIp != null) {
+                tvSessionHostIp.setText("Host IP: " + sessionHostIp);
+            }
+        }
+    }
+
+    public void showScanResult(@Nullable String hostIp) {
+        scanPending = false;
+        if (connectPanel == null) return;
+        if (hostIp == null || hostIp.trim().isEmpty()) {
+            connectPanel.notifyScanFinishedEmpty();
+        } else {
+            String clean = hostIp.trim();
+            connectPanel.setIp(clean);
+            connectPanel.showDiscoveredHosts(Collections.singletonList(
+                    new ConnectPanelView.HostEntry("File Share host", clean, true)));
+        }
     }
 
     public void updateQueue(List<FileQueueItem> items, int currentPlayingIndex) {
         if (queueAdapter == null) return;
         queueAdapter.setItems(items);
         queueAdapter.setCurrentPlayingIndex(currentPlayingIndex);
-        if (queueCard != null) {
-            queueCard.setVisibility((items != null && !items.isEmpty()) ? View.VISIBLE : View.GONE);
+
+        int count = items != null ? items.size() : 0;
+        if (tvQueueHeader != null) {
+            if (count == 0) {
+                tvQueueHeader.setText("Queue");
+            } else if (count == 1) {
+                tvQueueHeader.setText("Queue · 1 song");
+            } else {
+                tvQueueHeader.setText("Queue · " + count + " songs");
+            }
         }
-        if (tvQueueHeader != null && items != null) {
-            tvQueueHeader.setText(items.size() == 1 ? "Queue, 1 song" : "Queue, " + items.size() + " songs");
+        if (tvQueueEmptyState != null) {
+            tvQueueEmptyState.setVisibility(count == 0 ? View.VISIBLE : View.GONE);
+        }
+        if (rvPlaybackQueue != null) {
+            rvPlaybackQueue.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -401,61 +680,118 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
 
     public void showConnectedUI() {
         isActive = true;
-        if (hostJoinContainer != null) hostJoinContainer.setVisibility(View.GONE);
-        if (connectedActionsContainer != null) {
-            connectedActionsContainer.setVisibility(View.VISIBLE);
-            connectedActionsContainer.setAlpha(0f);
-            connectedActionsContainer.animate().alpha(1f).setDuration(300).start();
+        scanPending = false;
+        if (idleContainer != null) idleContainer.setVisibility(View.GONE);
+        if (sessionContainer != null) {
+            sessionContainer.animate().cancel();
+            sessionContainer.setVisibility(View.VISIBLE);
+            sessionContainer.setAlpha(0f);
+            sessionContainer.animate()
+                    .alpha(1f)
+                    .setDuration(180)
+                    .setInterpolator(new FastOutSlowInInterpolator())
+                    .start();
         }
-        if (peerIpInput != null) peerIpInput.setEnabled(false);
-        if (btnScan != null) btnScan.setEnabled(false);
+        if (connectPanel != null) connectPanel.setEnabled(false);
 
-        if (statusDot != null) {
-            statusDot.setBackgroundResource(R.drawable.bg_status_dot_green);
+        if (btnStop != null) {
+            btnStop.setText(isHostingRole ? "Stop" : "Leave");
+        }
+        if (tvSessionHostIp != null) {
+            String ip = sessionHostIp;
+            if (ip.isEmpty() && isHostingRole && callback != null && callback.getDeviceIp() != null) {
+                ip = callback.getDeviceIp();
+            }
+            tvSessionHostIp.setText("Host IP: " + (ip.isEmpty() ? "--" : ip));
+            if (sessionPairingCode != null) {
+                sessionPairingCode.setHostIp(ip);
+            }
+        }
+        if (dotSessionSync != null) dotSessionSync.setVisibility(View.GONE);
+        if (tvSyncPill != null) {
+            tvSyncPill.setText(isHostingRole ? "Party sync · Hosting" : "Party sync · Syncing");
+            if (isAdded()) {
+                tvSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_text_body));
+            }
+        }
+        if (dotNowPlayingSync != null) dotNowPlayingSync.setVisibility(View.GONE);
+        if (tvNowPlayingSyncPill != null) {
+            tvNowPlayingSyncPill.setText("Syncing clock…");
+            if (isAdded()) {
+                tvNowPlayingSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_text_body));
+            }
+        }
+        if (sessionCodeContainer != null) {
+            sessionCodeContainer.setVisibility(
+                    isHostingRole && !cachedPairingCode.isEmpty() ? View.VISIBLE : View.GONE);
         }
     }
 
     public void showTransferProgress(boolean show) {
         if (transferCard == null) return;
+        transferCard.animate().cancel();
+        transferCard.setTranslationY(0f);
         if (show) {
-            transferCard.setVisibility(View.VISIBLE);
-            transferCard.setAlpha(0f);
-            transferCard.setTranslationY(40);
-            transferCard.animate().alpha(1f).translationY(0).setDuration(300).start();
-            tvTransferStatus.setText("Waiting...");
-            tvTransferPercent.setText("0%");
-            tvTransferSpeed.setText("");
-            transferProgressBar.setProgress(0);
+            if (tvTransferStatus != null) tvTransferStatus.setText("Copying songs…");
+            if (tvTransferPercent != null) tvTransferPercent.setText("0%");
+            if (transferProgressBar != null) transferProgressBar.setProgress(0);
+            if (transferCard.getVisibility() != View.VISIBLE) {
+                transferCard.setAlpha(0f);
+                transferCard.setVisibility(View.VISIBLE);
+                transferCard.animate()
+                        .alpha(1f)
+                        .setDuration(180)
+                        .setInterpolator(new FastOutSlowInInterpolator())
+                        .start();
+            } else {
+                transferCard.setAlpha(1f);
+            }
         } else {
-            transferCard.animate().alpha(0f).setDuration(200)
-                    .withEndAction(() -> {
-                        if (transferCard != null) transferCard.setVisibility(View.GONE);
-                    }).start();
+            if (transferCard.getVisibility() == View.VISIBLE) {
+                transferCard.animate()
+                        .alpha(0f)
+                        .setDuration(180)
+                        .setInterpolator(new FastOutSlowInInterpolator())
+                        .withEndAction(() -> {
+                            if (transferCard != null) transferCard.setVisibility(View.GONE);
+                        })
+                        .start();
+            }
         }
     }
 
     public void updateTransferProgress(int percent, String speed) {
         if (transferProgressBar == null) return;
-        transferProgressBar.setProgress(percent);
-        tvTransferPercent.setText(percent + "%");
-        tvTransferSpeed.setText(speed);
-        tvTransferStatus.setText("Transferring...");
+        int clamped = Math.max(0, Math.min(100, percent));
+        transferProgressBar.setProgress(clamped);
+        if (tvTransferPercent != null) tvTransferPercent.setText(clamped + "%");
+        if (tvTransferStatus != null) {
+            tvTransferStatus.setText(speed != null && !speed.isEmpty() ? speed : "Copying songs…");
+        }
     }
 
     public void setTransferComplete() {
         if (tvTransferStatus != null) tvTransferStatus.setText("Transfer complete");
         if (transferProgressBar != null) transferProgressBar.setProgress(100);
         if (tvTransferPercent != null) tvTransferPercent.setText("100%");
-        if (tvTransferSpeed != null) tvTransferSpeed.setText("");
     }
 
     public void showPlaybackControls(boolean show) {
         if (playbackCard == null) return;
+        playbackCard.animate().cancel();
+        playbackCard.setTranslationY(0f);
         if (show) {
-            playbackCard.setVisibility(View.VISIBLE);
-            playbackCard.setAlpha(0f);
-            playbackCard.setTranslationY(40);
-            playbackCard.animate().alpha(1f).translationY(0).setDuration(400).start();
+            if (playbackCard.getVisibility() != View.VISIBLE) {
+                playbackCard.setAlpha(0f);
+                playbackCard.setVisibility(View.VISIBLE);
+                playbackCard.animate()
+                        .alpha(1f)
+                        .setDuration(180)
+                        .setInterpolator(new FastOutSlowInInterpolator())
+                        .start();
+            } else {
+                playbackCard.setAlpha(1f);
+            }
         } else {
             playbackCard.setVisibility(View.GONE);
         }
@@ -466,36 +802,35 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         seekBarPlayback.setMax(durationMs);
         if (!isSeeking) {
             seekBarPlayback.setProgress(positionMs);
-            tvPlaybackElapsed.setText(formatTime(positionMs));
+            if (tvPlaybackElapsed != null) tvPlaybackElapsed.setText(formatTime(positionMs));
         }
-        tvPlaybackDuration.setText(formatTime(durationMs));
+        if (tvPlaybackDuration != null) tvPlaybackDuration.setText(formatTime(durationMs));
         setPlayPauseIcon(isPlaying);
 
-        // Real-time time-synchronized lyric updates
         if (currentLyrics != null && currentLyrics.isSynced) {
             int activeIdx = currentLyrics.getActiveLineIndex(positionMs);
             if (activeIdx != lastActiveLyricIndex) {
                 lastActiveLyricIndex = activeIdx;
                 String activeText = currentLyrics.getActiveLineText(positionMs);
 
-                // Smooth bottom transition over photo
                 if (tvLiveLyricLine != null) {
                     if (activeText != null && !activeText.trim().isEmpty()) {
                         tvLiveLyricLine.setText(activeText);
-                        if (layoutPhotoLyricsOverlay != null && layoutPhotoLyricsOverlay.getVisibility() != View.VISIBLE) {
+                        if (layoutPhotoLyricsOverlay != null
+                                && layoutPhotoLyricsOverlay.getVisibility() != View.VISIBLE) {
                             layoutPhotoLyricsOverlay.setVisibility(View.VISIBLE);
                             layoutPhotoLyricsOverlay.setAlpha(0f);
-                            layoutPhotoLyricsOverlay.animate().alpha(1f).setDuration(300).start();
+                            layoutPhotoLyricsOverlay.animate()
+                                    .alpha(1f)
+                                    .setDuration(180)
+                                    .setInterpolator(new FastOutSlowInInterpolator())
+                                    .start();
                         }
-                        if (lyricsPhotoGradient != null && lyricsPhotoGradient.getVisibility() != View.VISIBLE) {
-                            lyricsPhotoGradient.setVisibility(View.VISIBLE);
-                            lyricsPhotoGradient.setAlpha(0f);
-                            lyricsPhotoGradient.animate().alpha(1f).setDuration(300).start();
-                        }
+                    } else if (layoutPhotoLyricsOverlay != null) {
+                        layoutPhotoLyricsOverlay.setVisibility(View.GONE);
                     }
                 }
 
-                // Synchronized lyrics list auto-scrolling
                 if (syncedLyricsAdapter != null && rvSyncedLyrics != null) {
                     syncedLyricsAdapter.updateActiveIndex(activeIdx, rvSyncedLyrics);
                 }
@@ -503,27 +838,39 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
         }
     }
 
+    public void setCurrentTrackItem(@Nullable FileQueueItem item) {
+        this.currentTrackItem = item;
+    }
+
     public void setCurrentPlayingTrack(int index, String fileName, String artist, String album,
-                                       String formatDesc, android.graphics.Bitmap albumArt, int durationMs) {
+                                       String formatDesc, Bitmap albumArt, int durationMs) {
         if (tvPlaybackTitle != null) tvPlaybackTitle.setText(fileName);
         if (tvPlaybackArtist != null) {
             String artText = (artist != null && !artist.isEmpty() && !"Unknown Artist".equals(artist))
-                    ? artist + (album != null && !album.isEmpty() ? " • " + album : "")
-                    : (album != null && !album.isEmpty() ? album : "SoundShare Sync");
+                    ? artist + (album != null && !album.isEmpty() ? " · " + album : "")
+                    : (album != null && !album.isEmpty() ? album : "Synced playback");
             tvPlaybackArtist.setText(artText);
         }
         if (tvPlaybackDetailsBadge != null) {
-            tvPlaybackDetailsBadge.setText(formatDesc != null && !formatDesc.isEmpty() ? formatDesc : "Lossless");
+            String badge = (formatDesc != null && !formatDesc.trim().isEmpty()) ? formatDesc.trim() : "Lossless";
+            tvPlaybackDetailsBadge.setText(badge);
+            String lower = badge.toLowerCase(Locale.US);
+            boolean isLossless = lower.contains("lossless") || lower.contains("flac");
+            if (isAdded()) {
+                tvPlaybackDetailsBadge.setBackgroundResource(
+                        isLossless ? R.drawable.ss_well_brass : R.drawable.ss_well_deep);
+                tvPlaybackDetailsBadge.setTextColor(ContextCompat.getColor(requireContext(),
+                        isLossless ? R.color.ss_accent_brass_deep_ink : R.color.ss_text_body));
+            }
         }
         if (ivPlaybackAlbumArt != null) {
             if (albumArt != null) {
+                ivPlaybackAlbumArt.clearColorFilter();
                 ivPlaybackAlbumArt.setImageBitmap(albumArt);
-                ivPlaybackAlbumArt.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                ivPlaybackAlbumArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 ivPlaybackAlbumArt.setPadding(0, 0, 0, 0);
             } else {
-                ivPlaybackAlbumArt.setImageResource(R.drawable.ic_music_note);
-                ivPlaybackAlbumArt.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-                ivPlaybackAlbumArt.setPadding(16, 16, 16, 16);
+                renderPlaceholderArtwork();
             }
         }
         if (queueAdapter != null) queueAdapter.setCurrentPlayingIndex(index);
@@ -532,14 +879,10 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
             seekBarPlayback.setProgress(0);
         }
         if (tvPlaybackElapsed != null) tvPlaybackElapsed.setText("0:00");
-        if (tvPlaybackDuration != null) {
-            tvPlaybackDuration.setText(formatTime(durationMs));
-        }
+        if (tvPlaybackDuration != null) tvPlaybackDuration.setText(formatTime(durationMs));
 
-        // Reset live lyric line for new track
         if (tvLiveLyricLine != null) tvLiveLyricLine.setText("");
         if (layoutPhotoLyricsOverlay != null) layoutPhotoLyricsOverlay.setVisibility(View.GONE);
-        if (lyricsPhotoGradient != null) lyricsPhotoGradient.setVisibility(View.GONE);
     }
 
     public void setCurrentPlayingTrack(int index, String fileName, int durationMs) {
@@ -552,21 +895,22 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
 
     public void setPlayPauseIcon(boolean isPlaying) {
         if (btnPlayPause != null) {
-            btnPlayPause.setImageResource(
-                    isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
+            btnPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
+            btnPlayPause.setContentDescription(isPlaying ? "Pause" : "Play");
         }
     }
 
     public void setLyrics(LyricsHelper.ParsedLyrics lyrics) {
         currentLyrics = lyrics;
         lastActiveLyricIndex = -1;
+        if (lyricsOptInBanner != null) lyricsOptInBanner.hide();
+
         if (lyrics == null) {
             if (tvLyricsSource != null) tvLyricsSource.setText("");
             if (tvLyricsContent != null) tvLyricsContent.setText("No lyrics available");
             if (rvSyncedLyrics != null) rvSyncedLyrics.setVisibility(View.GONE);
             if (scrollLyrics != null) scrollLyrics.setVisibility(View.VISIBLE);
             if (layoutPhotoLyricsOverlay != null) layoutPhotoLyricsOverlay.setVisibility(View.GONE);
-            if (lyricsPhotoGradient != null) lyricsPhotoGradient.setVisibility(View.GONE);
             return;
         }
 
@@ -580,8 +924,6 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
                 syncedLyricsAdapter.setLines(lyrics.lines);
             }
             if (scrollLyrics != null) scrollLyrics.setVisibility(View.GONE);
-            if (layoutPhotoLyricsOverlay != null) layoutPhotoLyricsOverlay.setVisibility(View.VISIBLE);
-            if (lyricsPhotoGradient != null) lyricsPhotoGradient.setVisibility(View.VISIBLE);
         } else {
             if (rvSyncedLyrics != null) rvSyncedLyrics.setVisibility(View.GONE);
             if (scrollLyrics != null) scrollLyrics.setVisibility(View.VISIBLE);
@@ -589,71 +931,153 @@ public class FileShareFragment extends Fragment implements FileQueueAdapter.OnQu
                 tvLyricsContent.setText(!lyrics.plainText.isEmpty() ? lyrics.plainText : "No lyrics available");
             }
             if (layoutPhotoLyricsOverlay != null) layoutPhotoLyricsOverlay.setVisibility(View.GONE);
-            if (lyricsPhotoGradient != null) lyricsPhotoGradient.setVisibility(View.GONE);
         }
     }
 
     public void setLyricsLoading() {
         currentLyrics = null;
         lastActiveLyricIndex = -1;
-        if (tvLyricsSource != null) {
-            tvLyricsSource.setText("Fetching lyrics...");
-        }
+        if (lyricsOptInBanner != null) lyricsOptInBanner.hide();
+        boolean onlineEnabled = isAdded() && SettingsFragment.isOnlineLyricsEnabled(requireContext());
+        if (tvLyricsSource != null) tvLyricsSource.setText(onlineEnabled ? "Fetching…" : "Local");
         if (tvLyricsContent != null) {
-            tvLyricsContent.setText("Searching for lyrics...");
+            tvLyricsContent.setText(onlineEnabled ? "Searching for lyrics…" : "Checking local lyrics…");
         }
         if (rvSyncedLyrics != null) rvSyncedLyrics.setVisibility(View.GONE);
         if (scrollLyrics != null) scrollLyrics.setVisibility(View.VISIBLE);
         if (layoutPhotoLyricsOverlay != null) layoutPhotoLyricsOverlay.setVisibility(View.GONE);
-        if (lyricsPhotoGradient != null) lyricsPhotoGradient.setVisibility(View.GONE);
         if (tvLiveLyricLine != null) tvLiveLyricLine.setText("");
+    }
+
+    public void showLyricsOptInPrompt() {
+        currentLyrics = null;
+        lastActiveLyricIndex = -1;
+        if (tvLyricsSource != null) tvLyricsSource.setText("Off");
+        if (rvSyncedLyrics != null) rvSyncedLyrics.setVisibility(View.GONE);
+        if (scrollLyrics != null) scrollLyrics.setVisibility(View.GONE);
+        if (layoutPhotoLyricsOverlay != null) layoutPhotoLyricsOverlay.setVisibility(View.GONE);
+        if (tvLiveLyricLine != null) tvLiveLyricLine.setText("");
+
+        if (lyricsOptInBanner != null) {
+            lyricsOptInBanner.show(
+                    "Online lyrics are off.",
+                    "Enable lookup to fetch synced lyrics from lrclib.net and api.lyrics.ovh.",
+                    InlineBannerView.TONE_DEEP,
+                    "Enable lookup",
+                    v -> {
+                        if (!isAdded()) return;
+                        v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                        SettingsFragment.setOnlineLyricsEnabled(requireContext(), true);
+                        retryLyricsFetch();
+                    },
+                    false);
+        }
+    }
+
+    private void retryLyricsFetch() {
+        if (!isAdded() || currentTrackItem == null) return;
+        final FileQueueItem item = currentTrackItem;
+        final String requestedId = item.getId();
+        setLyricsLoading();
+        LyricsHelper.fetchLyrics(requireContext().getApplicationContext(), item, new LyricsHelper.LyricsCallback() {
+            @Override
+            public void onLyricsLoaded(LyricsHelper.ParsedLyrics lyrics) {
+                if (!isAdded() || currentTrackItem == null || !requestedId.equals(currentTrackItem.getId())) return;
+                setLyrics(lyrics);
+            }
+
+            @Override
+            public void onLyricsError(String message) {
+                if (!isAdded() || currentTrackItem == null || !requestedId.equals(currentTrackItem.getId())) return;
+                if (LyricsHelper.ERROR_ONLINE_LYRICS_DISABLED.equals(message)) {
+                    showLyricsOptInPrompt();
+                } else {
+                    setLyrics(null);
+                }
+            }
+        });
     }
 
     public void resetUI() {
         isActive = false;
-        if (hostJoinContainer != null) hostJoinContainer.setVisibility(View.VISIBLE);
-        if (connectedActionsContainer != null) connectedActionsContainer.setVisibility(View.GONE);
-        if (peerIpInput != null) peerIpInput.setEnabled(true);
-        if (btnScan != null) btnScan.setEnabled(true);
+        isHostingRole = false;
+        scanPending = false;
+        sessionHostIp = "";
+        cachedPairingCode = "";
+        currentTrackItem = null;
+
+        if (idleContainer != null) idleContainer.setVisibility(View.VISIBLE);
+        if (sessionContainer != null) sessionContainer.setVisibility(View.GONE);
+        if (connectPanel != null) {
+            connectPanel.setEnabled(true);
+            connectPanel.getPairingCodeView().clearError();
+        }
+        if (joinErrorBanner != null) joinErrorBanner.hide();
+        if (sessionPairingCode != null) {
+            sessionPairingCode.setHostIp("");
+            sessionPairingCode.setCode("");
+        }
+        if (sessionCodeContainer != null) sessionCodeContainer.setVisibility(View.GONE);
 
         showTransferProgress(false);
         showPlaybackControls(false);
-        if (queueCard != null) queueCard.setVisibility(View.GONE);
 
         currentLyrics = null;
         lastActiveLyricIndex = -1;
         isLyricsVisible = false;
         if (layoutLyricsContainer != null) layoutLyricsContainer.setVisibility(View.GONE);
+        if (lyricsOptInBanner != null) lyricsOptInBanner.hide();
         if (btnToggleLyrics != null) btnToggleLyrics.setText("Lyrics");
-        if (tvLyricsContent != null) tvLyricsContent.setText("Loading lyrics...");
+        if (tvLyricsContent != null) tvLyricsContent.setText("Loading lyrics…");
         if (rvSyncedLyrics != null) rvSyncedLyrics.setVisibility(View.GONE);
         if (scrollLyrics != null) scrollLyrics.setVisibility(View.VISIBLE);
         if (layoutPhotoLyricsOverlay != null) layoutPhotoLyricsOverlay.setVisibility(View.GONE);
-        if (lyricsPhotoGradient != null) lyricsPhotoGradient.setVisibility(View.GONE);
         if (tvLiveLyricLine != null) tvLiveLyricLine.setText("");
 
-        if (ivPlaybackAlbumArt != null) {
-            ivPlaybackAlbumArt.setImageResource(R.drawable.ic_music_note);
-            ivPlaybackAlbumArt.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-            ivPlaybackAlbumArt.setPadding(16, 16, 16, 16);
-        }
+        renderPlaceholderArtwork();
         if (tvPlaybackTitle != null) tvPlaybackTitle.setText("--");
         if (tvPlaybackArtist != null) tvPlaybackArtist.setText("Unknown artist");
-
-        if (statusDot != null) {
-            statusDot.setBackgroundResource(R.drawable.bg_status_dot_red);
+        if (tvPlaybackDetailsBadge != null) {
+            tvPlaybackDetailsBadge.setText("Lossless");
+            tvPlaybackDetailsBadge.setBackgroundResource(R.drawable.ss_well_deep);
+            if (isAdded()) {
+                tvPlaybackDetailsBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_text_body));
+            }
         }
         if (tvStatus != null) tvStatus.setText("Idle");
+        if (dotSessionSync != null) dotSessionSync.setVisibility(View.GONE);
+        if (tvSyncPill != null) {
+            tvSyncPill.setText("Party sync");
+            if (isAdded()) {
+                tvSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_text_body));
+            }
+        }
+        if (dotNowPlayingSync != null) dotNowPlayingSync.setVisibility(View.GONE);
+        if (tvNowPlayingSyncPill != null) {
+            tvNowPlayingSyncPill.setText("Syncing clock…");
+            if (isAdded()) {
+                tvNowPlayingSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_text_body));
+            }
+        }
+        if (tvSessionHostIp != null) tvSessionHostIp.setText("Host IP: --");
+        updateQueue(null, -1);
     }
 
     public String getPeerIp() {
-        return peerIpInput != null ? peerIpInput.getText().toString().trim() : "";
+        return connectPanel != null ? connectPanel.getIp() : "";
     }
 
-    // ===== PRIVATE HELPERS =====
+    private void renderPlaceholderArtwork() {
+        if (ivPlaybackAlbumArt == null || !isAdded()) return;
+        int pad = Math.round(48 * getResources().getDisplayMetrics().density);
+        ivPlaybackAlbumArt.setImageResource(R.drawable.ic_music_note);
+        ivPlaybackAlbumArt.setColorFilter(ContextCompat.getColor(requireContext(), R.color.ss_text_body));
+        ivPlaybackAlbumArt.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        ivPlaybackAlbumArt.setPadding(pad, pad, pad, pad);
+    }
 
     private String formatTime(int ms) {
-        int totalSec = ms / 1000;
+        int totalSec = Math.max(0, ms) / 1000;
         int min = totalSec / 60;
         int sec = totalSec % 60;
         return String.format(Locale.US, "%d:%02d", min, sec);

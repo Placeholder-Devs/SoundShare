@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Text field: inset, hairline edge. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-            <solid android:color="@color/ss_deep" />
+<!-- Text field: flat surfaceWell, 2dp Acoustic Teal focus outline. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/ss_surface_well" />
             <corners android:radius="12dp" />
-            <stroke android:width="1dp" android:color="@color/ss_divider" />
+            <stroke android:width="2dp" android:color="@color/ss_accent_teal" />
         </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/ss_surface_well" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</selector>

@@ -1,6 +1,6 @@
 package com.example.soundshare;
 
-import android.graphics.Color;
+import android.content.Context;
 import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -8,6 +8,8 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
@@ -49,18 +51,21 @@ public class SyncedLyricsAdapter extends RecyclerView.Adapter<SyncedLyricsAdapte
     @Override
     public void onBindViewHolder(@NonNull LyricViewHolder holder, int position) {
         LyricsHelper.LyricLine item = lines.get(position);
+        Context ctx = holder.itemView.getContext();
         holder.tvText.setText(item.text);
 
         if (position == activeIndex) {
-            holder.tvText.setTextColor(androidx.core.content.ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
-            holder.tvText.setTextSize(16.5f);
-            holder.tvText.setTypeface(null, Typeface.BOLD);
+            holder.tvText.setTextColor(ContextCompat.getColor(ctx, R.color.ss_accent_teal_text));
+            holder.tvText.setTextSize(16f);
+            Typeface semi = ResourcesCompat.getFont(ctx, R.font.figtree_semibold);
+            holder.tvText.setTypeface(semi != null ? semi : Typeface.DEFAULT_BOLD);
             holder.tvText.setAlpha(1.0f);
         } else {
-            holder.tvText.setTextColor(androidx.core.content.ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_3));
+            holder.tvText.setTextColor(ContextCompat.getColor(ctx, R.color.ss_text_body));
             holder.tvText.setTextSize(14f);
-            holder.tvText.setTypeface(null, Typeface.NORMAL);
-            holder.tvText.setAlpha(0.6f);
+            Typeface med = ResourcesCompat.getFont(ctx, R.font.figtree_medium);
+            holder.tvText.setTypeface(med != null ? med : Typeface.DEFAULT);
+            holder.tvText.setAlpha(1.0f);
         }
     }
 

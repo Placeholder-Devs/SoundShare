@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing, radii, touch targets, and typography scale (uiux_skill.md §3.2-3.3). -->
+    <dimen name="ss_margin_screen">16dp</dimen>
+    <dimen name="ss_padding_top">20dp</dimen>
+    <dimen name="ss_padding_bottom">28dp</dimen>
+
+    <dimen name="ss_card_radius">20dp</dimen>
+    <dimen name="ss_well_radius">14dp</dimen>
+    <dimen name="ss_input_radius">12dp</dimen>
+    <dimen name="ss_button_radius">14dp</dimen>
+    <dimen name="ss_pill_radius">999dp</dimen>
+
+    <dimen name="ss_card_padding">18dp</dimen>
+    <dimen name="ss_card_gap">12dp</dimen>
+    <dimen name="ss_section_gap">20dp</dimen>
+
+    <dimen name="ss_touch_min">48dp</dimen>
+    <dimen name="ss_cta_height">52dp</dimen>
+
+    <dimen name="ss_text_screen_title">24sp</dimen>
+    <dimen name="ss_text_card_title">17sp</dimen>
+    <dimen name="ss_text_body">15sp</dimen>
+    <dimen name="ss_text_button">15sp</dimen>
+    <dimen name="ss_text_caption">12sp</dimen>
+    <dimen name="ss_text_telemetry">13sp</dimen>
+</resources>

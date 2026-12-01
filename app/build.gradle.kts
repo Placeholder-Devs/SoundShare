@@ -46,15 +46,54 @@ dependencies {
 val rustJniOut = layout.buildDirectory.dir("rustJniLibs")
 android { sourceSets["main"].jniLibs.srcDir(rustJniOut) }   // do NOT set android.ndkVersion
 val cargoNdkBuild by tasks.registering(Exec::class) {
+    val homeDir = System.getProperty("user.home")
+    val cargoHome = System.getenv("CARGO_HOME")?.let { file(it) } ?: file("$homeDir/.cargo")
+    val cargoBinDir = file("${cargoHome.absolutePath}/bin")
+    val cargoExe = file("${cargoBinDir.absolutePath}/cargo").takeIf { it.canExecute() }?.absolutePath ?: "cargo"
+
+    val localPropsFile = rootProject.file("local.properties")
+    val localSdkDir = if (localPropsFile.isFile) {
+        localPropsFile.readLines()
+            .firstOrNull { it.trim().startsWith("sdk.dir=") }
+            ?.substringAfter("sdk.dir=")
+            ?.trim()
+            ?.replace("\\:", ":")
+    } else null
+    val sdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: localSdkDir
+    val envNdk = System.getenv("ANDROID_NDK_HOME") ?: System.getenv("ANDROID_NDK_ROOT")
+    val detectedNdk = envNdk?.takeIf { file(it).isDirectory } ?: run {
+        val ndkParent = sdkRoot?.let { file("$it/ndk") }
+        val preferred = ndkParent?.let { file("${it.absolutePath}/28.2.13676358") }
+        when {
+            preferred != null && preferred.isDirectory -> preferred.absolutePath
+            ndkParent != null && ndkParent.isDirectory ->
+                ndkParent.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }?.absolutePath
+            else -> null
+        }
+    }
+
+    val pathSep = System.getProperty("path.separator") ?: ":"
+    val currentPath = System.getenv("PATH") ?: ""
+    val mergedPath = if (cargoBinDir.isDirectory && !currentPath.split(pathSep).contains(cargoBinDir.absolutePath)) {
+        "${cargoBinDir.absolutePath}$pathSep$currentPath"
+    } else currentPath
+
     workingDir = rootProject.file("rust")
-    commandLine("cargo", "ndk", "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64",
+    environment("PATH", mergedPath)
+    if (detectedNdk != null) environment("ANDROID_NDK_HOME", detectedNdk)
+    commandLine(cargoExe, "ndk", "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64",
         "--platform", "31", "-o", rustJniOut.get().asFile.absolutePath,
         "build", "--release", "-p", "soundshare-jni")
     onlyIf {   // graceful skip: the APK then ships without the .so and isAvailable() == false
         val skip = (project.findProperty("surround.skipRust") as String?) == "true"
-        val ndk = System.getenv("ANDROID_NDK_HOME") ?: System.getenv("ANDROID_NDK_ROOT")
-        val hasCargoNdk = runCatching { ProcessBuilder("cargo", "ndk", "--version").start().waitFor() == 0 }.getOrDefault(false)
-        (!skip && ndk != null && file(ndk).isDirectory && hasCargoNdk).also { if (!it) logger.warn("surround: skipping Rust build (cargo-ndk/NDK missing or surround.skipRust=true)") }
+        val hasCargoNdk = runCatching {
+            ProcessBuilder(cargoExe, "ndk", "--version").apply {
+                environment()["PATH"] = mergedPath
+            }.start().waitFor() == 0
+        }.getOrDefault(false)
+        (!skip && detectedNdk != null && file(detectedNdk).isDirectory && hasCargoNdk).also {
+            if (!it) logger.warn("surround: skipping Rust build (cargo-ndk/NDK missing or surround.skipRust=true)")
+        }
     }
 }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }

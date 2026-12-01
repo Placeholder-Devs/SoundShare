@@ -3,16 +3,17 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center"
-    android:paddingVertical="8dp"
-    android:paddingHorizontal="16dp">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="8dp">
 
     <TextView
         android:id="@+id/tvLyricLineText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fontFamily="@font/figtree_medium"
         android:gravity="center"
-        android:textColor="@color/ss_text_3"
-        android:textSize="14sp"
         android:lineSpacingExtra="3dp"
-        android:text="Lyric Line" />
+        android:text="Lyric line"
+        android:textColor="@color/ss_text_body"
+        android:textSize="14sp" />
 </LinearLayout>

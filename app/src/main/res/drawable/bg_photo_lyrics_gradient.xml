@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Scrim under the live lyric line on the album art. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="270" android:startColor="#00001E1D" android:endColor="@color/ss_scrim"
-        android:type="linear" />
+<!-- Flat scrim under the live lyric line on album art (no gradients). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/ss_scrim" />
 </shape>

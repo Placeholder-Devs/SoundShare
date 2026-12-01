@@ -1,808 +1,962 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings Fragment: SharedPreferences-backed configuration -->
+<!-- Settings Fragment: SharedPreferences-backed configuration grouped into four tonal cards -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/scrollSettings"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
+    android:background="@color/ss_bg"
     android:fillViewport="true"
-    android:scrollbars="none"
-    android:overScrollMode="never">
+    android:overScrollMode="never"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="28dp"
-        android:paddingBottom="32dp">
+        android:paddingHorizontal="@dimen/ss_margin_screen"
+        android:paddingTop="@dimen/ss_padding_top"
+        android:paddingBottom="@dimen/ss_padding_bottom">
 
-        <!-- ====== HEADER ====== -->
+        <!-- Screen Header -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:paddingBottom="4dp"
             android:text="Settings"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"
-            android:fontFamily="@font/figtree_medium"
-            android:letterSpacing="-0.01"
-            android:paddingBottom="4dp" />
+            android:textAppearance="@style/TextAppearance.Soundshare.ScreenTitle" />
 
         <TextView
             android:id="@+id/tvDeviceModel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:paddingBottom="@dimen/ss_section_gap"
             android:text="Audio and connection options"
-            android:textSize="14sp"
-            android:textColor="@color/text_secondary"
-            android:fontFamily="@font/figtree_regular"
-            android:paddingBottom="24dp" />
+            android:textAppearance="@style/TextAppearance.Soundshare.Body" />
 
         <!-- ======================================================== -->
-        <!-- ====== CATEGORY 1: AUDIO & DSP PROCESSING ====== -->
+        <!-- CARD 1: AUDIO AND SYNC -->
         <!-- ======================================================== -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Audio"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:textColor="@color/accent_primary_light"
-            android:fontFamily="@font/figtree_medium"
-            android:paddingBottom="10dp" />
-
-        <!-- Buffer Size -->
         <LinearLayout
+            style="@style/Widget.Soundshare.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/ss_card_gap"
+            android:orientation="vertical">
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingBottom="14dp"
+                android:text="Audio and sync"
+                android:textAppearance="@style/TextAppearance.Soundshare.CardTitle" />
+
+            <!-- Buffer size -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingBottom="4dp">
+                android:orientation="horizontal"
+                android:paddingBottom="2dp">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:fontFamily="@font/figtree_semibold"
                     android:text="Buffer size"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_body" />
 
                 <TextView
                     android:id="@+id/tvBufferValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_semibold"
+                    android:fontFeatureSettings="tnum"
                     android:text="Auto"
-                    android:textSize="14sp"
-                    android:textColor="@color/accent_secondary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_accent_teal_text"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Lower values decrease latency; higher values prevent underruns"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="@font/figtree_regular" />
+                android:fontFamily="@font/figtree_regular"
+                android:text="Lower buffer reduces delay but may stutter on weak Wi-Fi."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <SeekBar
                 android:id="@+id/seekBufferSize"
-                android:max="12"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:progressTint="@color/accent_primary"
-                android:thumbTint="@color/accent_primary" />
-        </LinearLayout>
+                android:contentDescription="Buffer size"
+                android:max="12"
+                android:minHeight="@dimen/ss_touch_min"
+                android:progressBackgroundTint="@color/ss_hairline"
+                android:progressTint="@color/ss_accent_teal"
+                android:thumbTint="@color/ss_accent_teal" />
 
-        <!-- Performance Mode -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
 
+            <!-- Performance mode -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingBottom="4dp">
+                android:orientation="horizontal"
+                android:paddingBottom="2dp">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:fontFamily="@font/figtree_semibold"
                     android:text="Performance mode"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_body" />
 
                 <TextView
                     android:id="@+id/tvPerfMode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_semibold"
                     android:text="Low latency"
-                    android:textSize="14sp"
-                    android:textColor="@color/accent_secondary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_accent_teal_text"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Controls Android AudioTrack / AudioRecord HAL thread priority"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="@font/figtree_regular" />
+                android:fontFamily="@font/figtree_regular"
+                android:text="Controls Android AudioTrack and AudioRecord thread priority."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <SeekBar
                 android:id="@+id/seekPerfMode"
-                android:max="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:progressTint="@color/accent_primary"
-                android:thumbTint="@color/accent_primary" />
-        </LinearLayout>
+                android:contentDescription="Performance mode"
+                android:max="2"
+                android:minHeight="@dimen/ss_touch_min"
+                android:progressBackgroundTint="@color/ss_hairline"
+                android:progressTint="@color/ss_accent_teal"
+                android:thumbTint="@color/ss_accent_teal" />
 
-        <!-- Audio Gain Boost -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
 
+            <!-- Volume boost -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingBottom="4dp">
+                android:orientation="horizontal"
+                android:paddingBottom="2dp">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:fontFamily="@font/figtree_semibold"
                     android:text="Volume boost"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_body" />
 
                 <TextView
                     android:id="@+id/tvAudioGain"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_semibold"
+                    android:fontFeatureSettings="tnum"
                     android:text="0 dB (Flat)"
-                    android:textSize="14sp"
-                    android:textColor="@color/accent_secondary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_accent_teal_text"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Digital pre-amp amplification for quiet streams"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="@font/figtree_regular" />
+                android:fontFamily="@font/figtree_regular"
+                android:text="Digital pre-amp boost for quiet streams."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <SeekBar
                 android:id="@+id/seekAudioGain"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:contentDescription="Volume boost"
                 android:max="3"
-                android:progressTint="@color/accent_primary"
-                android:thumbTint="@color/accent_primary" />
-        </LinearLayout>
+                android:minHeight="@dimen/ss_touch_min"
+                android:progressBackgroundTint="@color/ss_hairline"
+                android:progressTint="@color/ss_accent_teal"
+                android:thumbTint="@color/ss_accent_teal" />
 
-        <!-- Channel Mode Routing -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
 
+            <!-- Channels -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingBottom="4dp">
+                android:orientation="horizontal"
+                android:paddingBottom="2dp">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:fontFamily="@font/figtree_semibold"
                     android:text="Channels"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_body" />
 
                 <TextView
                     android:id="@+id/tvChannelMode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Stereo"
-                    android:textSize="14sp"
-                    android:textColor="@color/accent_secondary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:fontFamily="@font/figtree_semibold"
+                    android:text="Stereo (L/R)"
+                    android:textColor="@color/ss_accent_teal_text"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Stereo standard, mono downmix, or inverted channels"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="@font/figtree_regular" />
+                android:fontFamily="@font/figtree_regular"
+                android:text="Stereo standard, mono downmix, or inverted channels."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <SeekBar
                 android:id="@+id/seekChannelMode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:contentDescription="Channels"
                 android:max="2"
-                android:progressTint="@color/accent_primary"
-                android:thumbTint="@color/accent_primary" />
-        </LinearLayout>
+                android:minHeight="@dimen/ss_touch_min"
+                android:progressBackgroundTint="@color/ss_hairline"
+                android:progressTint="@color/ss_accent_teal"
+                android:thumbTint="@color/ss_accent_teal" />
 
-        <!-- Auto-Pause on Headset Disconnect -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="24dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
 
+            <!-- Pause when headphones disconnect -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rowAutoPauseHeadset"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
 
-                <TextView
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:text="Pause when headphones disconnect"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_body" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:paddingTop="2dp"
+                        android:text="Pause stream when wired or Bluetooth headphones unplug."
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchAutoPauseHeadset"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Pause when headphones disconnect"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Pause stream when wired or Bluetooth headphones disconnect"
-                    android:textSize="11.5sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="@font/figtree_regular"
-                    android:paddingTop="2dp" />
+                    android:checked="true"
+                    android:contentDescription="Pause when headphones disconnect"
+                    android:minWidth="@dimen/ss_touch_min"
+                    android:minHeight="@dimen/ss_touch_min" />
             </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchAutoPauseHeadset"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true" />
         </LinearLayout>
 
         <!-- ======================================================== -->
-        <!-- ====== CATEGORY 2: NETWORK & PROTOCOL ENGINE ====== -->
+        <!-- CARD 2: NETWORK AND PORTS -->
         <!-- ======================================================== -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Network"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:textColor="@color/accent_primary_light"
-            android:fontFamily="@font/figtree_medium"
-            android:paddingBottom="10dp" />
-
-        <!-- TCP_NODELAY Toggle -->
         <LinearLayout
+            style="@style/Widget.Soundshare.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/ss_card_gap"
+            android:orientation="vertical">
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Send immediately (no batching)"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sends packets instantly without OS buffering for minimal latency"
-                    android:textSize="11.5sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="@font/figtree_regular"
-                    android:paddingTop="2dp" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchTcpNoDelay"
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checked="true" />
-        </LinearLayout>
+                android:paddingBottom="14dp"
+                android:text="Network and ports"
+                android:textAppearance="@style/TextAppearance.Soundshare.CardTitle" />
 
-        <!-- Socket Buffer Multiplier -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            <!-- Send immediately (no batching) -->
+            <LinearLayout
+                android:id="@+id/rowTcpNoDelay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
 
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:text="Send immediately (no batching)"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_body" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:paddingTop="2dp"
+                        android:text="Sends packets instantly without OS buffering for lower latency."
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchTcpNoDelay"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:contentDescription="Send immediately, no batching"
+                    android:minWidth="@dimen/ss_touch_min"
+                    android:minHeight="@dimen/ss_touch_min" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- Network buffer size -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingBottom="4dp">
+                android:orientation="horizontal"
+                android:paddingBottom="2dp">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:fontFamily="@font/figtree_semibold"
                     android:text="Network buffer size"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_body" />
 
                 <TextView
                     android:id="@+id/tvSocketBuffer"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_semibold"
+                    android:fontFeatureSettings="tnum"
                     android:text="4×"
-                    android:textSize="14sp"
-                    android:textColor="@color/accent_secondary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_accent_teal_text"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Socket receive window multiplier for high-bandwidth Wi-Fi"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="@font/figtree_regular" />
+                android:fontFamily="@font/figtree_regular"
+                android:text="Socket receive window multiplier for busy Wi-Fi networks."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <SeekBar
                 android:id="@+id/seekSocketBuffer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:contentDescription="Network buffer size"
                 android:max="16"
-                android:progressTint="@color/accent_primary"
-                android:thumbTint="@color/accent_primary" />
-        </LinearLayout>
+                android:min="1"
+                android:minHeight="@dimen/ss_touch_min"
+                android:progressBackgroundTint="@color/ss_hairline"
+                android:progressTint="@color/ss_accent_teal"
+                android:thumbTint="@color/ss_accent_teal" />
 
-        <!-- Connection Timeout -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
 
+            <!-- Connection timeout -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingBottom="4dp">
+                android:orientation="horizontal"
+                android:paddingBottom="2dp">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:fontFamily="@font/figtree_semibold"
                     android:text="Connection timeout"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_body" />
 
                 <TextView
                     android:id="@+id/tvConnTimeout"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_semibold"
+                    android:fontFeatureSettings="tnum"
                     android:text="3000 ms"
-                    android:textSize="14sp"
-                    android:textColor="@color/accent_secondary"
-                    android:fontFamily="@font/figtree_medium" />
+                    android:textColor="@color/ss_accent_teal_text"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Maximum handshake wait time before reporting timeout"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="@font/figtree_regular" />
+                android:fontFamily="@font/figtree_regular"
+                android:text="Maximum handshake wait time before reporting a timeout."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <SeekBar
                 android:id="@+id/seekConnTimeout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:contentDescription="Connection timeout"
                 android:max="10"
-                android:progressTint="@color/accent_primary"
-                android:thumbTint="@color/accent_primary" />
-        </LinearLayout>
+                android:min="1"
+                android:minHeight="@dimen/ss_touch_min"
+                android:progressBackgroundTint="@color/ss_hairline"
+                android:progressTint="@color/ss_accent_teal"
+                android:thumbTint="@color/ss_accent_teal" />
 
-        <!-- Custom Streaming Port -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
 
+            <!-- Streaming port -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="@font/figtree_semibold"
+                android:paddingBottom="2dp"
                 android:text="Streaming port"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:fontFamily="@font/figtree_medium"
-                android:paddingBottom="2dp" />
+                android:textColor="@color/ss_text_primary"
+                android:textSize="@dimen/ss_text_body" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Default: 5000. Use 1025–65535; 5001–5007 are reserved by SoundShare. Both phones must use the same port"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
                 android:fontFamily="@font/figtree_regular"
-                android:paddingBottom="10dp" />
+                android:fontFeatureSettings="tnum"
+                android:paddingBottom="10dp"
+                android:text="Default is 5000. Use 1025–65535; 5001–5007 and 5010–5015 are reserved by SoundShare. Both phones must match."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <EditText
                 android:id="@+id/etCustomPort"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:hint="5000"
-                android:textColorHint="@color/text_hint"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp"
-                android:inputType="number"
-                android:imeOptions="actionDone"
+                android:layout_height="wrap_content"
+                android:autofillHints=""
                 android:background="@drawable/bg_input_field"
-                android:paddingHorizontal="16dp"
-                android:fontFamily="@font/figtree_regular"
-                android:maxLines="1"
-                android:autofillHints="" />
-        </LinearLayout>
-
-        <!-- Auto-Reconnect on Drop -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="24dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Reconnect automatically"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Automatically attempt to resume session on Wi-Fi glitches"
-                    android:textSize="11.5sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="@font/figtree_regular"
-                    android:paddingTop="2dp" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchAutoReconnect"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true" />
-        </LinearLayout>
-
-        <!-- ======================================================== -->
-        <!-- ====== CATEGORY 3: SYSTEM, POWER & BEHAVIOR ====== -->
-        <!-- ======================================================== -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Power and screen"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:textColor="@color/accent_primary_light"
-            android:fontFamily="@font/figtree_medium"
-            android:paddingBottom="10dp" />
-
-        <!-- Client Name -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Your name"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
                 android:fontFamily="@font/figtree_medium"
-                android:paddingBottom="2dp" />
+                android:fontFeatureSettings="tnum"
+                android:hint="5000"
+                android:imeOptions="actionDone"
+                android:inputType="number"
+                android:maxLines="1"
+                android:minHeight="@dimen/ss_touch_min"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="12dp"
+                android:textColor="@color/ss_text_primary"
+                android:textColorHint="@color/ss_text_hint"
+                android:textSize="@dimen/ss_text_body" />
+
+            <TextView
+                android:id="@+id/tvCustomPortError"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/ss_banner_error"
+                android:fontFamily="@font/figtree_medium"
+                android:fontFeatureSettings="tnum"
+                android:lineSpacingExtra="2dp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp"
+                android:textColor="@color/ss_stop_ink"
+                android:textSize="@dimen/ss_text_telemetry"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- Reconnect automatically -->
+            <LinearLayout
+                android:id="@+id/rowAutoReconnect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:text="Reconnect automatically"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_body" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:paddingTop="2dp"
+                        android:text="Tries to resume the session after brief Wi-Fi drops."
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchAutoReconnect"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:contentDescription="Reconnect automatically"
+                    android:minWidth="@dimen/ss_touch_min"
+                    android:minHeight="@dimen/ss_touch_min" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ======================================================== -->
+        <!-- CARD 3: PRIVACY AND LYRICS -->
+        <!-- ======================================================== -->
+        <LinearLayout
+            style="@style/Widget.Soundshare.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ss_card_gap"
+            android:orientation="vertical">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Displayed to other devices in discovery and chat"
-                android:textSize="11.5sp"
-                android:textColor="@color/text_hint"
+                android:paddingBottom="14dp"
+                android:text="Privacy and lyrics"
+                android:textAppearance="@style/TextAppearance.Soundshare.CardTitle" />
+
+            <!-- Your name -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/figtree_semibold"
+                android:paddingBottom="2dp"
+                android:text="Your name"
+                android:textColor="@color/ss_text_primary"
+                android:textSize="@dimen/ss_text_body" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:fontFamily="@font/figtree_regular"
-                android:paddingBottom="10dp" />
+                android:paddingBottom="10dp"
+                android:text="Displayed to other phones in discovery and chat."
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_caption" />
 
             <EditText
                 android:id="@+id/etClientName"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:hint="Device name"
-                android:textColorHint="@color/text_hint"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp"
-                android:inputType="text"
-                android:imeOptions="actionDone"
+                android:layout_height="wrap_content"
+                android:autofillHints=""
                 android:background="@drawable/bg_input_field"
-                android:paddingHorizontal="16dp"
                 android:fontFamily="@font/figtree_regular"
+                android:hint="Device name"
+                android:imeOptions="actionDone"
+                android:inputType="text"
                 android:maxLines="1"
-                android:autofillHints="" />
-        </LinearLayout>
+                android:minHeight="@dimen/ss_touch_min"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="12dp"
+                android:textColor="@color/ss_text_primary"
+                android:textColorHint="@color/ss_text_hint"
+                android:textSize="@dimen/ss_text_body" />
 
-        <!-- Keep Screen Awake -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
 
+            <!-- Fetch lyrics online (opt-in, defaults to false) -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rowOnlineLyrics"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
 
-                <TextView
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:text="Fetch lyrics online"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_body" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:paddingTop="2dp"
+                        android:text="Sends song title, artist, and duration to lrclib.net and api.lyrics.ovh."
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchOnlineLyrics"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Keep the screen on"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Prevent screen from locking or sleeping while actively streaming"
-                    android:textSize="11.5sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="@font/figtree_regular"
-                    android:paddingTop="2dp" />
+                    android:checked="false"
+                    android:contentDescription="Fetch lyrics online"
+                    android:minWidth="@dimen/ss_touch_min"
+                    android:minHeight="@dimen/ss_touch_min" />
             </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchKeepScreenOn"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="false" />
-        </LinearLayout>
-
-        <!-- CPU WakeLock -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="12dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Keep running in the background"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Prevents aggressive OEM battery management from cutting background stream"
-                    android:textSize="11.5sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="@font/figtree_regular"
-                    android:paddingTop="2dp" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchCpuWakeLock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true" />
-        </LinearLayout>
-
-        <!-- Haptic Vibration Feedback -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="24dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Vibrate on taps"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    android:fontFamily="@font/figtree_medium" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Subtle tactile feedback when tapping transport buttons"
-                    android:textSize="11.5sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="@font/figtree_regular"
-                    android:paddingTop="2dp" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchHapticFeedback"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true" />
         </LinearLayout>
 
         <!-- ======================================================== -->
-        <!-- ====== CATEGORY 4: HARDWARE & DIAGNOSTICS ====== -->
+        <!-- CARD 4: DIAGNOSTICS AND ABOUT -->
         <!-- ======================================================== -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Device"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:textColor="@color/accent_primary_light"
-            android:fontFamily="@font/figtree_medium"
-            android:paddingBottom="10dp" />
-
         <LinearLayout
+            style="@style/Widget.Soundshare.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_settings_card"
-            android:padding="18dp"
-            android:layout_marginBottom="20dp">
+            android:orientation="vertical">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:paddingBottom="14dp"
+                android:text="Diagnostics and about"
+                android:textAppearance="@style/TextAppearance.Soundshare.CardTitle" />
+
+            <!-- Keep the screen on -->
+            <LinearLayout
+                android:id="@+id/rowKeepScreenOn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:text="Keep the screen on"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_body" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:paddingTop="2dp"
+                        android:text="Prevents the screen from locking while actively streaming."
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchKeepScreenOn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="false"
+                    android:contentDescription="Keep the screen on"
+                    android:minWidth="@dimen/ss_touch_min"
+                    android:minHeight="@dimen/ss_touch_min" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- Keep running in the background -->
+            <LinearLayout
+                android:id="@+id/rowCpuWakeLock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:text="Keep running in the background"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_body" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:paddingTop="2dp"
+                        android:text="Helps prevent battery management from cutting background streams."
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchCpuWakeLock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:contentDescription="Keep running in the background"
+                    android:minWidth="@dimen/ss_touch_min"
+                    android:minHeight="@dimen/ss_touch_min" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- Vibrate on taps -->
+            <LinearLayout
+                android:id="@+id/rowHapticFeedback"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:text="Vibrate on taps"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_body" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:paddingTop="2dp"
+                        android:text="Subtle tactile feedback when tapping transport and settings controls."
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchHapticFeedback"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:contentDescription="Vibrate on taps"
+                    android:minWidth="@dimen/ss_touch_min"
+                    android:minHeight="@dimen/ss_touch_min" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- Background battery optimization status -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/figtree_semibold"
+                android:paddingBottom="4dp"
+                android:text="Battery optimization"
+                android:textColor="@color/ss_text_primary"
+                android:textSize="@dimen/ss_text_body" />
+
+            <TextView
+                android:id="@+id/tvBatteryStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/figtree_regular"
+                android:fontFeatureSettings="tnum"
+                android:lineSpacingExtra="3dp"
+                android:text="Checking battery optimization status"
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_telemetry" />
+
+            <Button
+                android:id="@+id/btnBatterySettings"
+                style="@style/Widget.Soundshare.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Open battery settings"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- What this phone supports -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/figtree_semibold"
+                android:paddingBottom="4dp"
                 android:text="What this phone supports"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:fontFamily="@font/figtree_medium"
-                android:paddingBottom="10dp" />
+                android:textColor="@color/ss_text_primary"
+                android:textSize="@dimen/ss_text_body" />
 
             <TextView
                 android:id="@+id/tvAudioCaps"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="16-bit PCM"
-                android:textSize="13sp"
-                android:textColor="@color/text_secondary"
                 android:fontFamily="@font/figtree_regular"
-                android:lineSpacingExtra="4dp" />
-        </LinearLayout>
+                android:fontFeatureSettings="tnum"
+                android:lineSpacingExtra="4dp"
+                android:text="16-bit PCM"
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_telemetry" />
 
-        <!-- ====== RESET BUTTON ====== -->
-        <Button
-            android:id="@+id/btnResetDefaults"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="Reset to defaults"
-            android:textSize="15sp"
-            android:textColor="@color/ss_alert_text"
-            android:textAllCaps="false"
-            android:fontFamily="@font/figtree_medium"
-            android:background="@drawable/bg_button_red"
-            android:drawableStart="@drawable/ic_reset"
-            android:drawablePadding="10dp"
-            android:drawableTint="@color/ss_alert_text"
-            android:paddingHorizontal="18dp"
-            android:layout_marginTop="8dp"
-            android:stateListAnimator="@null"
-            android:elevation="0dp" />
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- App version & native diagnostics -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/figtree_semibold"
+                android:paddingBottom="4dp"
+                android:text="App version and build"
+                android:textColor="@color/ss_text_primary"
+                android:textSize="@dimen/ss_text_body" />
+
+            <TextView
+                android:id="@+id/tvAppVersion"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/figtree_medium"
+                android:fontFeatureSettings="tnum"
+                android:lineSpacingExtra="4dp"
+                android:text="Version 1.0"
+                android:textColor="@color/ss_text_body"
+                android:textSize="@dimen/ss_text_telemetry" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="14dp"
+                android:background="@color/ss_hairline" />
+
+            <!-- Quiet Stop/Alert Reset Action -->
+            <Button
+                android:id="@+id/btnResetDefaults"
+                style="@style/Widget.Soundshare.Button.Stop"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:drawableStart="@drawable/ic_reset"
+                android:drawablePadding="10dp"
+                android:drawableTint="@color/ss_stop_ink"
+                android:text="Reset to defaults" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

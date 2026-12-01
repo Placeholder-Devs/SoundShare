@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Surround tab icon: 5.1 spatial room speaker layout -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M5,4a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM12,3a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM19,4a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM5,16a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM19,16a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM12,17.5a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,10.5a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z"
+        android:strokeWidth="2"
+        android:strokeColor="@android:color/white" />
+</vector>

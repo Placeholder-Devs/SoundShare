@@ -1,24 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
-        android:id="@+id/nav_stream"
-        android:icon="@drawable/ic_nav_stream"
-        android:title="Stream" />
+        android:id="@+id/nav_direct"
+        android:icon="@drawable/ic_nav_direct"
+        android:title="Direct" />
     <item
-        android:id="@+id/nav_receive"
-        android:icon="@drawable/ic_nav_receive"
-        android:title="Receive" />
+        android:id="@+id/nav_party"
+        android:icon="@drawable/ic_nav_party"
+        android:title="Party" />
     <item
-        android:id="@+id/nav_duplex"
-        android:icon="@drawable/ic_nav_duplex"
-        android:title="Duplex" />
-    <item
-        android:id="@+id/nav_fileshare"
-        android:icon="@drawable/ic_nav_fileshare"
-        android:title="File Share" />
+        android:id="@+id/nav_surround"
+        android:icon="@drawable/ic_nav_surround"
+        android:title="Surround" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@drawable/ic_nav_settings"
         android:title="Settings" />
 </menu>
-

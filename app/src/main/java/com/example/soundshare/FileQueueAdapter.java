@@ -1,8 +1,7 @@
 package com.example.soundshare;
 
 import android.annotation.SuppressLint;
-import android.graphics.Color;
-import androidx.core.content.ContextCompat;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -12,6 +11,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
@@ -135,23 +135,27 @@ public class FileQueueAdapter extends RecyclerView.Adapter<FileQueueAdapter.View
         holder.tvQueueTitle.setText(item.getFileName());
 
         String details = (!item.getArtist().isEmpty() && !"Unknown Artist".equals(item.getArtist())
-                ? item.getArtist() + " • " : "")
-                + item.getDurationStr() + (item.getDurationStr().isEmpty() ? "" : " • ")
+                ? item.getArtist() + " · " : "")
+                + item.getDurationStr() + (item.getDurationStr().isEmpty() ? "" : " · ")
                 + item.getFormatDesc();
         holder.tvQueueDetails.setText(details);
 
         boolean isPlaying = (position == currentPlayingIndex);
+        holder.itemView.setBackgroundResource(isPlaying
+                ? R.drawable.ss_well_deep
+                : R.drawable.ss_well_surface2);
         if (isPlaying) {
-            holder.tvTrackNumber.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
-            holder.tvQueueTitle.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
+            holder.tvTrackNumber.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_primary));
+            holder.tvQueueTitle.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_primary));
             holder.tvQueueStatus.setText("Playing");
-            holder.tvQueueStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
+            holder.tvQueueStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_primary));
             holder.tvQueueStatus.setVisibility(View.VISIBLE);
         } else {
-            holder.tvTrackNumber.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_3));
-            holder.tvQueueTitle.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text));
-            holder.tvQueueStatus.setText(item.isReady() ? "Ready" : "Syncing");
-            holder.tvQueueStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), item.isReady() ? R.color.ss_text_2 : R.color.ss_warn_text));
+            holder.tvTrackNumber.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_hint));
+            holder.tvQueueTitle.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.ss_text_primary));
+            holder.tvQueueStatus.setText(item.isReady() ? "Ready" : "Copying");
+            holder.tvQueueStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(),
+                    item.isReady() ? R.color.ss_text_body : R.color.ss_warning_ink));
             holder.tvQueueStatus.setVisibility(View.VISIBLE);
         }
 
@@ -165,14 +169,17 @@ public class FileQueueAdapter extends RecyclerView.Adapter<FileQueueAdapter.View
         });
 
         holder.itemView.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (listener != null) listener.onTrackSelected(holder.getAdapterPosition(), item);
         });
 
         holder.btnDownloadQueueItem.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (listener != null) listener.onTrackDownload(holder.getAdapterPosition(), item);
         });
 
         holder.btnRemoveQueueItem.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
             if (listener != null) listener.onTrackRemoved(holder.getAdapterPosition(), item);
         });
     }

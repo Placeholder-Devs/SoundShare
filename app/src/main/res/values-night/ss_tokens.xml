@@ -1,25 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Design tokens, DARK (Happy Hues palette #10, happyhues.co/palettes/10):
-         background #004643, headline #fffffe, paragraph #abd1c6, button #f9bc60 / #001e1d,
-         stroke #001e1d, tertiary #e16162. Derived steps are mixes of those colours. -->
-    <color name="ss_bg">#004643</color>
-    <color name="ss_surface">#0F514E</color>
-    <color name="ss_surface_2">#1F5C5A</color>
-    <color name="ss_deep">#003432</color>
-    <color name="ss_divider">#1B5C58</color>
-    <color name="ss_text">#FFFFFE</color>
-    <color name="ss_text_2">#ABD1C6</color>
-    <color name="ss_text_3">#6FA098</color>
-    <color name="ss_action">#F9BC60</color>
-    <color name="ss_on_action">#001E1D</color>
-    <color name="ss_stroke">#001E1D</color>
-    <color name="ss_alert">#E16162</color>
-    <color name="ss_alert_text">#F0A3A3</color>
-    <color name="ss_ok">#ABD1C6</color>
-    <color name="ss_warn">#F9BC60</color>
-    <color name="ss_warn_text">#F9BC60</color>
-    <color name="ss_ripple">#26FFFFFE</color>
-    <color name="ss_ripple_on_action">#29001E1D</color>
-    <color name="ss_scrim">#E6001E1D</color>
+    <!-- Dark Mode: Black Primary (#050507 / #121016) + Royal Purple (#7743DB) & Lavender (#C3ACD0) -->
+    <color name="ss_bg">#050507</color>
+    <color name="ss_surface">#121016</color>
+    <color name="ss_surface_well">#1D1924</color>
+    <color name="ss_surface_deep">#0B090E</color>
+    <color name="ss_hairline">#2D2738</color>
+
+    <!-- Clear High-Contrast Ink Hierarchy -->
+    <color name="ss_text_primary">#FFFBF5</color>
+    <color name="ss_text_body">#D2C9DD</color>
+    <color name="ss_text_hint">#9B8FA9</color>
+
+    <!-- Brand Royal Purple (#7743DB) & Soft Lavender (#C3ACD0) -->
+    <color name="ss_accent_teal">#7743DB</color>
+    <color name="ss_accent_teal_ink">#FFFBF5</color>
+    <color name="ss_accent_teal_text">#C3ACD0</color>
+
+    <color name="ss_accent_brass">#C3ACD0</color>
+    <color name="ss_accent_brass_ink">#17141D</color>
+    <color name="ss_accent_brass_deep_ink">#2D1654</color>
+
+    <!-- Red for Error & Stop -->
+    <color name="ss_alert_crimson">#EF4444</color>
+    <color name="ss_alert_oxblood">#7F1D1D</color>
+
+    <color name="ss_stop_surface">#4A1418</color>
+    <color name="ss_stop_ink">#FCA5A5</color>
+    <color name="ss_warning_surface">#2A2014</color>
+    <color name="ss_warning_ink">#FDE68A</color>
+
+    <color name="ss_segmented_active_bg">#7743DB</color>
+    <color name="ss_segmented_active_ink">#FFFBF5</color>
+    <color name="ss_pairing_tile_bg">#1D1924</color>
+    <color name="ss_pairing_tile_ink">#C3ACD0</color>
+
+    <!-- Interaction & Scrims -->
+    <color name="ss_ripple">#26C3ACD0</color>
+    <color name="ss_ripple_on_action">#33FFFBF5</color>
+    <color name="ss_scrim">#E6050507</color>
+
+    <!-- Backward-compatible token aliases -->
+    <color name="ss_surface_2">@color/ss_surface_well</color>
+    <color name="ss_deep">@color/ss_surface_deep</color>
+    <color name="ss_divider">@color/ss_hairline</color>
+    <color name="ss_text">@color/ss_text_primary</color>
+    <color name="ss_text_2">@color/ss_text_body</color>
+    <color name="ss_text_3">@color/ss_text_hint</color>
+    <color name="ss_action">@color/ss_accent_teal</color>
+    <color name="ss_on_action">@color/ss_accent_teal_ink</color>
+    <color name="ss_stroke">@color/ss_hairline</color>
+    <color name="ss_alert">@color/ss_alert_crimson</color>
+    <color name="ss_alert_text">@color/ss_stop_ink</color>
+    <color name="ss_ok">@color/ss_accent_teal_text</color>
+    <color name="ss_warn">@color/ss_accent_brass</color>
+    <color name="ss_warn_text">@color/ss_warning_ink</color>
 </resources>

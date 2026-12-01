@@ -1,258 +1,218 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Duplex Fragment: Bidirectional streaming mode -->
+<!-- Duplex Fragment: Two-way mode inside Direct audio -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/scrollDuplex"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
+    android:background="@color/ss_bg"
     android:fillViewport="true"
-    android:scrollbars="none"
-    android:overScrollMode="never">
+    android:overScrollMode="never"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="28dp"
-        android:paddingBottom="32dp">
+        android:paddingHorizontal="@dimen/ss_margin_screen"
+        android:paddingTop="4dp"
+        android:paddingBottom="@dimen/ss_padding_bottom">
 
-        <!-- ====== HEADER ====== -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Duplex"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"
-            android:fontFamily="@font/figtree_medium"
-            android:letterSpacing="-0.01"
-            android:paddingBottom="4dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Talk and listen at the same time"
-            android:textSize="14sp"
-            android:textColor="@color/text_secondary"
-            android:fontFamily="@font/figtree_regular"
-            android:paddingBottom="24dp" />
-
-        <!-- ====== IP CARD ====== -->
+        <!-- ====== SETUP & CONNECTION CARD ====== -->
         <LinearLayout
-            android:id="@+id/duplexIpCardContainer"
+            style="@style/Widget.Soundshare.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_ip_card"
-            android:padding="20dp"
-            android:layout_marginBottom="20dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_horizontal">
+            android:layout_marginBottom="@dimen/ss_card_gap"
+            android:orientation="vertical">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- This phone's address tonal well -->
+            <LinearLayout
+                android:id="@+id/duplexIpCardContainer"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="This phone's address"
-                android:textSize="13sp"
-                android:textColor="@color/text_secondary"
-                android:fontFamily="@font/figtree_medium"
-                android:paddingBottom="8dp" />
+                android:background="@drawable/ss_well_surface2"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="vertical"
+                android:padding="14dp">
 
-            <TextView
-                android:id="@+id/tvDuplexDeviceIp"
-                android:layout_width="wrap_content"
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_medium"
+                    android:text="This phone's address"
+                    android:textColor="@color/ss_text_body"
+                    android:textSize="@dimen/ss_text_telemetry" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvDuplexDeviceIp"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:text="Loading…"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="22sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/figtree_medium"
+                        android:text="Tap to copy"
+                        android:textColor="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_caption" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Unified Discovery & Manual IP panel -->
+            <com.example.soundshare.ui.ConnectPanelView
+                android:id="@+id/duplexConnectPanel"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Loading…"
-                android:textSize="26sp"
-                android:textStyle="bold"
-                android:textColor="@color/accent_secondary"
-                android:fontFamily="@font/figtree_regular"
-                android:paddingBottom="6dp" />
+                android:layout_marginTop="14dp" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Tap to copy"
-                android:textSize="13sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="@font/figtree_regular" />
-
-            <!-- Peer IP input + Scan -->
+            <!-- Format row (spinner hidden programmatically, replaced by fixed format well) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="14dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <EditText
-                    android:id="@+id/duplexIpInput"
+                <TextView
                     android:layout_width="0dp"
-                    android:layout_height="52dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:hint="Host address"
-                    android:textColorHint="@color/text_hint"
-                    android:textColor="@color/text_primary"
-                    android:textSize="18sp"
-                    android:inputType="textUri"
-                    android:background="@drawable/bg_input_field"
-                    android:paddingHorizontal="16dp"
-                    android:fontFamily="@font/figtree_regular"
-                    android:autofillHints="" />
+                    android:fontFamily="@font/figtree_medium"
+                    android:text="Format"
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_body" />
+
+                <Spinner
+                    android:id="@+id/duplexQualitySpinner"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_spinner_dark"
+                    android:minWidth="180dp"
+                    android:minHeight="@dimen/ss_touch_min"
+                    android:paddingHorizontal="12dp"
+                    android:popupBackground="@color/ss_surface_well" />
+            </LinearLayout>
+
+            <!-- Host / Join / Leave actions -->
+            <LinearLayout
+                android:id="@+id/duplexActionRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
 
                 <Button
-                    android:id="@+id/btnDuplexScan"
-                    android:layout_width="wrap_content"
-                    android:layout_height="52dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_button_blue"
-                    android:stateListAnimator="@null"
-                    android:paddingHorizontal="16dp"
-                    android:text="Scan"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ss_text"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:id="@+id/btnDuplexHost"
+                    style="@style/Widget.Soundshare.Button.Primary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:drawableStart="@drawable/ic_stream"
+                    android:drawablePadding="8dp"
+                    android:drawableTint="@color/ss_accent_teal_ink"
+                    android:paddingHorizontal="12dp"
+                    android:text="Host"
+                    app:backgroundTint="@null" />
+
+                <Button
+                    android:id="@+id/btnDuplexJoin"
+                    style="@style/Widget.Soundshare.Button.Secondary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:drawableStart="@drawable/ic_connect"
+                    android:drawablePadding="8dp"
+                    android:drawableTint="@color/ss_text_primary"
+                    android:minHeight="@dimen/ss_cta_height"
+                    android:paddingHorizontal="12dp"
+                    android:text="Join"
+                    app:backgroundTint="@null" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnDuplexStop"
+                style="@style/Widget.Soundshare.Button.Stop"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:drawableStart="@drawable/ic_stop"
+                android:drawablePadding="10dp"
+                android:drawableTint="@color/ss_stop_ink"
+                android:minHeight="@dimen/ss_cta_height"
+                android:text="Leave"
+                android:visibility="gone"
+                app:backgroundTint="@null" />
+
+            <!-- Quiet status line -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/duplexStatusDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_status_dot_orange" />
+
+                <TextView
+                    android:id="@+id/duplexStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/figtree_medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="Ready"
+                    android:textColor="@color/ss_text_body"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- ====== HOST / JOIN / STOP BUTTONS ====== -->
-        <LinearLayout
+        <!-- ====== RECENTS HINT BANNER (ACTIVE SESSION) ====== -->
+        <com.example.soundshare.ui.InlineBannerView
+            android:id="@+id/duplexRecentsBanner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="16dp">
-
-            <Button
-                android:id="@+id/btnDuplexHost"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="Host"
-                android:textSize="15sp"
-                android:textColor="@color/ss_on_action"
-                android:textAllCaps="false"
-                android:fontFamily="@font/figtree_medium"
-                android:background="@drawable/bg_button_green"
-                android:drawableStart="@drawable/ic_stream"
-                android:drawablePadding="8dp"
-                android:drawableTint="@color/ss_on_action"
-                android:paddingHorizontal="12dp"
-                android:layout_marginEnd="8dp"
-                android:stateListAnimator="@null"
-                android:elevation="0dp" />
-
-            <Button
-                android:id="@+id/btnDuplexJoin"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="Join"
-                android:textSize="15sp"
-                android:textColor="@color/ss_text"
-                android:textAllCaps="false"
-                android:fontFamily="@font/figtree_medium"
-                android:background="@drawable/bg_button_blue"
-                android:drawableStart="@drawable/ic_connect"
-                android:drawablePadding="8dp"
-                android:drawableTint="@color/ss_text"
-                android:paddingHorizontal="12dp"
-                android:layout_marginStart="8dp"
-                android:stateListAnimator="@null"
-                android:elevation="0dp" />
-        </LinearLayout>
-
-        <Button
-            android:id="@+id/btnDuplexStop"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="Leave"
-            android:textSize="15sp"
-            android:textColor="@color/ss_alert_text"
-            android:textAllCaps="false"
-            android:fontFamily="@font/figtree_medium"
-            android:background="@drawable/bg_button_red"
-            android:drawableStart="@drawable/ic_stop"
-            android:drawablePadding="10dp"
-            android:drawableTint="@color/ss_alert_text"
-            android:paddingHorizontal="18dp"
-            android:layout_marginBottom="16dp"
-            android:visibility="gone"
-            android:stateListAnimator="@null"
-            android:elevation="0dp" />
-
-        <!-- ====== QUALITY SPINNER (will be hidden programmatically) ====== -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingBottom="20dp">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Quality"
-                android:textSize="15sp"
-                android:textColor="@color/text_primary"
-                android:fontFamily="@font/figtree_medium" />
-
-            <Spinner
-                android:id="@+id/duplexQualitySpinner"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:minWidth="180dp"
-                android:background="@drawable/bg_spinner_dark"
-                android:paddingHorizontal="12dp"
-                android:popupBackground="@color/card_dark_elevated" />
-        </LinearLayout>
-
-        <!-- ====== STATUS ====== -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center"
-            android:paddingBottom="20dp">
-
-            <View
-                android:id="@+id/duplexStatusDot"
-                android:layout_width="8dp"
-                android:layout_height="8dp"
-                android:background="@drawable/bg_status_dot_orange"
-                android:layout_marginEnd="8dp" />
-
-            <TextView
-                android:id="@+id/duplexStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Ready"
-                android:textSize="13sp"
-                android:textColor="@color/text_secondary"
-                android:fontFamily="@font/figtree_regular" />
-        </LinearLayout>
+            android:layout_marginBottom="@dimen/ss_card_gap"
+            android:visibility="gone" />
 
         <!-- ====== STATS CARD ====== -->
         <LinearLayout
             android:id="@+id/duplexStatsCard"
+            style="@style/Widget.Soundshare.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ss_card_gap"
             android:orientation="vertical"
-            android:visibility="gone"
-            android:background="@drawable/bg_card_dark"
-            android:padding="18dp"
-            android:layout_marginBottom="16dp">
+            android:visibility="gone">
 
-            <!-- Connection status row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingBottom="14dp">
 
                 <View
@@ -265,20 +225,21 @@
                     android:id="@+id/tvDuplexConnectionStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_medium"
+                    android:fontFeatureSettings="tnum"
+                    android:paddingStart="10dp"
                     android:text="Waiting…"
-                    android:textSize="13sp"
-                    android:textColor="@color/accent_orange"
-                    android:fontFamily="@font/figtree_regular"
-                    android:paddingStart="10dp" />
+                    android:textColor="@color/ss_warning_ink"
+                    android:textSize="@dimen/ss_text_telemetry" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/divider_dark"
-                android:layout_marginBottom="14dp" />
+                android:layout_marginBottom="14dp"
+                android:background="@color/ss_hairline" />
 
-            <!-- Primary metrics: Send Rate, Recv Rate, Duration -->
+            <!-- Primary metrics: Send rate, Receive rate, Duration -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -289,97 +250,103 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center_horizontal">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Send rate"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_hint"
                         android:fontFamily="@font/figtree_medium"
-                        android:paddingBottom="4dp" />
+                        android:paddingBottom="4dp"
+                        android:text="Send rate"
+                        android:textColor="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_caption" />
+
                     <TextView
                         android:id="@+id/tvDuplexSendRate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:fontFeatureSettings="tnum"
                         android:text="0 kbps"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/accent_cyan"
-                        android:fontFamily="@font/figtree_regular" />
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="20sp" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="1dp"
                     android:layout_height="match_parent"
-                    android:background="@color/divider_dark"
-                    android:layout_marginHorizontal="8dp" />
+                    android:layout_marginHorizontal="8dp"
+                    android:background="@color/ss_hairline" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center_horizontal">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Receive rate"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_hint"
                         android:fontFamily="@font/figtree_medium"
-                        android:paddingBottom="4dp" />
+                        android:paddingBottom="4dp"
+                        android:text="Receive rate"
+                        android:textColor="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_caption" />
+
                     <TextView
                         android:id="@+id/tvDuplexRecvRate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:fontFeatureSettings="tnum"
                         android:text="0 kbps"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/accent_green"
-                        android:fontFamily="@font/figtree_regular" />
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="20sp" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="1dp"
                     android:layout_height="match_parent"
-                    android:background="@color/divider_dark"
-                    android:layout_marginHorizontal="8dp" />
+                    android:layout_marginHorizontal="8dp"
+                    android:background="@color/ss_hairline" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center_horizontal">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Duration"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_hint"
                         android:fontFamily="@font/figtree_medium"
-                        android:paddingBottom="4dp" />
+                        android:paddingBottom="4dp"
+                        android:text="Duration"
+                        android:textColor="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_caption" />
+
                     <TextView
                         android:id="@+id/tvDuplexDuration"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:fontFeatureSettings="tnum"
                         android:text="00:00"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/accent_orange"
-                        android:fontFamily="@font/figtree_regular" />
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="20sp" />
                 </LinearLayout>
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/divider_dark"
-                android:layout_marginBottom="14dp" />
+                android:layout_marginBottom="14dp"
+                android:background="@color/ss_hairline" />
 
-            <!-- Secondary metrics: Sample Rate, Ping, Channels -->
+            <!-- Secondary metrics: Sample rate, Ping, Channels -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -389,87 +356,93 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center_horizontal">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sample rate"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_hint"
                         android:fontFamily="@font/figtree_medium"
-                        android:paddingBottom="4dp" />
+                        android:paddingBottom="4dp"
+                        android:text="Sample rate"
+                        android:textColor="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_caption" />
+
                     <TextView
                         android:id="@+id/tvDuplexSampleRate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:fontFeatureSettings="tnum"
                         android:text="--"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text_primary"
-                        android:fontFamily="@font/figtree_regular" />
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="14sp" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="1dp"
                     android:layout_height="match_parent"
-                    android:background="@color/divider_dark"
-                    android:layout_marginHorizontal="8dp" />
+                    android:layout_marginHorizontal="8dp"
+                    android:background="@color/ss_hairline" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center_horizontal">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ping"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_hint"
                         android:fontFamily="@font/figtree_medium"
-                        android:paddingBottom="4dp" />
+                        android:paddingBottom="4dp"
+                        android:text="Ping"
+                        android:textColor="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_caption" />
+
                     <TextView
                         android:id="@+id/tvDuplexPing"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:fontFeatureSettings="tnum"
                         android:text="--"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/accent_pink"
-                        android:fontFamily="@font/figtree_regular" />
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="14sp" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="1dp"
                     android:layout_height="match_parent"
-                    android:background="@color/divider_dark"
-                    android:layout_marginHorizontal="8dp" />
+                    android:layout_marginHorizontal="8dp"
+                    android:background="@color/ss_hairline" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center_horizontal">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Channels"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_hint"
                         android:fontFamily="@font/figtree_medium"
-                        android:paddingBottom="4dp" />
+                        android:paddingBottom="4dp"
+                        android:text="Channels"
+                        android:textColor="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_caption" />
+
                     <TextView
                         android:id="@+id/tvDuplexChannels"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_semibold"
+                        android:fontFeatureSettings="tnum"
                         android:text="--"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text_primary"
-                        android:fontFamily="@font/figtree_regular" />
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -477,46 +450,43 @@
         <!-- ====== NOW PLAYING CARD ====== -->
         <LinearLayout
             android:id="@+id/duplexNowPlayingCard"
+            style="@style/Widget.Soundshare.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ss_card_gap"
             android:orientation="vertical"
-            android:visibility="gone"
-            android:background="@drawable/bg_card_dark"
-            android:padding="18dp"
-            android:layout_marginBottom="16dp">
+            android:visibility="gone">
 
-            <!-- Hero Album Artwork Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
                 android:gravity="center"
-                android:orientation="vertical"
-                android:layout_marginBottom="14dp">
+                android:orientation="vertical">
 
-                <androidx.cardview.widget.CardView
+                <FrameLayout
                     android:id="@+id/duplexCardAlbumArt"
                     android:layout_width="200dp"
                     android:layout_height="200dp"
-                    app:cardCornerRadius="18dp"
-                    app:cardElevation="0dp"
-                    app:cardBackgroundColor="@color/card_dark_elevated">
+                    android:background="@drawable/ss_album_art_bg"
+                    android:clipToOutline="true">
 
                     <ImageView
                         android:id="@+id/ivDuplexAlbumArt"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_music_note"
+                        android:contentDescription="Album art"
                         android:padding="16dp"
-                        android:contentDescription="Album Art" />
-                </androidx.cardview.widget.CardView>
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_music_note" />
+                </FrameLayout>
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingBottom="12dp">
 
                 <LinearLayout
@@ -529,197 +499,207 @@
                         android:id="@+id/tvDuplexNowPlayingTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="SoundShare Stream"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text_primary"
-                        android:fontFamily="@font/figtree_medium"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/figtree_semibold"
                         android:maxLines="1"
-                        android:ellipsize="end" />
+                        android:text="SoundShare stream"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="@dimen/ss_text_card_title" />
 
                     <TextView
                         android:id="@+id/tvDuplexNowPlayingSubtitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="@font/figtree_regular"
+                        android:fontFeatureSettings="tnum"
                         android:text="48.0 kHz · Stereo · 16-bit PCM"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_secondary"
-                        android:fontFamily="@font/figtree_regular" />
+                        android:textColor="@color/ss_text_body"
+                        android:textSize="@dimen/ss_text_caption" />
                 </LinearLayout>
 
                 <View
                     android:id="@+id/duplexNowPlayingDot"
                     android:layout_width="6dp"
                     android:layout_height="6dp"
-                    android:background="@drawable/bg_status_dot_green"
                     android:layout_marginStart="12dp"
-                    android:layout_marginEnd="8dp" />
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_status_dot_green" />
             </LinearLayout>
 
             <!-- Transport controls row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
                 android:gravity="center"
+                android:orientation="horizontal"
                 android:paddingTop="8dp"
                 android:paddingBottom="4dp">
 
                 <ImageButton
                     android:id="@+id/btnDuplexSkipPrev"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:src="@drawable/ic_skip_previous"
+                    android:layout_width="@dimen/ss_touch_min"
+                    android:layout_height="@dimen/ss_touch_min"
+                    android:layout_marginEnd="16dp"
                     android:background="@drawable/bg_media_button"
                     android:contentDescription="Skip back"
                     android:padding="12dp"
-                    android:layout_marginEnd="16dp" />
+                    android:src="@drawable/ic_skip_previous"
+                    app:tint="@color/ss_text_primary" />
 
                 <ImageButton
                     android:id="@+id/btnDuplexPlayPause"
                     android:layout_width="56dp"
                     android:layout_height="56dp"
-                    android:src="@drawable/ic_play"
-                    android:background="@drawable/bg_media_button_large"
-                    android:contentDescription="Play or Pause"
-                    android:padding="16dp"
                     android:layout_marginHorizontal="16dp"
-                    app:tint="@color/ss_on_action"/>
+                    android:background="@drawable/bg_media_button_large"
+                    android:contentDescription="Play or pause"
+                    android:padding="16dp"
+                    android:src="@drawable/ic_play"
+                    app:tint="@color/ss_accent_teal_ink" />
 
                 <ImageButton
                     android:id="@+id/btnDuplexSkipNext"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:src="@drawable/ic_skip_next"
+                    android:layout_width="@dimen/ss_touch_min"
+                    android:layout_height="@dimen/ss_touch_min"
+                    android:layout_marginStart="16dp"
                     android:background="@drawable/bg_media_button"
                     android:contentDescription="Skip forward"
                     android:padding="12dp"
-                    android:layout_marginStart="16dp" />
+                    android:src="@drawable/ic_skip_next"
+                    app:tint="@color/ss_text_primary" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/tvDuplexNowPlayingElapsed"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="00:00"
-                android:textSize="12sp"
-                android:textColor="@color/accent_secondary"
                 android:fontFamily="@font/figtree_medium"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
-                android:paddingTop="8dp" />
+                android:paddingTop="8dp"
+                android:text="00:00"
+                android:textColor="@color/ss_text_primary"
+                android:textSize="@dimen/ss_text_caption" />
         </LinearLayout>
 
-        <!-- ====== CHAT CARD ====== -->
-        <androidx.cardview.widget.CardView
+        <!-- ====== COLLAPSIBLE CHAT CARD ====== -->
+        <LinearLayout
             android:id="@+id/duplexChatCard"
+            style="@style/Widget.Soundshare.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:visibility="gone"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:cardBackgroundColor="@color/card_dark">
+            android:orientation="vertical"
+            android:visibility="gone">
 
             <LinearLayout
+                android:id="@+id/duplexChatHeaderRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ss_touch_min"
+                android:orientation="horizontal">
 
-                <!-- Chat header -->
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <TextView
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingBottom="12dp">
+                    android:layout_weight="1"
+                    android:fontFamily="@font/figtree_semibold"
+                    android:text="Chat"
+                    android:textColor="@color/ss_text_primary"
+                    android:textSize="@dimen/ss_text_card_title" />
 
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Chat"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text_primary"
-                        android:fontFamily="@font/figtree_medium" />
+                <View
+                    android:id="@+id/duplexChatStatusDot"
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_status_dot_orange" />
 
-                    <View
-                        android:id="@+id/duplexChatStatusDot"
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
-                        android:background="@drawable/bg_status_dot_orange"
-                        android:layout_marginEnd="8dp" />
+                <TextView
+                    android:id="@+id/tvDuplexChatStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_medium"
+                    android:text="Connecting"
+                    android:textColor="@color/ss_warning_ink"
+                    android:textSize="@dimen/ss_text_telemetry" />
 
-                    <TextView
-                        android:id="@+id/tvDuplexChatStatus"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Connecting"
-                        android:textSize="13sp"
-                        android:textColor="@color/accent_orange"
-                        android:fontFamily="@font/figtree_regular" />
-                </LinearLayout>
+                <TextView
+                    android:id="@+id/tvDuplexChatToggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/figtree_semibold"
+                    android:paddingStart="12dp"
+                    android:text="Hide"
+                    android:textColor="@color/ss_accent_teal_text"
+                    android:textSize="@dimen/ss_text_telemetry" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/duplexChatBodyContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/divider_dark"
-                    android:layout_marginBottom="12dp" />
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="@color/ss_hairline" />
 
-                <!-- Chat messages -->
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvDuplexChat"
                     android:layout_width="match_parent"
-                    android:layout_height="260dp"
-                    android:background="@android:color/transparent"
-                    android:paddingVertical="6dp"
+                    android:layout_height="240dp"
+                    android:background="@drawable/ss_well_deep"
                     android:clipToPadding="false"
-                    android:scrollbars="none"
-                    android:overScrollMode="never" />
+                    android:nestedScrollingEnabled="true"
+                    android:overScrollMode="never"
+                    android:padding="8dp"
+                    android:scrollbars="none" />
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/divider_dark"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="12dp" />
-
-                <!-- Chat input row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <EditText
                         android:id="@+id/etDuplexChatInput"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:hint="Message"
-                        android:textColorHint="@color/text_hint"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:inputType="textCapSentences|textAutoCorrect"
-                        android:imeOptions="actionSend"
-                        android:background="@drawable/bg_chat_input"
-                        android:paddingHorizontal="16dp"
-                        android:maxLines="1"
+                        android:layout_height="wrap_content"
                         android:layout_marginEnd="10dp"
+                        android:layout_weight="1"
+                        android:autofillHints=""
+                        android:background="@drawable/bg_chat_input"
                         android:fontFamily="@font/figtree_regular"
-                        android:autofillHints="" />
+                        android:hint="Message"
+                        android:imeOptions="actionSend"
+                        android:inputType="textCapSentences|textAutoCorrect"
+                        android:maxLines="1"
+                        android:minHeight="@dimen/ss_touch_min"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="10dp"
+                        android:textColor="@color/ss_text_primary"
+                        android:textColorHint="@color/ss_text_hint"
+                        android:textSize="@dimen/ss_text_body" />
 
                     <ImageButton
                         android:id="@+id/btnDuplexChatSend"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:src="@drawable/ic_send_message"
+                        android:layout_width="@dimen/ss_touch_min"
+                        android:layout_height="@dimen/ss_touch_min"
                         android:background="@drawable/bg_button_send"
                         android:contentDescription="Send message"
                         android:padding="12dp"
-                        app:tint="@color/ss_on_action"/>
+                        android:src="@drawable/ic_send_message"
+                        app:tint="@color/ss_accent_teal_ink" />
                 </LinearLayout>
             </LinearLayout>
-        </androidx.cardview.widget.CardView>
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

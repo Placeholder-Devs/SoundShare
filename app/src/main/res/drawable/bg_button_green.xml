@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Primary action: solid button colour, its own text colour (ss_on_action). -->
+<!-- Primary action: solid Acoustic Teal (#31AAA9) with deep ink (ss_accent_teal_ink). -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/ss_ripple_on_action">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/ss_action" />
+            <solid android:color="@color/ss_accent_teal" />
             <corners android:radius="14dp" />
         </shape>
     </item>

@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
  */
 public class LyricsHelper {
     private static final String TAG = "LyricsHelper";
+    public static final String ERROR_ONLINE_LYRICS_DISABLED = "ONLINE_LYRICS_DISABLED";
     private static final Map<String, ParsedLyrics> memoryCache = new ConcurrentHashMap<>();
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -92,6 +93,7 @@ public class LyricsHelper {
             return;
         }
 
+        final Context appCtx = context.getApplicationContext();
         String trackId = item.getId();
         // 1. Check in-memory cache
         if (memoryCache.containsKey(trackId)) {
@@ -103,7 +105,7 @@ public class LyricsHelper {
         new Thread(() -> {
             // 2. Check disk cache
             // trackId can come from a peer over the network: sanitize before building a path.
-            File cacheFile = new File(context.getCacheDir(),
+            File cacheFile = new File(appCtx.getCacheDir(),
                     "lyrics_v2_" + NetUtils.sanitizeFileName(trackId) + ".json");
             if (cacheFile.exists() && cacheFile.length() > 0) {
                 try {
@@ -124,14 +126,20 @@ public class LyricsHelper {
             }
 
             // 3. Try local embedded lyrics or local .lrc file
-            ParsedLyrics localLyrics = extractLocalLyrics(context, item);
+            ParsedLyrics localLyrics = extractLocalLyrics(appCtx, item);
             if (localLyrics != null) {
                 saveToCache(cacheFile, trackId, localLyrics);
                 mainHandler.post(() -> callback.onLyricsLoaded(localLyrics));
                 return;
             }
 
-            // 4. Fetch from Internet (LRCLIB & fallback)
+            // 4. Respect user privacy setting before making any external network request
+            if (!SettingsFragment.isOnlineLyricsEnabled(appCtx)) {
+                mainHandler.post(() -> callback.onLyricsError(ERROR_ONLINE_LYRICS_DISABLED));
+                return;
+            }
+
+            // 5. Fetch from Internet (LRCLIB & fallback)
             String rawTitle = item.getFileName();
             String rawArtist = item.getArtist();
             String cleanTitle = sanitizeTitle(rawTitle);

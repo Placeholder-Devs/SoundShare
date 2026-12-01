@@ -247,4 +247,77 @@ public class SurroundUiTest {
         assertEquals("Café", SurroundUi.readout("Café"));
         assertEquals("", SurroundUi.readout(null));
     }
+
+    @Test
+    public void phase3RoleBadgesAndFormatBadges() {
+        assertEquals("FL", SurroundUi.roleCode(0));
+        assertEquals("LFE", SurroundUi.roleCode(3));
+        assertEquals("SR", SurroundUi.roleCode(5));
+        assertEquals("", SurroundUi.roleCode(SurroundProtocol.ROLE_STANDBY));
+
+        assertEquals("Role: FL — Front left", SurroundUi.roleBadgeText(0));
+        assertEquals("Role: LFE — Subwoofer", SurroundUi.roleBadgeText(3));
+        assertEquals("Role: Standby — No position yet",
+                SurroundUi.roleBadgeText(SurroundProtocol.ROLE_STANDBY));
+
+        assertEquals("FC — Centre", SurroundUi.speakerSheetRoleLabel(2));
+        assertEquals("Standby — No position yet",
+                SurroundUi.speakerSheetRoleLabel(SurroundProtocol.ROLE_STANDBY));
+
+        assertEquals("FLAC", SurroundUi.formatBadge("01 - Track.FLAC"));
+        assertEquals("WAV", SurroundUi.formatBadge("master.wav"));
+        assertEquals("Atmos", SurroundUi.formatBadge("Demo_Atmos.m4a"));
+        assertEquals("Atmos", SurroundUi.formatBadge("movie_atmos.eac3"));
+        assertEquals("Dolby", SurroundUi.formatBadge("movie.eac3"));
+        assertEquals("Dolby", SurroundUi.formatBadge("track.ec3"));
+        assertEquals("MKV", SurroundUi.formatBadge("concert.mkv"));
+        assertEquals("", SurroundUi.formatBadge(null));
+    }
+
+    @Test
+    public void phase3SilentBannersAndTelemetryCaption() {
+        int[] frontOnly = {0, 1};
+        int[] withSurround = {0, 4};
+        assertFalse(SurroundUi.hasSilentSurroundRoles(false, false, withSurround));
+        assertFalse(SurroundUi.hasSilentSurroundRoles(true, true, withSurround));
+        assertFalse(SurroundUi.hasSilentSurroundRoles(true, false, frontOnly));
+        assertTrue(SurroundUi.hasSilentSurroundRoles(true, false, withSurround));
+
+        assertEquals("", SurroundUi.silentRoleBannerText(true, true, withSurround));
+        String hostBanner = SurroundUi.silentRoleBannerText(true, false, withSurround);
+        assertTrue(hostBanner, hostBanner.contains("Stereo track playing"));
+        assertTrue(hostBanner, hostBanner.contains("Virtual 5.1"));
+
+        assertEquals("", SurroundUi.peerSilentRoleHint(true, 0));
+        assertEquals("", SurroundUi.peerSilentRoleHint(false, 4));
+        assertTrue(SurroundUi.peerSilentRoleHint(true, 4).contains("Virtual 5.1"));
+
+        String cap = SurroundUi.peerTelemetryCaption(tel(5, 0, 1, 420, true));
+        assertTrue(cap, cap.contains("UDP 5011") && cap.contains("420 pkts") && cap.contains("160 ms buf"));
+    }
+
+    @Test
+    public void phase3HostInfoParsersAndCalibratablePeerSelection() {
+        String base = SurroundUi.hostStreamInfo(21, "Live 5.1.flac", false, 83_000,
+                new int[]{0, 2}, new String[]{"Pixel 7", "Galaxy"});
+        String withErr = "Can't play \"Song.mp3\": MP3 (lossy).\n" + base;
+
+        assertEquals("Can't play \"Song.mp3\": MP3 (lossy).",
+                SurroundUi.extractHostSourceError(withErr));
+        assertEquals("", SurroundUi.extractHostSourceError(base));
+        assertEquals("Live 5.1.flac", SurroundUi.extractHostTrackName(withErr));
+        assertEquals("01:23", SurroundUi.extractHostTrackElapsed(withErr));
+        assertTrue(SurroundUi.extractHostReceivingLine(withErr).contains("Receiving: Front left (Pixel 7)"));
+
+        String finished = SurroundUi.hostStreamInfo(20, "take.wav", true, 0,
+                new int[]{3}, new String[]{"Sub"});
+        assertEquals("take.wav", SurroundUi.extractHostTrackName(finished));
+        assertEquals("", SurroundUi.extractHostTrackElapsed(finished));
+
+        assertEquals(-1, SurroundUi.firstCalibratablePeerIndex(new int[0], new int[0]));
+        assertEquals(1, SurroundUi.firstCalibratablePeerIndex(
+                new int[]{10, 20}, new int[]{SurroundProtocol.ROLE_STANDBY, 0}));
+        assertEquals(0, SurroundUi.firstCalibratablePeerIndex(
+                new int[]{10}, new int[]{SurroundProtocol.ROLE_STANDBY}));
+    }
 }

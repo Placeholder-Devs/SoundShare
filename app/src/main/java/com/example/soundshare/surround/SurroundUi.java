@@ -148,7 +148,7 @@ public final class SurroundUi {
 
     /** The Advanced fold's toggle text. */
     public static String advancedLabel(boolean open) {
-        return open ? "▾ Hide advanced settings" : "▸ Advanced settings";
+        return open ? "Hide advanced settings" : "Advanced settings";
     }
 
     // ---- source files (core FileSource: lossless containers only) ----
@@ -404,5 +404,173 @@ public final class SurroundUi {
             if (!anyRole) return "Calibration needs at least one speaker with a role.";
         }
         return calibrationRefusal(code);
+    }
+
+    // ---- Phase 3 UI helpers (pure Java, covered by SurroundUiTest) ----
+
+    private static final String[] ROLE_CODES = {"FL", "FR", "FC", "LFE", "SL", "SR"};
+
+    /** Short canonical channel code ("FL", "FR", "FC", "LFE", "SL", "SR"), or "" for standby. */
+    public static String roleCode(int role) {
+        return role >= 0 && role < ROLE_CODES.length ? ROLE_CODES[role] : "";
+    }
+
+    /** Unmistakable role badge text ("Role: FL — Front left"). */
+    public static String roleBadgeText(int role) {
+        if (role >= 0 && role < ROLE_CODES.length) {
+            return "Role: " + ROLE_CODES[role] + " — " + roleLabel(role);
+        }
+        if (role == SurroundProtocol.ROLE_STANDBY) {
+            return "Role: Standby — No position yet";
+        }
+        return "Role: Unknown";
+    }
+
+    /** Speaker sheet role summary ("FL — Front left", or "Standby — No position yet"). */
+    public static String speakerSheetRoleLabel(int role) {
+        if (role >= 0 && role < ROLE_CODES.length) {
+            return ROLE_CODES[role] + " — " + roleLabel(role);
+        }
+        if (role == SurroundProtocol.ROLE_STANDBY) {
+            return "Standby — No position yet";
+        }
+        return "Unknown position";
+    }
+
+    /** Short format badge ("FLAC", "WAV", "Atmos", "Dolby", "MKV", "MKA", "M4A", "MP4"), or "". */
+    public static String formatBadge(String fileName) {
+        if (fileName == null || fileName.trim().isEmpty()) return "";
+        String lower = fileName.trim().toLowerCase(Locale.ROOT);
+        String ext = extension(lower);
+        boolean atmos = lower.contains("atmos");
+        switch (ext) {
+            case "flac": return "FLAC";
+            case "wav": return "WAV";
+            case "ec3":
+            case "eac3":
+            case "ac4":
+            case "ac3":
+                return atmos ? "Atmos" : "Dolby";
+            case "mkv": return atmos ? "Atmos" : "MKV";
+            case "mka": return "MKA";
+            case "m4a": return atmos ? "Atmos" : "M4A";
+            case "mp4": return atmos ? "Atmos" : "MP4";
+            default: return "";
+        }
+    }
+
+    /** True if any speaker holds FC, LFE, SL, or SR (roles 2..5) while streaming without upmix. */
+    public static boolean hasSilentSurroundRoles(boolean streaming, boolean upmix, int[] roles) {
+        if (!streaming || upmix || roles == null) return false;
+        for (int r : roles) {
+            if (r >= 2 && r <= 5) return true;
+        }
+        return false;
+    }
+
+    /** Host inline banner text when stereo tracks leave FC/LFE/SL/SR silent. */
+    public static String silentRoleBannerText(boolean streaming, boolean upmix, int[] roles) {
+        if (!hasSilentSurroundRoles(streaming, upmix, roles)) return "";
+        return "Stereo track playing — Centre, Subwoofer, and Surround roles are silent unless Virtual 5.1 is on.";
+    }
+
+    /** Speaker inline hint when holding FC/LFE/SL/SR while host streams. */
+    public static String peerSilentRoleHint(boolean streaming, int role) {
+        if (!streaming || role < 2 || role > 5) return "";
+        return "If the host plays a stereo track without Virtual 5.1, this position stays silent. Switch to Front left or Front right, or ask the host to turn on Virtual 5.1.";
+    }
+
+    /** Quiet tabular telemetry summary for the Speaker two-tier status block. */
+    public static String peerTelemetryCaption(long[] t) {
+        if (t == null || t.length < SurroundProtocol.TELEMETRY_SLOTS) return "";
+        String clock = t[SurroundProtocol.T_CLOCK_LOCKED] != 0 ? "clock locked" : "clock syncing";
+        return String.format(Locale.ROOT,
+                "UDP %d · %d pkts · %d lost · %d ms buf · %s",
+                SurroundProtocol.PORT_AUDIO,
+                t[SurroundProtocol.T_PKTS],
+                t[SurroundProtocol.T_LOST],
+                t[SurroundProtocol.T_BUFFER_MS],
+                clock);
+    }
+
+    /** Extracts any leading source error/status prefix from {@link SurroundService#hostStreamInfo()}. */
+    public static String extractHostSourceError(String hostStreamInfo) {
+        if (hostStreamInfo == null || hostStreamInfo.isEmpty()) return "";
+        int marker = findHostInfoMarker(hostStreamInfo);
+        if (marker <= 0) return "";
+        return hostStreamInfo.substring(0, marker).trim();
+    }
+
+    /** Extracts the active/finished filename from {@link SurroundService#hostStreamInfo()}. */
+    public static String extractHostTrackName(String hostStreamInfo) {
+        if (hostStreamInfo == null || hostStreamInfo.isEmpty()) return "";
+        int marker = findHostInfoMarker(hostStreamInfo);
+        String tail = marker >= 0 ? hostStreamInfo.substring(marker) : hostStreamInfo;
+        int nl = tail.indexOf('\n');
+        String first = nl >= 0 ? tail.substring(0, nl) : tail;
+        if (first.startsWith("Now streaming: ")) {
+            String rest = first.substring("Now streaming: ".length());
+            int sep = rest.lastIndexOf("  ");
+            return (sep > 0 ? rest.substring(0, sep) : rest).trim();
+        }
+        if (first.startsWith("Finished: ")) {
+            String rest = first.substring("Finished: ".length());
+            int end = rest.lastIndexOf(". Choose more music.");
+            return (end > 0 ? rest.substring(0, end) : rest).trim();
+        }
+        return "";
+    }
+
+    /** Extracts elapsed time ("mm:ss" / "h:mm:ss") from {@link SurroundService#hostStreamInfo()}. */
+    public static String extractHostTrackElapsed(String hostStreamInfo) {
+        if (hostStreamInfo == null || hostStreamInfo.isEmpty()) return "";
+        int marker = findHostInfoMarker(hostStreamInfo);
+        String tail = marker >= 0 ? hostStreamInfo.substring(marker) : hostStreamInfo;
+        int nl = tail.indexOf('\n');
+        String first = nl >= 0 ? tail.substring(0, nl) : tail;
+        if (first.startsWith("Now streaming: ")) {
+            String rest = first.substring("Now streaming: ".length());
+            int sep = rest.lastIndexOf("  ");
+            if (sep > 0 && sep + 2 < rest.length()) {
+                return rest.substring(sep + 2).trim();
+            }
+        }
+        return "";
+    }
+
+    /** Extracts the receiving/speakers summary lines (without delivery warning or source error). */
+    public static String extractHostReceivingLine(String hostStreamInfo) {
+        if (hostStreamInfo == null || hostStreamInfo.isEmpty()) return "";
+        int marker = findHostInfoMarker(hostStreamInfo);
+        String tail = marker >= 0 ? hostStreamInfo.substring(marker) : hostStreamInfo;
+        String[] lines = tail.split("\n");
+        StringBuilder out = new StringBuilder();
+        for (int i = 1; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.isEmpty() || line.startsWith("Problem: speakers hold roles")) continue;
+            if (out.length() > 0) out.append('\n');
+            out.append(line);
+        }
+        return out.toString();
+    }
+
+    private static int findHostInfoMarker(String s) {
+        int best = -1;
+        for (String prefix : new String[]{"Now streaming: ", "Finished: ", "Nothing playing."}) {
+            int idx = s.indexOf(prefix);
+            if (idx >= 0 && (best < 0 || idx < best)) best = idx;
+        }
+        return best;
+    }
+
+    /** Picks the best peer index to calibrate with (first holding a role, else first connected). */
+    public static int firstCalibratablePeerIndex(int[] ids, int[] roles) {
+        if (ids == null || roles == null) return -1;
+        int n = Math.min(ids.length, roles.length);
+        if (n <= 0) return -1;
+        for (int i = 0; i < n; i++) {
+            if (roles[i] != SurroundProtocol.ROLE_STANDBY) return i;
+        }
+        return 0;
     }
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Direct tab icon: 2dp stroke acoustic signal link -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4.9,19.1C1,15.2 1,8.8 4.9,4.9M19.1,4.9C23,8.8 23,15.2 19.1,19.1M7.8,16.2C5.5,13.9 5.5,10.1 7.8,7.8M16.2,7.8C18.5,10.1 18.5,13.9 16.2,16.2"
+        android:strokeWidth="2"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M12,10a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z" />
+</vector>

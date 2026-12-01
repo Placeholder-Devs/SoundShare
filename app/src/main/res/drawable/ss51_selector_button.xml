@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Segmented choice (Speaker / Host): the chosen one is filled in the text colour. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true">
         <shape android:shape="rectangle">
-            <solid android:color="@color/ss_text" />
-            <corners android:radius="12dp" />
+            <solid android:color="@color/ss_segmented_active_bg" />
+            <corners android:radius="10dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/ss_surface" />
-            <corners android:radius="12dp" />
+            <solid android:color="@android:color/transparent" />
+            <corners android:radius="10dp" />
         </shape>
     </item>
 </selector>

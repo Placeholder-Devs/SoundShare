@@ -1,5 +1,6 @@
 package com.example.soundshare;
 
+import android.content.Context;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -72,6 +73,7 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
         }
 
         void bind(ChatMessage msg) {
+            Context ctx = itemView.getContext();
             tvMessage.setText(msg.getMessage());
             tvTime.setText(msg.getFormattedTime());
 
@@ -84,30 +86,26 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatViewHolder
                     bubbleContainer.setGravity(Gravity.END);
                     chatBubble.setBackgroundResource(R.drawable.bg_chat_sent);
                     tvSender.setText("You");
-                    tvSender.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.ss_text_2));
-                    tvMessage.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.ss_text));
-                    tvTime.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.ss_text_3));
+                    tvSender.setTextColor(ContextCompat.getColor(ctx, R.color.ss_text_body));
+                    tvMessage.setTextColor(ContextCompat.getColor(ctx, R.color.ss_text_primary));
+                    tvTime.setTextColor(ContextCompat.getColor(ctx, R.color.ss_text_hint));
                     break;
 
                 case ChatMessage.TYPE_RECEIVED:
                     bubbleContainer.setGravity(Gravity.START);
                     chatBubble.setBackgroundResource(R.drawable.bg_chat_received);
                     tvSender.setText(msg.getSender());
-                    tvSender.setTextColor(ContextCompat.getColor(
-                            itemView.getContext(), R.color.accent_green));
-                    tvMessage.setTextColor(ContextCompat.getColor(
-                            itemView.getContext(), R.color.text_primary));
-                    tvTime.setTextColor(ContextCompat.getColor(
-                            itemView.getContext(), R.color.text_hint));
+                    tvSender.setTextColor(ContextCompat.getColor(ctx, R.color.ss_accent_teal_text));
+                    tvMessage.setTextColor(ContextCompat.getColor(ctx, R.color.ss_text_primary));
+                    tvTime.setTextColor(ContextCompat.getColor(ctx, R.color.ss_text_hint));
                     break;
 
                 case ChatMessage.TYPE_SYSTEM:
                     bubbleContainer.setGravity(Gravity.CENTER);
-                    chatBubble.setBackgroundResource(R.drawable.bg_chat_system);
+                    chatBubble.setBackgroundResource(R.drawable.ss_well_deep);
                     tvSender.setVisibility(View.GONE);
                     tvTime.setVisibility(View.GONE);
-                    tvMessage.setTextColor(ContextCompat.getColor(
-                            itemView.getContext(), R.color.text_hint));
+                    tvMessage.setTextColor(ContextCompat.getColor(ctx, R.color.ss_text_body));
                     tvMessage.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
                     break;
             }

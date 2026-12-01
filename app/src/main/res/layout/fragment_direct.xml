@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ss_bg"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/ss_margin_screen"
+        android:paddingTop="@dimen/ss_padding_top"
+        android:paddingBottom="10dp">
+
+        <TextView
+            android:id="@+id/tvDirectTitle"
+            style="@style/TextAppearance.Soundshare.ScreenTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Direct audio" />
+
+        <TextView
+            android:id="@+id/tvDirectSubtitle"
+            style="@style/TextAppearance.Soundshare.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="14dp"
+            android:text="Stream this phone's audio or talk live between phones" />
+
+        <RadioGroup
+            android:id="@+id/directModeGroup"
+            style="@style/Widget.Soundshare.SegmentedTrack"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/segDirectSend"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/ss_segmented_item_bg"
+                android:button="@null"
+                android:checked="true"
+                android:ellipsize="end"
+                android:fontFamily="@font/figtree_semibold"
+                android:gravity="center"
+                android:maxLines="1"
+                android:minHeight="@dimen/ss_touch_min"
+                android:paddingHorizontal="6dp"
+                android:text="Send"
+                android:textAllCaps="false"
+                android:textColor="@color/ss_segmented_item_text"
+                android:textSize="14sp" />
+
+            <RadioButton
+                android:id="@+id/segDirectReceive"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/ss_segmented_item_bg"
+                android:button="@null"
+                android:ellipsize="end"
+                android:fontFamily="@font/figtree_medium"
+                android:gravity="center"
+                android:maxLines="1"
+                android:minHeight="@dimen/ss_touch_min"
+                android:paddingHorizontal="6dp"
+                android:text="Receive"
+                android:textAllCaps="false"
+                android:textColor="@color/ss_segmented_item_text"
+                android:textSize="14sp" />
+
+            <RadioButton
+                android:id="@+id/segDirectDuplex"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/ss_segmented_item_bg"
+                android:button="@null"
+                android:ellipsize="end"
+                android:fontFamily="@font/figtree_medium"
+                android:gravity="center"
+                android:maxLines="1"
+                android:minHeight="@dimen/ss_touch_min"
+                android:paddingHorizontal="6dp"
+                android:text="Two-way"
+                android:textAllCaps="false"
+                android:textColor="@color/ss_segmented_item_text"
+                android:textSize="14sp" />
+        </RadioGroup>
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/directChildContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</LinearLayout>

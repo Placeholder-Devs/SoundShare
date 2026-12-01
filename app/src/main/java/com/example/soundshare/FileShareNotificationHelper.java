@@ -34,13 +34,11 @@ public class FileShareNotificationHelper {
     private final NotificationManager notificationManager;
     private MediaSessionCompat mediaSession;
 
-    private String currentTitle = "Audio Track";
-    private String currentArtist = "Synced Playback";
+    private String currentTitle = "Audio track";
+    private String currentArtist = "Synced playback";
     private String currentFormat = "Lossless";
     private Bitmap currentAlbumArt = null;
     private boolean isPlaying = false;
-    private long currentDurationMs = 0;
-    private long currentPositionMs = 0;
     /** Id of the last posted notification: NOTIFICATION_ID, or the FGS id in fileshare mode. */
     private int postedId = 0;
 
@@ -55,7 +53,7 @@ public class FileShareNotificationHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "Synced Audio Playback",
+                    "Synced audio playback",
                     NotificationManager.IMPORTANCE_LOW
             );
             channel.setDescription("Shows album art and synchronized playback controls");
@@ -106,12 +104,6 @@ public class FileShareNotificationHelper {
                     if (MediaMetadataHelper.isEcho()) return; // self-dispatched key (FIX_PLAN #9)
                     sendExplicitBroadcast(BROADCAST_FILE_STOP);
                 }
-
-                @Override
-                public void onSeekTo(long pos) {
-                    currentPositionMs = pos;
-                    updateMediaSessionState();
-                }
             });
             mediaSession.setActive(true);
         } catch (Exception ignored) {}
@@ -126,13 +118,11 @@ public class FileShareNotificationHelper {
     public void updateNotification(String title, String artist, String formatDesc,
                                    Bitmap albumArt, boolean playing,
                                    long durationMs, long positionMs) {
-        this.currentTitle = (title != null && !title.isEmpty()) ? title : "Audio Track";
-        this.currentArtist = (artist != null && !artist.isEmpty()) ? artist : "Synced Playback";
+        this.currentTitle = (title != null && !title.isEmpty()) ? title : "Audio track";
+        this.currentArtist = (artist != null && !artist.isEmpty()) ? artist : "Synced playback";
         this.currentFormat = (formatDesc != null) ? formatDesc : "";
         this.currentAlbumArt = albumArt;
         this.isPlaying = playing;
-        this.currentDurationMs = durationMs;
-        this.currentPositionMs = positionMs;
 
         if (mediaSession == null) {
             setupMediaSession();
@@ -164,6 +154,8 @@ public class FileShareNotificationHelper {
         if (mediaSession == null) return;
         try {
             int state = isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+            // Omit ACTION_SEEK_TO and report PLAYBACK_POSITION_UNKNOWN so SystemUI does not
+            // render a non-functional seekbar on the media notification (uiux_skill.md §7.2).
             PlaybackStateCompat playbackState = new PlaybackStateCompat.Builder()
                     .setActions(
                             PlaybackStateCompat.ACTION_PLAY |
@@ -171,9 +163,9 @@ public class FileShareNotificationHelper {
                             PlaybackStateCompat.ACTION_PLAY_PAUSE |
                             PlaybackStateCompat.ACTION_SKIP_TO_NEXT |
                             PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS |
-                            PlaybackStateCompat.ACTION_STOP |
-                            PlaybackStateCompat.ACTION_SEEK_TO)
-                    .setState(state, currentPositionMs, isPlaying ? 1.0f : 0f, SystemClock.elapsedRealtime())
+                            PlaybackStateCompat.ACTION_STOP)
+                    .setState(state, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 0f,
+                            SystemClock.elapsedRealtime())
                     .build();
             mediaSession.setPlaybackState(playbackState);
         } catch (Exception ignored) {}
@@ -182,6 +174,7 @@ public class FileShareNotificationHelper {
     private void updateMediaSessionMetadata() {
         if (mediaSession == null) return;
         try {
+            // Omit METADATA_KEY_DURATION so SystemUI hides the non-functional notification seekbar.
             MediaMetadataCompat.Builder builder = new MediaMetadataCompat.Builder()
                     .putString(MediaMetadataCompat.METADATA_KEY_TITLE, currentTitle)
                     .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, currentArtist)
@@ -189,9 +182,6 @@ public class FileShareNotificationHelper {
             if (currentAlbumArt != null) {
                 builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, currentAlbumArt);
                 builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, currentAlbumArt);
-            }
-            if (currentDurationMs > 0) {
-                builder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, currentDurationMs);
             }
             mediaSession.setMetadata(builder.build());
         } catch (Exception ignored) {}
@@ -221,12 +211,12 @@ public class FileShareNotificationHelper {
                 context, 4, new Intent(BROADCAST_FILE_STOP).setPackage(context.getPackageName()),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        String subtitle = currentArtist + (currentFormat.isEmpty() ? "" : " • " + currentFormat);
+        String subtitle = currentArtist + (currentFormat.isEmpty() ? "" : " · " + currentFormat);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setContentTitle(currentTitle)
                 .setContentText(subtitle)
-                .setSmallIcon(R.drawable.ic_nav_fileshare)
+                .setSmallIcon(R.drawable.ic_nav_party)
                 .setContentIntent(contentIntent)
                 .setOngoing(isPlaying)
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)

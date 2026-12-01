@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/mainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/bg_dark"
-    android:fitsSystemWindows="true">
+    android:background="@color/ss_bg"
+    android:orientation="vertical">
 
     <FrameLayout
         android:id="@+id/fragmentContainer"
@@ -13,24 +13,34 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <View
+    <LinearLayout
+        android:id="@+id/navContainer"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/nav_indicator" />
+        android:layout_height="wrap_content"
+        android:background="@color/ss_surface"
+        android:orientation="vertical">
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNav"
-        android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:background="@color/nav_bg"
-        app:menu="@menu/bottom_nav_menu"
-        app:itemIconTint="@color/bottom_nav_colors"
-        app:itemTextColor="@color/bottom_nav_colors"
-        app:labelVisibilityMode="labeled"
-        app:itemRippleColor="@color/ss_ripple"
-        app:itemActiveIndicatorStyle="@null"
-        app:itemIconSize="24dp"
-        app:itemTextAppearanceActive="@style/BottomNavTextActive"
-        app:itemTextAppearanceInactive="@style/BottomNavTextInactive" />
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/ss_hairline" />
+
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottomNav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/ss_surface"
+            android:minHeight="64dp"
+            app:elevation="0dp"
+            app:itemActiveIndicatorStyle="@style/Widget.Soundshare.BottomNavIndicator"
+            app:itemIconSize="24dp"
+            app:itemIconTint="@color/bottom_nav_colors"
+            app:itemRippleColor="@color/ss_ripple"
+            app:itemTextAppearanceActive="@style/BottomNavTextActive"
+            app:itemTextAppearanceInactive="@style/BottomNavTextInactive"
+            app:itemTextColor="@color/bottom_nav_colors"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/bottom_nav_menu" />
+    </LinearLayout>
 
 </LinearLayout>

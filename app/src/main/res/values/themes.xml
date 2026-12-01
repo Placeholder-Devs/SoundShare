@@ -1,42 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- One theme for day and night: the ss_* tokens switch with values-night. -->
+    <!-- DayNight theme anchored on Studio Alabaster (Light) / Acoustic Obsidian (Dark). -->
     <style name="Theme.Soundshare" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/ss_text</item>
-        <item name="colorPrimaryVariant">@color/ss_text</item>
+        <item name="colorPrimary">@color/ss_accent_teal_text</item>
+        <item name="colorPrimaryVariant">@color/ss_accent_teal_text</item>
         <item name="colorOnPrimary">@color/ss_bg</item>
-        <item name="colorSecondary">@color/ss_action</item>
-        <item name="colorSecondaryVariant">@color/ss_action</item>
-        <item name="colorOnSecondary">@color/ss_on_action</item>
+        <item name="colorSecondary">@color/ss_accent_teal</item>
+        <item name="colorSecondaryVariant">@color/ss_accent_teal</item>
+        <item name="colorOnSecondary">@color/ss_accent_teal_ink</item>
         <item name="colorSurface">@color/ss_surface</item>
-        <item name="colorOnSurface">@color/ss_text</item>
-        <item name="colorError">@color/ss_alert</item>
-        <item name="colorControlActivated">@color/ss_text</item>
-        <item name="colorControlNormal">@color/ss_text_3</item>
-        <item name="colorControlHighlight">@color/ss_surface_2</item>
+        <item name="colorOnSurface">@color/ss_text_primary</item>
+        <item name="colorError">@color/ss_alert_crimson</item>
+        <item name="colorControlActivated">@color/ss_accent_teal</item>
+        <item name="colorControlNormal">@color/ss_text_hint</item>
+        <item name="colorControlHighlight">@color/ss_surface_well</item>
         <item name="android:colorBackground">@color/ss_bg</item>
-        <item name="android:textColorPrimary">@color/ss_text</item>
-        <item name="android:textColorSecondary">@color/ss_text_2</item>
-        <item name="android:textColorHint">@color/ss_text_3</item>
+        <item name="android:textColorPrimary">@color/ss_text_primary</item>
+        <item name="android:textColorSecondary">@color/ss_text_body</item>
+        <item name="android:textColorHint">@color/ss_text_hint</item>
         <item name="android:fontFamily">@font/figtree</item>
         <item name="fontFamily">@font/figtree</item>
 
         <item name="android:windowBackground">@color/ss_bg</item>
         <item name="android:statusBarColor">@color/ss_bg</item>
-        <item name="android:navigationBarColor">@color/ss_bg</item>
+        <item name="android:navigationBarColor">@color/ss_surface</item>
         <item name="android:windowLightStatusBar">@bool/ss_light_bars</item>
         <item name="android:windowLightNavigationBar">@bool/ss_light_bars</item>
     </style>
 
-    <!-- Bottom nav labels: same face, weight carries the state. -->
+    <style name="Widget.Soundshare.BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/ss_surface_well</item>
+        <item name="android:width">56dp</item>
+        <item name="android:height">32dp</item>
+    </style>
+
     <style name="BottomNavTextActive" parent="TextAppearance.MaterialComponents.Caption">
         <item name="android:textSize">12sp</item>
-        <item name="android:textColor">@color/nav_active</item>
+        <item name="android:textColor">@color/ss_accent_teal_text</item>
         <item name="android:fontFamily">@font/figtree_semibold</item>
     </style>
+
     <style name="BottomNavTextInactive" parent="TextAppearance.MaterialComponents.Caption">
         <item name="android:textSize">12sp</item>
-        <item name="android:textColor">@color/nav_inactive</item>
+        <item name="android:textColor">@color/ss_text_hint</item>
         <item name="android:fontFamily">@font/figtree_medium</item>
     </style>
 </resources>

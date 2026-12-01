@@ -1,35 +1,42 @@
 package com.example.soundshare;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.cardview.widget.CardView;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.fragment.app.Fragment;
-import android.widget.LinearLayout;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.soundshare.ui.ConnectPanelView;
+import com.example.soundshare.ui.InlineBannerView;
+
+import java.util.Collections;
+import java.util.Locale;
 
 public class DuplexFragment extends Fragment {
 
@@ -50,18 +57,22 @@ public class DuplexFragment extends Fragment {
     private DuplexCallback callback;
 
     // Views
+    private ScrollView scrollDuplex;
     private View ipCardContainer;
     private TextView tvDeviceIp;
-    private EditText ipInput;
-    private Button btnHost, btnJoin, btnStop, btnScan;
+    private ConnectPanelView connectPanel;
+    private InlineBannerView recentsBanner;
+    private View actionRow;
+    private Button btnHost, btnJoin, btnStop;
     private Spinner qualitySpinner;
     private TextView tvQualityFixed;
-    private TextView tvStatus;
-    private LinearLayout statsCard, nowPlayingCard;
-    private CardView chatCard;
+    private TextView tvStatus, tvConnectionStatus;
+    private LinearLayout statsCard, nowPlayingCard, chatCard;
+    private View chatHeaderRow, chatBodyContainer;
+    private TextView tvChatToggle;
     private TextView tvSendRate, tvRecvRate, tvDuration;
     private TextView tvSampleRate, tvPing, tvChannels;
-    private View statusDot;
+    private View statusDot, statusDotInner;
     // Now Playing
     private ImageView ivDuplexAlbumArt;
     private TextView tvNowPlayingTitle, tvNowPlayingSubtitle, tvNowPlayingElapsed;
@@ -76,7 +87,9 @@ public class DuplexFragment extends Fragment {
     private ChatAdapter duplexChatAdapter;
 
     private boolean isActive = false;
-    private ObjectAnimator pulseAnimator;
+    private boolean scanPending = false;
+    private boolean chatExpanded = true;
+    private boolean userToggledChat = false;
 
     @Override
     public void onAttach(@NonNull Context context) {
@@ -97,27 +110,70 @@ public class DuplexFragment extends Fragment {
     public void onViewCreated(@NonNull View v, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(v, savedInstanceState);
 
+        scrollDuplex = v.findViewById(R.id.scrollDuplex);
+
         // IP Card
         ipCardContainer = v.findViewById(R.id.duplexIpCardContainer);
         tvDeviceIp = v.findViewById(R.id.tvDuplexDeviceIp);
+        if (tvDeviceIp != null && getActivity() instanceof StreamFragment.StreamCallback) {
+            String ip = ((StreamFragment.StreamCallback) getActivity()).getDeviceIp();
+            if (ip != null && !ip.isEmpty()) {
+                tvDeviceIp.setText(ip);
+            }
+        }
 
-        // Peer IP
-        ipInput = v.findViewById(R.id.duplexIpInput);
+        // Connect panel
+        connectPanel = v.findViewById(R.id.duplexConnectPanel);
+        recentsBanner = v.findViewById(R.id.duplexRecentsBanner);
 
         // Buttons
+        actionRow = v.findViewById(R.id.duplexActionRow);
         btnHost = v.findViewById(R.id.btnDuplexHost);
         btnJoin = v.findViewById(R.id.btnDuplexJoin);
         btnStop = v.findViewById(R.id.btnDuplexStop);
-        btnScan = v.findViewById(R.id.btnDuplexScan);
+        if (btnHost != null) btnHost.setBackgroundTintList(null);
+        if (btnJoin != null) btnJoin.setBackgroundTintList(null);
+        if (btnStop != null) btnStop.setBackgroundTintList(null);
 
-        if (btnScan != null) {
-            btnScan.setOnClickListener(btn -> {
-                animateButtonPress(btnScan);
+        if (connectPanel != null) {
+            connectPanel.setRequiresPairingCode(false);
+            connectPanel.setOnScanListener(() -> {
+                scanPending = true;
                 if (callback != null) callback.onScanForDuplexHost();
             });
+            EditText cpIp = connectPanel.getIpEditText();
+            if (cpIp != null) {
+                cpIp.addTextChangedListener(new TextWatcher() {
+                    @Override
+                    public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                    @Override
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                    @Override
+                    public void afterTextChanged(Editable s) {
+                        cpIp.setError(null);
+                    }
+                });
+                cpIp.setOnEditorActionListener((tv, actionId, event) -> {
+                    if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                        if (!isActive && callback != null) {
+                            String ip = getIpInput();
+                            if (!ip.isEmpty()) {
+                                connectPanel.saveRecentIp(ip);
+                                callback.onDuplexJoin(ip);
+                            } else if (tvStatus != null) {
+                                tvStatus.setText("Enter the host's IP address first");
+                            }
+                        }
+                        return true;
+                    }
+                    return false;
+                });
+            }
         }
 
-        // Quality — hide spinner, show fixed text instead
+        // Quality — hide spinner, show fixed format well instead
         qualitySpinner = v.findViewById(R.id.duplexQualitySpinner);
         if (qualitySpinner != null) {
             qualitySpinner.setVisibility(View.GONE);
@@ -125,13 +181,16 @@ public class DuplexFragment extends Fragment {
             ViewGroup spinnerParent = (ViewGroup) qualitySpinner.getParent();
             if (spinnerParent != null) {
                 tvQualityFixed = new TextView(requireContext());
-                tvQualityFixed.setText("48kHz Stereo 16-bit (System Limit)");
+                tvQualityFixed.setText("48 kHz · Stereo · 16-bit");
                 tvQualityFixed.setTextColor(ContextCompat.getColor(
-                        requireContext(), R.color.text_secondary));
-                tvQualityFixed.setTextSize(13);
+                        requireContext(), R.color.ss_text_body));
+                tvQualityFixed.setTextSize(13f);
+                tvQualityFixed.setTypeface(ResourcesCompat.getFont(
+                        requireContext(), R.font.figtree_medium));
+                tvQualityFixed.setFontFeatureSettings("tnum");
                 tvQualityFixed.setPadding(
-                        dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
-                tvQualityFixed.setBackgroundResource(R.drawable.bg_input_field);
+                        dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+                tvQualityFixed.setBackgroundResource(R.drawable.ss_well_surface2);
 
                 int spinnerIndex = spinnerParent.indexOfChild(qualitySpinner);
                 if (spinnerIndex >= 0) {
@@ -140,18 +199,19 @@ public class DuplexFragment extends Fragment {
                     spinnerParent.addView(tvQualityFixed);
                 }
             }
-
         }
 
         // Status
         tvStatus = v.findViewById(R.id.duplexStatus);
+        statusDot = v.findViewById(R.id.duplexStatusDot);
+        statusDotInner = v.findViewById(R.id.duplexStatusDotInner);
+        tvConnectionStatus = v.findViewById(R.id.tvDuplexConnectionStatus);
 
         // Stats
         statsCard = v.findViewById(R.id.duplexStatsCard);
         tvSendRate = v.findViewById(R.id.tvDuplexSendRate);
         tvRecvRate = v.findViewById(R.id.tvDuplexRecvRate);
         tvDuration = v.findViewById(R.id.tvDuplexDuration);
-        statusDot = v.findViewById(R.id.duplexStatusDot);
         tvSampleRate = v.findViewById(R.id.tvDuplexSampleRate);
         tvPing = v.findViewById(R.id.tvDuplexPing);
         tvChannels = v.findViewById(R.id.tvDuplexChannels);
@@ -169,6 +229,9 @@ public class DuplexFragment extends Fragment {
 
         if (btnDuplexPlayPause != null) {
             btnDuplexPlayPause.setOnClickListener(b -> {
+                if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
+                    b.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                }
                 animateButtonPress(btnDuplexPlayPause);
                 if (callback != null) callback.onDuplexTogglePlayPause();
             });
@@ -188,27 +251,40 @@ public class DuplexFragment extends Fragment {
 
         // Chat
         chatCard = v.findViewById(R.id.duplexChatCard);
+        chatHeaderRow = v.findViewById(R.id.duplexChatHeaderRow);
+        chatBodyContainer = v.findViewById(R.id.duplexChatBodyContainer);
+        tvChatToggle = v.findViewById(R.id.tvDuplexChatToggle);
         rvChat = v.findViewById(R.id.rvDuplexChat);
         etChatInput = v.findViewById(R.id.etDuplexChatInput);
         btnChatSend = v.findViewById(R.id.btnDuplexChatSend);
         tvChatStatus = v.findViewById(R.id.tvDuplexChatStatus);
         chatStatusDot = v.findViewById(R.id.duplexChatStatusDot);
 
-        // Chat adapter
         duplexChatAdapter = new ChatAdapter();
         rvChat.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvChat.setAdapter(duplexChatAdapter);
+        applyChatExpanded(true);
 
-        // IP card copy to clipboard with press animation
+        if (chatHeaderRow != null) {
+            chatHeaderRow.setOnClickListener(header -> {
+                if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
+                    header.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                }
+                userToggledChat = true;
+                applyChatExpanded(!chatExpanded);
+            });
+        }
+
+        // IP card copy to clipboard with press feedback
         ipCardContainer.setOnClickListener(btn -> {
             animateButtonPress(ipCardContainer);
             String ip = tvDeviceIp.getText().toString();
-            if (!ip.isEmpty() && !"Loading...".equals(ip)) {
+            if (!ip.isEmpty() && !"Loading…".equals(ip) && !"Loading...".equals(ip)) {
                 ClipboardManager cm = (ClipboardManager)
                         requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
                     cm.setPrimaryClip(ClipData.newPlainText("IP", ip));
-                    Toast.makeText(requireContext(), "IP copied!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(requireContext(), "IP copied", Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -220,11 +296,16 @@ public class DuplexFragment extends Fragment {
 
         btnJoin.setOnClickListener(btn -> {
             animateButtonPress(btnJoin);
-            String ip = ipInput.getText().toString().trim();
+            String ip = getIpInput();
             if (ip.isEmpty()) {
+                if (connectPanel != null) {
+                    connectPanel.openManualIp();
+                    connectPanel.getIpEditText().setError("Enter host IP");
+                }
                 tvStatus.setText("Enter the host's IP address first");
                 return;
             }
+            if (connectPanel != null) connectPanel.saveRecentIp(ip);
             if (callback != null) callback.onDuplexJoin(ip);
         });
 
@@ -245,19 +326,35 @@ public class DuplexFragment extends Fragment {
             }
             return false;
         });
+        etChatInput.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus && scrollDuplex != null && chatCard != null) {
+                scrollDuplex.postDelayed(() -> {
+                    if (isAdded() && scrollDuplex != null && chatCard != null) {
+                        scrollDuplex.smoothScrollTo(0, chatCard.getBottom());
+                    }
+                }, 180);
+            }
+        });
     }
 
     @Override
     public void onDestroyView() {
-        if (pulseAnimator != null) {
-            pulseAnimator.cancel();
-            pulseAnimator = null;
-        }
+        scanPending = false;
         super.onDestroyView();
     }
 
+    private void applyChatExpanded(boolean expanded) {
+        chatExpanded = expanded;
+        if (chatBodyContainer != null) {
+            chatBodyContainer.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        }
+        if (tvChatToggle != null) {
+            tvChatToggle.setText(expanded ? "Hide" : "Show");
+        }
+    }
+
     private int dpToPx(int dp) {
-        return (int) (dp * getResources().getDisplayMetrics().density);
+        return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
     private void sendChatMessage() {
@@ -270,67 +367,69 @@ public class DuplexFragment extends Fragment {
 
     // ===== ANIMATION HELPERS =====
 
-    /** Scale button down then back up — tactile press feel */
-    private void animateButtonPress(View view) {
-        if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
-        }
-        view.animate()
-            .scaleX(0.92f).scaleY(0.92f)
-            .setDuration(80)
-            .withEndAction(() ->
-                view.animate()
-                    .scaleX(1f).scaleY(1f)
-                    .setDuration(150)
-                    .setInterpolator(new AccelerateDecelerateInterpolator())
-                    .start())
-            .start();
+    private boolean animationsEnabled() {
+        if (getContext() == null) return false;
+        float scale = Settings.Global.getFloat(
+                getContext().getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f);
+        return scale > 0f;
     }
 
-    /** Slide up + fade in with stagger */
+    private void animateButtonPress(View view) {
+        if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
+            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        }
+        if (!animationsEnabled()) return;
+        view.animate()
+                .scaleX(0.96f).scaleY(0.96f)
+                .setDuration(70)
+                .withEndAction(() ->
+                        view.animate()
+                                .scaleX(1f).scaleY(1f)
+                                .setDuration(140)
+                                .setInterpolator(new FastOutSlowInInterpolator())
+                                .start())
+                .start();
+    }
+
     private void animateSlideUp(View view, long delayMs) {
-        view.setTranslationY(40f);
+        view.animate().cancel();
+        if (!animationsEnabled()) {
+            view.setTranslationY(0f);
+            view.setAlpha(1f);
+            view.setVisibility(View.VISIBLE);
+            return;
+        }
+        view.setTranslationY(24f);
         view.setAlpha(0f);
         view.setVisibility(View.VISIBLE);
         view.animate()
-            .translationY(0f)
-            .alpha(1f)
-            .setDuration(300)
-            .setStartDelay(delayMs)
-            .setInterpolator(new AccelerateDecelerateInterpolator())
-            .start();
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(190)
+                .setStartDelay(delayMs)
+                .setInterpolator(new FastOutSlowInInterpolator())
+                .start();
     }
 
-    /** Fade out + slide down */
     private void animateFadeOut(View view) {
-        view.animate()
-            .translationY(20f)
-            .alpha(0f)
-            .setDuration(200)
-            .setInterpolator(new AccelerateDecelerateInterpolator())
-            .withEndAction(() -> view.setVisibility(View.GONE))
-            .start();
-    }
-
-    /** Continuous pulse on the status dot */
-    private void startPulse(View dot, float minScale, float maxScale) {
-        if (pulseAnimator != null) pulseAnimator.cancel();
-        // One animator for X and Y so stopPulse() cancels both (the separate, untracked
-        // scaleY animator used to keep running forever, one more per start).
-        pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(dot,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, minScale, maxScale, minScale),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, minScale, maxScale, minScale));
-        pulseAnimator.setDuration(1200);
-        pulseAnimator.setRepeatCount(ObjectAnimator.INFINITE);
-        pulseAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
-        pulseAnimator.start();
-    }
-
-    private void stopPulse() {
-        if (pulseAnimator != null) {
-            pulseAnimator.cancel();
-            pulseAnimator = null;
+        view.animate().cancel();
+        if (!animationsEnabled() || view.getVisibility() != View.VISIBLE) {
+            view.setVisibility(View.GONE);
+            return;
         }
+        view.animate()
+                .translationY(12f)
+                .alpha(0f)
+                .setDuration(150)
+                .setInterpolator(new FastOutSlowInInterpolator())
+                .withEndAction(() -> {
+                    view.setVisibility(View.GONE);
+                    view.setTranslationY(0f);
+                    view.setAlpha(1f);
+                })
+                .start();
     }
 
     // ===== UI Update Methods (called from MainActivity) =====
@@ -339,8 +438,19 @@ public class DuplexFragment extends Fragment {
         if (tvDeviceIp != null && isAdded()) tvDeviceIp.setText(ip);
     }
 
+    public String getIpInput() {
+        return connectPanel != null ? connectPanel.getIp() : "";
+    }
+
     public void setIpInput(String ip) {
-        if (ipInput != null) ipInput.setText(ip);
+        if (connectPanel == null) return;
+        String clean = ip == null ? "" : ip.trim();
+        connectPanel.setIp(clean);
+        if (scanPending && !clean.isEmpty()) {
+            scanPending = false;
+            connectPanel.showDiscoveredHosts(Collections.singletonList(
+                    new ConnectPanelView.HostEntry("Two-way host", clean, true)));
+        }
     }
 
     public void setActive(boolean active) {
@@ -348,44 +458,62 @@ public class DuplexFragment extends Fragment {
         if (callback != null) callback.onDuplexActiveChanged(active);
         if (!isAdded()) return;
         if (active) {
+            scanPending = false;
+            userToggledChat = false;
+            applyChatExpanded(true);
+
+            if (recentsBanner != null) {
+                recentsBanner.show(
+                        "Keep SoundShare in Recents to preserve your active audio session.",
+                        null,
+                        InlineBannerView.TONE_DEEP);
+            }
+
+            if (actionRow != null) actionRow.setVisibility(View.GONE);
             btnHost.setVisibility(View.GONE);
             btnJoin.setVisibility(View.GONE);
             btnStop.setVisibility(View.VISIBLE);
 
-            // Animate cards sliding up with stagger
             animateSlideUp(statsCard, 0);
-            animateSlideUp(nowPlayingCard, 80);
-            animateSlideUp(chatCard, 160);
+            animateSlideUp(nowPlayingCard, 60);
+            animateSlideUp(chatCard, 120);
 
-            ipInput.setEnabled(false);
-
-            // Pulse the status dot
-            startPulse(statusDot, 1f, 1.4f);
+            if (connectPanel != null) connectPanel.setEnabled(false);
         } else {
-            stopPulse();
+            if (recentsBanner != null) recentsBanner.hide();
 
+            if (actionRow != null) actionRow.setVisibility(View.VISIBLE);
             btnHost.setVisibility(View.VISIBLE);
             btnJoin.setVisibility(View.VISIBLE);
             btnStop.setVisibility(View.GONE);
 
-            // Animate cards fading out
             animateFadeOut(statsCard);
             animateFadeOut(nowPlayingCard);
             animateFadeOut(chatCard);
 
-            ipInput.setEnabled(true);
+            if (connectPanel != null) connectPanel.setEnabled(true);
             if (tvNowPlayingTitle != null) tvNowPlayingTitle.setText("Nothing playing");
             if (tvNowPlayingSubtitle != null) tvNowPlayingSubtitle.setText("");
             if (tvNowPlayingElapsed != null) tvNowPlayingElapsed.setText("");
             if (ivDuplexAlbumArt != null) {
                 ivDuplexAlbumArt.setImageResource(R.drawable.ic_music_note);
                 ivDuplexAlbumArt.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-                ivDuplexAlbumArt.setPadding(16, 16, 16, 16);
+                int pad = dpToPx(16);
+                ivDuplexAlbumArt.setPadding(pad, pad, pad, pad);
             }
+            updateDot(statusDot, R.color.accent_orange);
+            updateDot(statusDotInner, R.color.accent_orange);
         }
     }
 
     public void updateStatus(String msg) {
+        if (!isActive && scanPending && connectPanel != null && msg != null) {
+            String lower = msg.toLowerCase(Locale.US);
+            if (lower.contains("no ") && lower.contains("found")) {
+                scanPending = false;
+                connectPanel.notifyScanFinishedEmpty();
+            }
+        }
         if (tvStatus != null && isAdded()) tvStatus.setText(msg);
     }
 
@@ -404,7 +532,14 @@ public class DuplexFragment extends Fragment {
     }
 
     public void updateConnectionStatus(String status, int colorRes) {
-        // Connection status text removed in v2 redesign
+        if (!isAdded()) return;
+        if (tvConnectionStatus != null) {
+            tvConnectionStatus.setText(status);
+            tvConnectionStatus.setTextColor(
+                    ContextCompat.getColor(requireContext(), resolveStatusColor(colorRes)));
+        }
+        updateDot(statusDot, colorRes);
+        updateDot(statusDotInner, colorRes);
     }
 
     public void updateNowPlaying(String title, String subtitle, Bitmap albumArt) {
@@ -423,7 +558,8 @@ public class DuplexFragment extends Fragment {
             } else {
                 ivDuplexAlbumArt.setImageResource(R.drawable.ic_music_note);
                 ivDuplexAlbumArt.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-                ivDuplexAlbumArt.setPadding(16, 16, 16, 16);
+                int pad = dpToPx(16);
+                ivDuplexAlbumArt.setPadding(pad, pad, pad, pad);
             }
         }
     }
@@ -439,12 +575,15 @@ public class DuplexFragment extends Fragment {
     }
 
     public void setNowPlayingState(String statusText, int colorRes) {
-        // Status text removed in v2 redesign
+        updateDot(nowPlayingDot, colorRes);
     }
 
     public void addChatMessage(ChatMessage msg) {
         if (duplexChatAdapter != null && isAdded()) {
             duplexChatAdapter.addMessage(msg);
+            if (!chatExpanded && !userToggledChat && msg.getType() != ChatMessage.TYPE_SYSTEM) {
+                applyChatExpanded(true);
+            }
             rvChat.scrollToPosition(duplexChatAdapter.getItemCount() - 1);
         }
     }
@@ -461,13 +600,25 @@ public class DuplexFragment extends Fragment {
         if (!isAdded()) return;
         if (tvChatStatus != null) {
             tvChatStatus.setText(status);
-            tvChatStatus.setTextColor(ContextCompat.getColor(requireContext(), colorRes));
+            tvChatStatus.setTextColor(
+                    ContextCompat.getColor(requireContext(), resolveStatusColor(colorRes)));
         }
-        if (chatStatusDot != null) {
-            chatStatusDot.setBackgroundResource(
-                    colorRes == R.color.accent_green
-                            ? R.drawable.bg_status_dot_green
-                            : R.drawable.bg_status_dot_orange);
-        }
+        updateDot(chatStatusDot, colorRes);
+    }
+
+    private int resolveStatusColor(int colorRes) {
+        if (colorRes == R.color.accent_green) return R.color.ss_accent_teal_text;
+        if (colorRes == R.color.accent_red) return R.color.ss_stop_ink;
+        if (colorRes == R.color.accent_orange) return R.color.ss_warning_ink;
+        return colorRes;
+    }
+
+    private void updateDot(View dot, int colorRes) {
+        if (dot == null || getContext() == null) return;
+        int drawableRes;
+        if (colorRes == R.color.accent_green) drawableRes = R.drawable.bg_status_dot_green;
+        else if (colorRes == R.color.accent_red) drawableRes = R.drawable.bg_status_dot_red;
+        else drawableRes = R.drawable.bg_status_dot_orange;
+        dot.setBackgroundResource(drawableRes);
     }
 }

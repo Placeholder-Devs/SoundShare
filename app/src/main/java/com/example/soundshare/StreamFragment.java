@@ -1,32 +1,34 @@
 package com.example.soundshare;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.cardview.widget.CardView;
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.TextViewCompat;
 import androidx.fragment.app.Fragment;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.soundshare.ui.InlineBannerView;
 
 public class StreamFragment extends Fragment {
 
@@ -43,15 +45,18 @@ public class StreamFragment extends Fragment {
     private StreamCallback callback;
 
     // Views
+    private ScrollView scrollStream;
     private TextView tvDeviceIp, status;
     private Button btnSend;
     private Spinner qualitySpinner;
-    private CardView statsCard, chatCard;
-    private LinearLayout nowPlayingCard;
+    private InlineBannerView recentsBanner;
+    private LinearLayout statsCard, chatCard, nowPlayingCard;
+    private View chatHeaderRow, chatBodyContainer;
+    private TextView tvChatToggle;
     private TextView tvBitrate, tvTotalSent, tvDuration;
     private TextView tvFormat, tvConnectionStatus;
     private TextView tvReceiverCount, tvLatency;
-    private View statusDot, chatStatusDot;
+    private View statusDot, statusDotInner, chatStatusDot;
     private TextView tvChatStatus;
     private RecyclerView rvChat;
     private EditText etChatInput;
@@ -66,7 +71,8 @@ public class StreamFragment extends Fragment {
 
     private ChatAdapter chatAdapter;
     private boolean isActive = false;
-    private ObjectAnimator pulseAnimator;
+    private boolean chatExpanded = true;
+    private boolean userToggledChat = false;
 
     @Override
     public void onAttach(@NonNull Context context) {
@@ -87,12 +93,18 @@ public class StreamFragment extends Fragment {
     public void onViewCreated(@NonNull View v, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(v, savedInstanceState);
 
+        scrollStream = v.findViewById(R.id.scrollStream);
         tvDeviceIp = v.findViewById(R.id.tvDeviceIp);
         status = v.findViewById(R.id.status);
         btnSend = v.findViewById(R.id.btnSend);
+        if (btnSend != null) btnSend.setBackgroundTintList(null);
         qualitySpinner = v.findViewById(R.id.qualitySpinner);
+        recentsBanner = v.findViewById(R.id.streamRecentsBanner);
         statsCard = v.findViewById(R.id.statsCard);
         chatCard = v.findViewById(R.id.chatCard);
+        chatHeaderRow = v.findViewById(R.id.chatHeaderRow);
+        chatBodyContainer = v.findViewById(R.id.chatBodyContainer);
+        tvChatToggle = v.findViewById(R.id.tvChatToggle);
         tvBitrate = v.findViewById(R.id.tvBitrate);
         tvTotalSent = v.findViewById(R.id.tvTotalSent);
         tvDuration = v.findViewById(R.id.tvDuration);
@@ -101,6 +113,7 @@ public class StreamFragment extends Fragment {
         tvReceiverCount = v.findViewById(R.id.tvReceiverCount);
         tvLatency = v.findViewById(R.id.tvLatency);
         statusDot = v.findViewById(R.id.statusDot);
+        statusDotInner = v.findViewById(R.id.statusDotInner);
         chatStatusDot = v.findViewById(R.id.chatStatusDot);
         tvChatStatus = v.findViewById(R.id.tvChatStatus);
         rvChat = v.findViewById(R.id.rvChat);
@@ -120,8 +133,19 @@ public class StreamFragment extends Fragment {
         chatAdapter = new ChatAdapter();
         rvChat.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvChat.setAdapter(chatAdapter);
+        applyChatExpanded(true);
 
-        // Button listeners with press animation
+        if (chatHeaderRow != null) {
+            chatHeaderRow.setOnClickListener(header -> {
+                if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
+                    header.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                }
+                userToggledChat = true;
+                applyChatExpanded(!chatExpanded);
+            });
+        }
+
+        // Button listeners with press feedback
         btnSend.setOnClickListener(btn -> {
             animateButtonPress(btnSend);
             if (callback == null) return;
@@ -134,6 +158,9 @@ public class StreamFragment extends Fragment {
 
         if (btnPlayPause != null) {
             btnPlayPause.setOnClickListener(btn -> {
+                if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
+                    btn.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                }
                 animateButtonPress(btnPlayPause);
                 if (callback != null) callback.onStreamTogglePlayPause();
             });
@@ -152,6 +179,16 @@ public class StreamFragment extends Fragment {
             return false;
         });
 
+        etChatInput.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus && scrollStream != null && chatCard != null) {
+                scrollStream.postDelayed(() -> {
+                    if (isAdded() && scrollStream != null && chatCard != null) {
+                        scrollStream.smoothScrollTo(0, chatCard.getBottom());
+                    }
+                }, 180);
+            }
+        });
+
         View ipCard = v.findViewById(R.id.ipCardContainer);
         if (ipCard != null) {
             ipCard.setOnClickListener(card -> {
@@ -168,13 +205,14 @@ public class StreamFragment extends Fragment {
         }
     }
 
-    @Override
-    public void onDestroyView() {
-        if (pulseAnimator != null) {
-            pulseAnimator.cancel();
-            pulseAnimator = null;
+    private void applyChatExpanded(boolean expanded) {
+        chatExpanded = expanded;
+        if (chatBodyContainer != null) {
+            chatBodyContainer.setVisibility(expanded ? View.VISIBLE : View.GONE);
         }
-        super.onDestroyView();
+        if (tvChatToggle != null) {
+            tvChatToggle.setText(expanded ? "Hide" : "Show");
+        }
     }
 
     private void sendChat() {
@@ -187,72 +225,77 @@ public class StreamFragment extends Fragment {
 
     // ===== ANIMATION HELPERS =====
 
-    /** Scale button down then back up — tactile press feel */
-    private void animateButtonPress(View view) {
-        if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
-        }
-        view.animate()
-            .scaleX(0.92f).scaleY(0.92f)
-            .setDuration(80)
-            .withEndAction(() ->
-                view.animate()
-                    .scaleX(1f).scaleY(1f)
-                    .setDuration(150)
-                    .setInterpolator(new AccelerateDecelerateInterpolator())
-                    .start())
-            .start();
+    private boolean animationsEnabled() {
+        if (getContext() == null) return false;
+        float scale = Settings.Global.getFloat(
+                getContext().getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f);
+        return scale > 0f;
     }
 
-    /** Slide up + fade in with stagger */
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    private void animateButtonPress(View view) {
+        if (getContext() != null && SettingsFragment.isHapticFeedback(getContext())) {
+            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        }
+        if (!animationsEnabled()) return;
+        view.animate()
+                .scaleX(0.96f).scaleY(0.96f)
+                .setDuration(70)
+                .withEndAction(() ->
+                        view.animate()
+                                .scaleX(1f).scaleY(1f)
+                                .setDuration(140)
+                                .setInterpolator(new FastOutSlowInInterpolator())
+                                .start())
+                .start();
+    }
+
     private void animateSlideUp(View view, long delayMs) {
-        view.setTranslationY(40f);
+        view.animate().cancel();
+        if (!animationsEnabled()) {
+            view.setTranslationY(0f);
+            view.setAlpha(1f);
+            view.setVisibility(View.VISIBLE);
+            return;
+        }
+        view.setTranslationY(24f);
         view.setAlpha(0f);
         view.setVisibility(View.VISIBLE);
         view.animate()
-            .translationY(0f)
-            .alpha(1f)
-            .setDuration(300)
-            .setStartDelay(delayMs)
-            .setInterpolator(new AccelerateDecelerateInterpolator())
-            .start();
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(190)
+                .setStartDelay(delayMs)
+                .setInterpolator(new FastOutSlowInInterpolator())
+                .start();
     }
 
-    /** Fade out + slide down */
     private void animateFadeOut(View view) {
-        view.animate()
-            .translationY(20f)
-            .alpha(0f)
-            .setDuration(200)
-            .setInterpolator(new AccelerateDecelerateInterpolator())
-            .withEndAction(() -> view.setVisibility(View.GONE))
-            .start();
-    }
-
-    /** Continuous pulse on the status dot */
-    private void startPulse(View dot, float minScale, float maxScale) {
-        if (pulseAnimator != null) pulseAnimator.cancel();
-        // One animator for X and Y so stopPulse() cancels both (the separate, untracked
-        // scaleY animator used to keep running forever, one more per start).
-        pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(dot,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, minScale, maxScale, minScale),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, minScale, maxScale, minScale));
-        pulseAnimator.setDuration(1200);
-        pulseAnimator.setRepeatCount(ObjectAnimator.INFINITE);
-        pulseAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
-        pulseAnimator.start();
-    }
-
-    private void stopPulse() {
-        if (pulseAnimator != null) {
-            pulseAnimator.cancel();
-            pulseAnimator = null;
+        view.animate().cancel();
+        if (!animationsEnabled() || view.getVisibility() != View.VISIBLE) {
+            view.setVisibility(View.GONE);
+            return;
         }
+        view.animate()
+                .translationY(12f)
+                .alpha(0f)
+                .setDuration(150)
+                .setInterpolator(new FastOutSlowInInterpolator())
+                .withEndAction(() -> {
+                    view.setVisibility(View.GONE);
+                    view.setTranslationY(0f);
+                    view.setAlpha(1f);
+                })
+                .start();
     }
 
     // ===== PUBLIC UPDATE METHODS (called by MainActivity) =====
 
-    /** Quality spinner (null before onViewCreated); MainActivity re-filters it after capability detection. */
     @Nullable
     public Spinner getQualitySpinner() {
         return qualitySpinner;
@@ -269,41 +312,52 @@ public class StreamFragment extends Fragment {
     public void showStreamingUI(String sampleRate, String format) {
         if (getView() == null) return;
         isActive = true;
+        userToggledChat = false;
+        applyChatExpanded(true);
 
-        // Animated reveal with stagger
+        if (recentsBanner != null) {
+            recentsBanner.show(
+                    "Keep SoundShare in Recents to preserve your active audio session.",
+                    null,
+                    InlineBannerView.TONE_DEEP);
+        }
+
         animateSlideUp(statsCard, 0);
-        animateSlideUp(chatCard, 100);
+        animateSlideUp(chatCard, 60);
 
+        int stopInk = ContextCompat.getColor(requireContext(), R.color.ss_stop_ink);
         btnSend.setText("Stop streaming");
         btnSend.setBackgroundTintList(null);
         btnSend.setBackgroundResource(R.drawable.bg_button_red);
-        btnSend.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_alert_text));
+        btnSend.setTextColor(stopInk);
+        btnSend.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_stop, 0, 0, 0);
+        TextViewCompat.setCompoundDrawableTintList(btnSend, ColorStateList.valueOf(stopInk));
+
         qualitySpinner.setEnabled(false);
         tvFormat.setText(format);
-        tvLatency.setText("Waiting...");
+        tvLatency.setText("Waiting…");
         tvBitrate.setText("0 kbps");
         tvTotalSent.setText("0 KB");
         tvDuration.setText("00:00");
         tvReceiverCount.setText("0");
-        tvConnectionStatus.setText("Waiting for receivers...");
+        tvConnectionStatus.setText("Waiting for receivers…");
         tvConnectionStatus.setTextColor(
-                ContextCompat.getColor(requireContext(), R.color.accent_orange));
+                ContextCompat.getColor(requireContext(), R.color.ss_warning_ink));
         updateDot(statusDot, R.color.accent_orange);
+        updateDot(statusDotInner, R.color.accent_orange);
         updateDot(chatStatusDot, R.color.accent_orange);
-        tvChatStatus.setText("Listening...");
+        tvChatStatus.setText("Listening…");
         tvChatStatus.setTextColor(
-                ContextCompat.getColor(requireContext(), R.color.accent_orange));
+                ContextCompat.getColor(requireContext(), R.color.ss_warning_ink));
         chatAdapter.clear();
-        addSystemMessage("Chat server started. Waiting for connections...");
-
-        // Pulse the status dot
-        startPulse(statusDot, 1f, 1.4f);
+        addSystemMessage("Chat server started. Waiting for connections.");
     }
 
     public void resetUI() {
         if (getView() == null) return;
         isActive = false;
-        stopPulse();
+
+        if (recentsBanner != null) recentsBanner.hide();
 
         animateFadeOut(statsCard);
         animateFadeOut(chatCard);
@@ -311,15 +365,21 @@ public class StreamFragment extends Fragment {
         if (ivStreamAlbumArt != null) {
             ivStreamAlbumArt.setImageResource(R.drawable.ic_music_note);
             ivStreamAlbumArt.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            ivStreamAlbumArt.setPadding(16, 16, 16, 16);
+            int pad = dpToPx(16);
+            ivStreamAlbumArt.setPadding(pad, pad, pad, pad);
         }
 
+        int onAction = ContextCompat.getColor(requireContext(), R.color.ss_accent_teal_ink);
         btnSend.setText("Start streaming");
         btnSend.setBackgroundTintList(null);
         btnSend.setBackgroundResource(R.drawable.bg_button_green);
-        btnSend.setTextColor(ContextCompat.getColor(requireContext(), R.color.ss_on_action));
+        btnSend.setTextColor(onAction);
+        btnSend.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_stream, 0, 0, 0);
+        TextViewCompat.setCompoundDrawableTintList(btnSend, ColorStateList.valueOf(onAction));
+
         qualitySpinner.setEnabled(true);
         updateDot(statusDot, R.color.accent_orange);
+        updateDot(statusDotInner, R.color.accent_orange);
     }
 
     public void updateStats(String bitrate, String total, String duration,
@@ -336,8 +396,10 @@ public class StreamFragment extends Fragment {
     public void updateConnectionStatus(String text, int colorRes) {
         if (getView() == null) return;
         tvConnectionStatus.setText(text);
-        tvConnectionStatus.setTextColor(ContextCompat.getColor(requireContext(), colorRes));
+        tvConnectionStatus.setTextColor(
+                ContextCompat.getColor(requireContext(), resolveStatusColor(colorRes)));
         updateDot(statusDot, colorRes);
+        updateDot(statusDotInner, colorRes);
     }
 
     public void updateLatency(String lat) {
@@ -351,7 +413,7 @@ public class StreamFragment extends Fragment {
     // Now Playing
     public void showNowPlaying(String title, String subtitle, String device) {
         if (nowPlayingCard == null || getView() == null) return;
-        animateSlideUp(nowPlayingCard, 150);
+        animateSlideUp(nowPlayingCard, 90);
         tvNowPlayingTitle.setText(title);
         tvNowPlayingSubtitle.setText(subtitle);
         tvNowPlayingElapsed.setText("00:00");
@@ -379,7 +441,8 @@ public class StreamFragment extends Fragment {
             } else {
                 ivStreamAlbumArt.setImageResource(R.drawable.ic_music_note);
                 ivStreamAlbumArt.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-                ivStreamAlbumArt.setPadding(16, 16, 16, 16);
+                int pad = dpToPx(16);
+                ivStreamAlbumArt.setPadding(pad, pad, pad, pad);
             }
         }
     }
@@ -387,7 +450,8 @@ public class StreamFragment extends Fragment {
     public void setNowPlayingState(String label, int colorRes) {
         if (tvNowPlayingStatus != null && getContext() != null) {
             tvNowPlayingStatus.setText(label);
-            tvNowPlayingStatus.setTextColor(ContextCompat.getColor(requireContext(), colorRes));
+            tvNowPlayingStatus.setTextColor(
+                    ContextCompat.getColor(requireContext(), resolveStatusColor(colorRes)));
         }
         updateDot(nowPlayingDot, colorRes);
     }
@@ -402,6 +466,9 @@ public class StreamFragment extends Fragment {
     public void addChatMessage(ChatMessage msg) {
         if (chatAdapter != null) {
             chatAdapter.addMessage(msg);
+            if (!chatExpanded && !userToggledChat && msg.getType() != ChatMessage.TYPE_SYSTEM) {
+                applyChatExpanded(true);
+            }
             rvChat.scrollToPosition(chatAdapter.getItemCount() - 1);
         }
     }
@@ -413,11 +480,19 @@ public class StreamFragment extends Fragment {
     public void updateChatStatus(String text, int colorRes) {
         if (getView() == null) return;
         tvChatStatus.setText(text);
-        tvChatStatus.setTextColor(ContextCompat.getColor(requireContext(), colorRes));
+        tvChatStatus.setTextColor(
+                ContextCompat.getColor(requireContext(), resolveStatusColor(colorRes)));
         updateDot(chatStatusDot, colorRes);
     }
 
     public ChatAdapter getChatAdapter() { return chatAdapter; }
+
+    private int resolveStatusColor(int colorRes) {
+        if (colorRes == R.color.accent_green) return R.color.ss_accent_teal_text;
+        if (colorRes == R.color.accent_red) return R.color.ss_stop_ink;
+        if (colorRes == R.color.accent_orange) return R.color.ss_warning_ink;
+        return colorRes;
+    }
 
     private void updateDot(View dot, int colorRes) {
         if (dot == null || getContext() == null) return;

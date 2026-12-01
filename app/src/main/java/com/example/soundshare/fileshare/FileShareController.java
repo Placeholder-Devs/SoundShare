@@ -77,6 +77,9 @@ public final class FileShareController implements NativeFileShareEngine.Callback
     private int playState = NativeFileShareEngine.PLAY_STOPPED;
     private String code = "";
     private String hostName = "";
+    private String sessionHostIp = "";
+    private boolean lastClockLocked = false;
+    private int lastTotalPhones = 1;
     private Bitmap art;
     private int artRequest;
     private long lastNotifMs;
@@ -131,6 +134,13 @@ public final class FileShareController implements NativeFileShareEngine.Callback
             toast(FsProtocol.errorText(rc));
             stop();
             return false;
+        }
+        sessionHostIp = host ? ui.deviceIp() : (hostIp != null ? hostIp.trim() : "");
+        lastClockLocked = false;
+        lastTotalPhones = 1;
+        FileShareFragment f = fragment();
+        if (f != null) {
+            f.setSessionInfo(host, sessionHostIp);
         }
         main.post(tick);
         return true;
@@ -361,18 +371,33 @@ public final class FileShareController implements NativeFileShareEngine.Callback
     }
 
     private void onState(int state, long err) {
+        FileShareFragment f = fragment();
         switch (state) {
             case NativeFileShareEngine.ST_HOSTING:
-                setStatus("Hosting. Other phones join with the code shown above.");
+                if (f != null) {
+                    f.setDeviceIp(ui.deviceIp());
+                    f.setSessionInfo(true, ui.deviceIp());
+                    if (!code.isEmpty()) f.setPairingCode(code);
+                    f.setSyncStatus(true, 0, true);
+                }
+                setStatus("Waiting for phones to join");
                 break;
             case NativeFileShareEngine.ST_CONNECTING:
-                setStatus(err == 0 ? "Connecting to the host…" : "Connection lost, reconnecting…");
+                lastClockLocked = false;
+                if (f != null) f.setSyncStatus(false, lastTotalPhones, false);
+                setStatus(err == 0 ? "Connecting to host…" : "Connection lost, reconnecting…");
                 break;
             case NativeFileShareEngine.ST_AUTHENTICATING:
-                setStatus("Checking the code…");
+                lastClockLocked = false;
+                if (f != null) f.setSyncStatus(false, lastTotalPhones, false);
+                setStatus("Checking pairing code…");
                 break;
             case NativeFileShareEngine.ST_CONNECTED:
-                setStatus("Connected. Syncing the clock…");
+                if (f != null) {
+                    f.setSessionInfo(false, sessionHostIp);
+                    f.setSyncStatus(lastClockLocked, lastTotalPhones, false);
+                }
+                setStatus("Connected · Syncing clock…");
                 break;
             case NativeFileShareEngine.ST_DISCONNECTED:
                 if (err != 0) toast(FsProtocol.errorText(err));
@@ -388,7 +413,11 @@ public final class FileShareController implements NativeFileShareEngine.Callback
     private void onCode(String c) {
         code = c;
         FileShareFragment f = fragment();
-        if (f != null) f.setDeviceIp(ui.deviceIp() + "\nCode " + FsProtocol.spacedCode(c));
+        if (f != null) {
+            f.setDeviceIp(ui.deviceIp());
+            f.setSessionInfo(true, ui.deviceIp());
+            f.setPairingCode(c);
+        }
     }
 
     private void onQueue(byte[] data) {
@@ -442,6 +471,7 @@ public final class FileShareController implements NativeFileShareEngine.Callback
         FileShareFragment f = fragment();
         if (f == null) return;
         int index = indexOf(item.getId());
+        f.setCurrentTrackItem(item);
         f.setCurrentPlayingTrack(index, item.getFileName(), item.getArtist(), item.getAlbum(),
                 item.getFormatDesc(), null, item.getDurationMs());
         if (!item.isReady()) return;
@@ -490,7 +520,13 @@ public final class FileShareController implements NativeFileShareEngine.Callback
             public void onLyricsError(String message) {
                 main.post(() -> {
                     FileShareFragment g = fragment();
-                    if (g != null && item.getId().equals(currentTrack)) g.setLyrics(null);
+                    if (g != null && item.getId().equals(currentTrack)) {
+                        if (LyricsHelper.ERROR_ONLINE_LYRICS_DISABLED.equals(message)) {
+                            g.showLyricsOptInPrompt();
+                        } else {
+                            g.setLyrics(null);
+                        }
+                    }
                 });
             }
         });
@@ -498,16 +534,26 @@ public final class FileShareController implements NativeFileShareEngine.Callback
 
     private void onPeers(int count, String name, byte[] data) {
         List<FsProtocol.Peer> peers = FsProtocol.parsePeers(data);
+        FileShareFragment f = fragment();
         if (host) {
             int synced = 0;
             for (FsProtocol.Peer p : peers) if (p.synced) synced++;
+            boolean allSynced = !peers.isEmpty() && synced == peers.size();
             setStatus(peers.isEmpty()
-                    ? "Hosting. Waiting for phones to join with the code."
-                    : peers.size() + " phone(s) connected, " + synced + " in sync");
+                    ? "Waiting for phones to join"
+                    : peers.size() + (peers.size() == 1 ? " phone" : " phones")
+                            + " connected · " + synced + " synced");
+            if (f != null) {
+                f.setSyncStatus(allSynced, peers.size(), true);
+            }
         } else {
             if (name != null && !name.isEmpty()) hostName = name;
-            setStatus("Connected to " + (hostName.isEmpty() ? "the host" : hostName)
-                    + " · " + (count + 1) + " phones in the party");
+            lastTotalPhones = Math.max(1, count + 1);
+            setStatus("Connected to " + (hostName.isEmpty() ? "host" : hostName)
+                    + " · " + lastTotalPhones + (lastTotalPhones == 1 ? " phone" : " phones"));
+            if (f != null) {
+                f.setSyncStatus(lastClockLocked, lastTotalPhones, false);
+            }
         }
     }
 
@@ -540,6 +586,13 @@ public final class FileShareController implements NativeFileShareEngine.Callback
         FileShareFragment f = fragment();
         int pos = (int) Math.max(0, status[2]);
         boolean playing = status[1] == NativeFileShareEngine.PLAY_PLAYING;
+        boolean clockLocked = status[4] != 0;
+        if (!host && clockLocked != lastClockLocked) {
+            lastClockLocked = clockLocked;
+            if (f != null) {
+                f.setSyncStatus(clockLocked, lastTotalPhones, false);
+            }
+        }
         if (f != null && cur != null) {
             int dur = Math.max(cur.getDurationMs(), 1);
             f.updatePlayback(Math.min(pos, dur), dur, playing);

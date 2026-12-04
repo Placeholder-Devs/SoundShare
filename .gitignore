@@ -59,3 +59,6 @@ graphify-out/*
 graphify-out/
 
 *.md
+!README.md
+!docs/HANDOFF.md
+!rust/soundshare-jni/tests/fixtures/README.md

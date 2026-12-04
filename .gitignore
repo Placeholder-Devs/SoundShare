@@ -17,14 +17,16 @@ local.properties
 *.ap_
 *.dex
 *.class
-bin/
-gen/
-out/
+/bin/
+/gen/
+/out/
 app/release/
 
 # Native build
 .cxx/
 .externalNativeBuild/
+# Rust .so files are built into app/build/rustJniLibs; never commit prebuilt copies
+app/src/main/jniLibs/
 
 # Keystore / signing
 *.jks
@@ -36,6 +38,8 @@ signing.properties
 .idea/
 *.iml
 .vscode/
+.kotlin/
+.claude/settings.local.json
 .DS_Store
 Thumbs.db
 
@@ -43,21 +47,15 @@ Thumbs.db
 *.log
 *.hprof
 
-# Graphify generated artifacts
-graphify-out
-graphify-out/cache/
-graphify-out/.graphify_python/
-graphify-out/.obsidian/
+# Graphify output
+graphify-out/
 .graphify_python/
 
-# Python cache, if Graphify uses Python
+# Python cache
 __pycache__/
 *.pyc
 
-# If you want to ignore all Graphify output instead, uncomment this:
-graphify-out/*
-graphify-out/
-
+# Docs: internal notes and specs stay local; only these are published
 *.md
 !README.md
 !docs/HANDOFF.md

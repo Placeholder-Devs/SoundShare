@@ -99,7 +99,7 @@ git diff --stat -- app/           # legacy diff must contain ONLY the E1-E4 / H1
 4. AGP stays at **8.9.1** (D12).
 5. Every core decoder or validator must be panic-free on hostile input: no unwrap/expect/indexing panics, and overflow-safe arithmetic (an `i32::MIN` bug was found once).
 6. No installs on a device without asking the user.
-7. The repo `.gitignore` ignores `bin/`, so don't put Rust binaries under `src/bin/`.
+7. `.gitignore` ignores only the top-level `/bin/`, `/gen/` and `/out/` (fixed 2026-12-04), so `src/bin/` in Rust crates is fine. `app/src/main/jniLibs/` is ignored: never commit prebuilt `.so` files.
 
 ## 5. How the 5.1 system works (short version)
 

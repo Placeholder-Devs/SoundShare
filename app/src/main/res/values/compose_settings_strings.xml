@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings Screen Strings (Sentence case, plain language) -->
+    <string name="settings_title">Settings</string>
+
+    <!-- Section Titles -->
+    <string name="settings_section_basics">Basics</string>
+    <string name="settings_section_audio">Audio</string>
+    <string name="settings_section_advanced">Advanced</string>
+    <string name="settings_section_advanced_subtitle">Audio engine, network buffers, and streaming port</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_cd_expand_advanced">Expand advanced settings</string>
+    <string name="settings_cd_collapse_advanced">Collapse advanced settings</string>
+
+    <!-- Basics -->
+    <string name="settings_client_name_title">Your name</string>
+    <string name="settings_client_name_subtitle">Displayed to other phones in discovery and chat.</string>
+    <string name="settings_client_name_hint">Device name</string>
+
+    <string name="settings_hand_title">Hand</string>
+    <string name="settings_hand_subtitle">Places primary session controls on your preferred thumb side.</string>
+    <string name="settings_hand_right">Right</string>
+    <string name="settings_hand_left">Left</string>
+
+    <string name="settings_reach_mode_title">Reach mode</string>
+    <string name="settings_reach_mode_subtitle">Adds breathing room at the top so controls sit closer to your thumb.</string>
+
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_subtitle">Switch between Obsidian dark, Warm Stone light, or system appearance.</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+
+    <string name="settings_haptic_title">Vibrate on taps</string>
+    <string name="settings_haptic_subtitle">Subtle tactile feedback when tapping transport and settings controls.</string>
+
+    <string name="settings_keep_screen_on_title">Keep the screen on</string>
+    <string name="settings_keep_screen_on_subtitle">Prevents the screen from locking while actively streaming.</string>
+
+    <string name="settings_battery_title">Battery optimization</string>
+    <string name="settings_battery_unrestricted">Unrestricted. Background audio streams can stay active.</string>
+    <string name="settings_battery_restricted">Restricted by system battery optimization. %1$s</string>
+    <string name="settings_battery_open_button">Open battery settings</string>
+    <string name="settings_battery_fallback_toast">Open device battery settings to allow unrestricted background activity.</string>
+
+    <string name="settings_online_lyrics_title">Fetch lyrics online</string>
+    <string name="settings_online_lyrics_subtitle">Sends song title, artist, and duration to lrclib.net and api.lyrics.ovh.</string>
+
+    <!-- Audio -->
+    <string name="settings_buffer_title">Buffer size</string>
+    <string name="settings_buffer_subtitle">Lower buffer reduces delay but may stutter on weak Wi-Fi.</string>
+    <string name="settings_buffer_auto">Auto</string>
+    <string name="settings_cd_decrease_buffer">Decrease buffer size</string>
+    <string name="settings_cd_increase_buffer">Increase buffer size</string>
+
+    <string name="settings_quality_preset_title">Default quality preset</string>
+    <string name="settings_quality_preset_subtitle">Starting audio quality used for Direct Send sessions.</string>
+    <string name="settings_quality_preset_0">Ultra Low · 44.1 kHz Mono 16-bit</string>
+    <string name="settings_quality_preset_1">Low Latency · 44.1 kHz Stereo 16-bit</string>
+    <string name="settings_quality_preset_2">Balanced · 48 kHz Stereo 16-bit</string>
+    <string name="settings_quality_preset_3">High Quality · 48 kHz Stereo 24-bit</string>
+    <string name="settings_quality_preset_4">Maximum · 48 kHz Stereo 24-bit</string>
+    <string name="settings_quality_preset_5">Hi-Res · 96 kHz Stereo 24-bit</string>
+    <string name="settings_quality_preset_6">Hi-Res Ultra · 192 kHz Stereo 24-bit</string>
+
+    <string name="settings_auto_pause_title">Pause when headphones disconnect</string>
+    <string name="settings_auto_pause_subtitle">Pause stream when wired or Bluetooth headphones unplug.</string>
+
+    <!-- Advanced -->
+    <string name="settings_perf_mode_title">Performance mode</string>
+    <string name="settings_perf_mode_subtitle">Controls Android AudioTrack and AudioRecord thread priority.</string>
+    <string name="settings_perf_mode_low_latency">Low latency</string>
+    <string name="settings_perf_mode_none">None</string>
+    <string name="settings_perf_mode_power_saving">Power saving</string>
+
+    <string name="settings_gain_title">Volume boost</string>
+    <string name="settings_gain_subtitle">Digital pre-amp boost for quiet streams.</string>
+    <string name="settings_gain_0">0 dB</string>
+    <string name="settings_gain_3">+3 dB</string>
+    <string name="settings_gain_6">+6 dB</string>
+    <string name="settings_gain_9">+9 dB</string>
+
+    <string name="settings_channel_mode_title">Channel mode</string>
+    <string name="settings_channel_mode_subtitle">Stereo standard, mono downmix, or inverted channels.</string>
+    <string name="settings_channel_stereo">Stereo</string>
+    <string name="settings_channel_mono">Mono</string>
+    <string name="settings_channel_inverted">Invert R/L</string>
+
+    <string name="settings_tcp_nodelay_title">Send immediately</string>
+    <string name="settings_tcp_nodelay_subtitle">Sends packets instantly without OS buffering for lower latency.</string>
+
+    <string name="settings_socket_buffer_title">Network buffer</string>
+    <string name="settings_socket_buffer_subtitle">Socket receive window multiplier for busy Wi-Fi networks.</string>
+    <string name="settings_socket_buffer_value">%1$d×</string>
+    <string name="settings_cd_decrease_socket_buffer">Decrease network buffer</string>
+    <string name="settings_cd_increase_socket_buffer">Increase network buffer</string>
+
+    <string name="settings_conn_timeout_title">Connection timeout</string>
+    <string name="settings_conn_timeout_subtitle">Maximum handshake wait time before reporting a timeout.</string>
+    <string name="settings_conn_timeout_value">%1$d ms</string>
+    <string name="settings_cd_decrease_timeout">Decrease connection timeout</string>
+    <string name="settings_cd_increase_timeout">Increase connection timeout</string>
+
+    <string name="settings_port_title">Streaming port</string>
+    <string name="settings_port_subtitle">Default is 5000. Use 1025–65535; 5001–5007 and 5010–5015 are reserved by SoundShare. Both phones must match.</string>
+    <string name="settings_port_hint">5000</string>
+    <string name="settings_port_error">Use 1025–65535. Ports 5001–5007 and 5010–5015 are reserved by SoundShare (ping, chat, duplex, discovery, 5.1 surround, file share sync). Default: 5000.</string>
+
+    <string name="settings_auto_reconnect_title">Reconnect automatically</string>
+    <string name="settings_auto_reconnect_subtitle">Tries to resume the session after brief Wi-Fi drops.</string>
+
+    <string name="settings_wakelock_title">High-priority CPU wake lock</string>
+    <string name="settings_wakelock_subtitle">Helps prevent battery management from cutting background streams.</string>
+
+    <!-- About -->
+    <string name="settings_device_label">Device</string>
+    <string name="settings_audio_caps_label">What this phone supports</string>
+    <string name="settings_app_version_label">App version and build</string>
+    <string name="settings_reset_button">Reset to defaults</string>
+    <string name="settings_reset_dialog_title">Reset all settings?</string>
+    <string name="settings_reset_dialog_message">Restores all audio, network, and display options to their defaults.</string>
+    <string name="settings_reset_dialog_confirm">Reset</string>
+    <string name="settings_reset_dialog_cancel">Cancel</string>
+    <string name="settings_reset_done">Settings reset to defaults.</string>
+</resources>

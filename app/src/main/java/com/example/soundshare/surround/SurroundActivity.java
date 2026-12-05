@@ -2,25 +2,21 @@ package com.example.soundshare.surround;
 
 import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.example.soundshare.R;
+import com.example.soundshare.ui.surround.SurroundActivityComposeHost;
 
 /**
- * Thin standalone host for {@link SurroundFragment} (used when {@link SurroundService}'s
+ * Thin standalone Compose host for 5.1 Surround (used when {@link SurroundService}'s
  * foreground notification is tapped).
  */
 public class SurroundActivity extends AppCompatActivity {
 
-    private static final String TAG_SURROUND_FRAGMENT = "surround";
+    private SurroundActivityComposeHost composeHost;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,25 +31,16 @@ public class SurroundActivity extends AppCompatActivity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
-        View content = findViewById(android.R.id.content);
-        if (content != null) {
-            content.setBackgroundColor(ContextCompat.getColor(this, R.color.ss_bg));
-            ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars()
-                                | WindowInsetsCompat.Type.ime()
-                                | WindowInsetsCompat.Type.displayCutout());
-                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-                return WindowInsetsCompat.CONSUMED;
-            });
-            ViewCompat.requestApplyInsets(content);
-        }
+        composeHost = new SurroundActivityComposeHost(this);
+        setContentView(composeHost.createContentView());
+    }
 
-        if (savedInstanceState == null) {
-            getSupportFragmentManager()
-                    .beginTransaction()
-                    .replace(android.R.id.content, new SurroundFragment(), TAG_SURROUND_FRAGMENT)
-                    .commit();
+    @Override
+    protected void onDestroy() {
+        if (composeHost != null) {
+            composeHost.dispose();
+            composeHost = null;
         }
+        super.onDestroy();
     }
 }

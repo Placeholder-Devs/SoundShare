@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Party Mode (File Share) Compose UI Strings (Sentence case, plain language) -->
+    <string name="party_title">File share</string>
+    <string name="party_join_title">Join party</string>
+
+    <!-- Host IP & Pairing -->
+    <string name="party_host_ip_label">Host IP</string>
+    <string name="party_copy">Copy</string>
+    <string name="party_copied">Copied</string>
+    <string name="party_host_ip_unknown">--</string>
+    <string name="party_qr_empty_hint">Others on the same Wi-Fi can scan this code or enter the pairing code.</string>
+
+    <!-- Peers & Transfer -->
+    <string name="party_phones_count_one">1 phone connected</string>
+    <string name="party_phones_count_many">%1$d phones connected</string>
+    <string name="party_waiting_phones">Waiting for phones to join</string>
+    <string name="party_transfer_receiving">Receiving %1$s</string>
+    <string name="party_transfer_complete">Copy complete</string>
+    <string name="party_transfer_percent">%1$d%%</string>
+
+    <!-- Empty Queue -->
+    <string name="party_queue_empty_host_title">No songs in queue yet</string>
+    <string name="party_queue_empty_host_body">Add audio files from this phone. Every joined phone gets a verified copy and plays in sync.</string>
+    <string name="party_queue_empty_peer_title">Waiting for songs</string>
+    <string name="party_queue_empty_peer_body">The host has not added any songs to the queue yet.</string>
+
+    <!-- Now Playing & Lyrics -->
+    <string name="party_synced_playback">Synced playback</string>
+    <string name="party_lyrics_button">Lyrics</string>
+    <string name="party_save_button">Save</string>
+    <string name="party_cd_album_art">Album artwork for %1$s</string>
+    <string name="party_cd_album_art_error">Album artwork failed to load for %1$s</string>
+    <string name="party_lyrics_loading">Checking lyrics…</string>
+    <string name="party_lyrics_empty">No lyrics available for this track.</string>
+    <string name="party_lyrics_opt_in_title">Online lyrics are off</string>
+    <string name="party_lyrics_opt_in_detail">Allow SoundShare to look up synced lyrics from lrclib.net and api.lyrics.ovh.</string>
+    <string name="party_lyrics_opt_in_action">Enable lookup</string>
+    <string name="party_lyrics_source_fmt">Lyrics · %1$s</string>
+    <string name="party_lyrics_fullscreen_open">Full-screen lyrics</string>
+    <string name="party_lyrics_fullscreen_close">Exit full-screen lyrics</string>
+    <string name="party_lyrics_overlay_close">Hide lyrics overlay</string>
+    <string name="party_lyrics_sync_button">Sync</string>
+    <string name="party_lyrics_tap_expand">Tap for lyrics</string>
+    <string name="party_lyrics_lock">Lock lyrics auto-scroll</string>
+    <string name="party_lyrics_unlock">Unlock lyrics auto-scroll</string>
+    <string name="party_lyrics_locked_badge">Locked</string>
+    <string name="party_lyrics_unlocked_badge">Unlocked</string>
+    <string name="party_player_label">Player</string>
+    <string name="party_receiver_synced_badge">Receiver · Synced</string>
+    <string name="party_receiver_syncing_badge">Receiver · Syncing</string>
+    <string name="party_receiver_mute">Mute local playback</string>
+    <string name="party_receiver_unmute">Unmute local playback</string>
+    <string name="party_receiver_resync">Re-sync</string>
+    <string name="party_receiver_volume_label">Local volume</string>
+    <string name="party_leave_session">Leave</string>
+    <string name="party_stop_session_short">End</string>
+
+    <!-- Channel Mode -->
+    <string name="party_channel_mode_label">Speaker channel</string>
+    <string name="party_channel_stereo">Stereo</string>
+    <string name="party_channel_left">Left</string>
+    <string name="party_channel_right">Right</string>
+
+    <!-- Telemetry (Real nativeFsGetStatus fields only) -->
+    <string name="party_telemetry_headline_locked">Clock locked · RTT %1$s · %2$d underruns</string>
+    <string name="party_telemetry_headline_syncing">Syncing clock · RTT %1$s · %2$d underruns</string>
+    <string name="party_telemetry_rtt">Round-trip (RTT)</string>
+    <string name="party_telemetry_clock_sigma">Clock uncertainty</string>
+    <string name="party_telemetry_pll_ppm">PLL drift</string>
+    <string name="party_telemetry_underruns">Underruns</string>
+    <string name="party_telemetry_clock_lock">Clock lock</string>
+    <string name="party_telemetry_pll_lock">PLL lock</string>
+    <string name="party_telemetry_locked">Locked</string>
+    <string name="party_telemetry_unlocked">Syncing</string>
+    <string name="party_status_synced">Synced</string>
+
+    <!-- Queue Bar & Queue Sheet -->
+    <string name="party_queue_bar_empty">Queue · Empty</string>
+    <string name="party_queue_bar_one">Queue · 1 song</string>
+    <string name="party_queue_bar_many">Queue · %1$d songs</string>
+    <string name="party_queue_next_fmt">· Next: %1$s</string>
+    <string name="party_queue_sheet_close">Close queue</string>
+    <string name="party_queue_status_playing">Playing</string>
+    <string name="party_queue_status_ready">Ready</string>
+    <string name="party_queue_status_copying">Copying</string>
+    <string name="party_queue_move_up">Move %1$s up</string>
+    <string name="party_queue_move_down">Move %1$s down</string>
+    <string name="party_queue_remove">Remove %1$s</string>
+    <string name="party_queue_save_track">Save %1$s</string>
+    <string name="party_queue_removed_fmt">Removed %1$s</string>
+    <string name="party_queue_undo">Undo</string>
+
+    <!-- Primary & Stop Actions -->
+    <string name="party_add_songs">Add songs</string>
+    <string name="party_stop_host">Stop party</string>
+    <string name="party_stop_peer">Leave</string>
+
+    <!-- Join Form -->
+    <string name="party_join_card_title">Enter host details</string>
+    <string name="party_join_card_body">Type the host phone\'s Wi-Fi address and the 6-digit pairing code shown on its screen.</string>
+    <string name="party_join_ip_label">Host IP address</string>
+    <string name="party_join_ip_hint">192.168.1.42</string>
+    <string name="party_join_code_label">6-digit pairing code</string>
+    <string name="party_join_scan_qr">Scan QR</string>
+    <string name="party_join_find_host">Find host</string>
+    <string name="party_join_cta">Join party</string>
+    <string name="party_join_connecting">Connecting to host…</string>
+    <string name="party_join_authenticating">Checking pairing code…</string>
+    <string name="party_join_cancel">Cancel</string>
+    <string name="party_join_disabled_ip">Enter the host\'s Wi-Fi IP address.</string>
+    <string name="party_join_disabled_code">Enter all 6 digits of the pairing code.</string>
+
+    <!-- Ended State -->
+    <string name="party_ended_title_error">Disconnected</string>
+    <string name="party_ended_title_done">Party ended</string>
+    <string name="party_back_to_home">Back to home</string>
+
+    <!-- Runtime Bridge Status -->
+    <string name="party_status_ready">Ready to host or join</string>
+    <string name="party_peer_numbered">Phone %1$d</string>
+    <string name="party_scan_none_found">No party host found. Enter the IP address manually.</string>
+    <string name="party_transfer_fallback_name">Song</string>
+    <string name="party_join_code_error">Enter the host IP and all 6 digits.</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 5.1 Surround Compose UI strings (Sentence case, plain language, zero emojis) -->
+    <string name="compose_surround_active_count">%1$d / 6 active</string>
+    <string name="compose_surround_calibrate_cta">Calibrate</string>
+    <string name="compose_surround_leave">Leave</string>
+    <string name="compose_surround_virtual51_restart_note">Changing this restarts the stream.</string>
+
+    <string name="compose_surround_choose_position">Choose position</string>
+    <string name="compose_surround_choose_position_subtitle">Tap the speaker spot this phone will play.</string>
+    <string name="compose_surround_spot_free">Free</string>
+    <string name="compose_surround_spot_this_phone">This phone</string>
+    <string name="compose_surround_spot_held_by">Held by %1$s</string>
+    <string name="compose_surround_any_free_desc">Takes the next available surround position automatically.</string>
+
+    <string name="compose_surround_reset_nudge">Reset</string>
+    <string name="compose_surround_delay_unit_ms">ms</string>
+
+    <string name="compose_surround_host_ip_label">Host IPv4 address</string>
+    <string name="compose_surround_discovered_hosts">Nearby hosts</string>
+    <string name="compose_surround_host_not_accepting">Not accepting new speakers</string>
+    <string name="compose_surround_manual_pair_hint">Enter the host IPv4 address and 6-digit pairing code.</string>
+    <string name="compose_surround_err_invalid_ipv4">Enter the host\'s IPv4 address (for example 192.168.1.20).</string>
+    <string name="compose_surround_err_invalid_code">Enter the 6-digit pairing code shown on the host.</string>
+    <string name="compose_surround_err_invalid_latency">Enter a device delay between 0 and 200 ms.</string>
+
+    <string name="compose_surround_cal_requested">Calibration requested…</string>
+    <string name="compose_surround_host_last_cal">Last calibration: %1$s</string>
+    <string name="compose_surround_default_speaker_name">Speaker</string>
+    <string name="compose_surround_this_phone_name">This phone</string>
+    <string name="compose_surround_scanning_hosts">Scanning for hosts…</string>
+    <string name="compose_surround_calibrating_slot">Measuring %1$s…</string>
+    <string name="compose_surround_virtual51_short">Virtual 5.1</string>
+    <string name="compose_surround_bass_mgmt_short">Bass management</string>
+    <string name="compose_surround_speakers_count">%1$d speakers</string>
+    <string name="compose_surround_cd_virtual51_toggle">Toggle Virtual 5.1</string>
+</resources>

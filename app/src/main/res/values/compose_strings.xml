@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shell & Common UI Strings (Sentence case, plain language) -->
+    <string name="cd_back">Back</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_dismiss">Dismiss</string>
+    <string name="cd_copy_code">Copy pairing code</string>
+    <string name="cd_show_qr">Show QR code</string>
+    <string name="cd_remove_phone">Remove %1$s</string>
+
+    <string name="pairing_code_label">Pairing code</string>
+    <string name="pairing_code_hint">Local Wi-Fi</string>
+    <string name="pairing_code_new">New code</string>
+    <string name="pairing_code_copied">Copied</string>
+    <string name="pairing_qr_title">Scan to join</string>
+    <string name="pairing_qr_subtitle">Point another phone\'s camera or SoundShare scanner at this code.</string>
+    <string name="pairing_qr_close">Close</string>
+
+    <string name="stop_hold_hint">Hold to stop</string>
+    <string name="stop_dialog_title">Stop active session?</string>
+    <string name="stop_dialog_message">Phones connected to this session will be disconnected.</string>
+    <string name="stop_dialog_confirm">Stop session</string>
+    <string name="stop_dialog_cancel">Cancel</string>
+    <string name="session_bar_stop">Stop</string>
+
+    <string name="telemetry_details">Details</string>
+    <string name="telemetry_expand">Expand details</string>
+    <string name="telemetry_collapse">Collapse details</string>
+
+    <string name="discovery_scanning">Looking for hosts on this Wi-Fi…</string>
+    <string name="discovery_empty_title">No hosts found</string>
+    <string name="discovery_empty_hint">Make sure both phones are on the same Wi-Fi (not a guest network), or enter the host address manually.</string>
+    <string name="discovery_retry">Scan again</string>
+
+    <string name="transport_prev">Previous</string>
+    <string name="transport_play">Play</string>
+    <string name="transport_pause">Pause</string>
+    <string name="transport_next">Next</string>
+
+    <string name="room_map_title">Room map</string>
+    <string name="room_map_front">Front</string>
+    <string name="room_map_listener">Listener</string>
+    <string name="room_map_assign_slot">Assign %1$s speaker</string>
+    <string name="room_map_active_slot">%1$s: %2$s</string>
+</resources>

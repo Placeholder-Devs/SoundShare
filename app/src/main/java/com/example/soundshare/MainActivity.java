@@ -40,41 +40,25 @@ import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
 import android.view.Display;
-import android.view.View;
 import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageButton;
-import android.widget.ScrollView;
-import android.widget.Spinner;
-import android.widget.TextView;
 import android.widget.Toast;
-
-import com.google.android.material.bottomnavigation.BottomNavigationView;
-
-import androidx.fragment.app.Fragment;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.cardview.widget.CardView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleEventObserver;
 import androidx.lifecycle.ProcessLifecycleOwner;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.soundshare.ui.shell.MainActivityActions;
+import com.example.soundshare.ui.shell.MainActivityComposeHost;
 
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
@@ -108,8 +92,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class MainActivity extends AppCompatActivity
-        implements StreamFragment.StreamCallback, ReceiveFragment.ReceiveCallback,
-                   DuplexFragment.DuplexCallback, FileShareFragment.FileShareCallback {
+        implements FileShareFragment.FileShareCallback {
 
     public static final String EXTRA_OPEN_TAB = "open_tab";
 
@@ -295,28 +278,19 @@ public class MainActivity extends AppCompatActivity
     private int projectionResultCode;
     private Intent projectionResultData;
 
-    // Fragments
-    private DirectFragment directFragment;
-    private FileShareFragment fileShareFragment;
-    private com.example.soundshare.surround.SurroundFragment surroundFragment;
-    private SettingsFragment settingsFragment;
-    private BottomNavigationView bottomNav;
-    private Fragment activeFragment;
+    // Headless FileShare bridge retained for FileShareController + Compose host
+    private final FileShareFragment fileShareFragment = new FileShareFragment();
+    private MainActivityComposeHost composeHost;
     private String cachedDeviceIp = "Loading...";
 
-    @Nullable
-    private StreamFragment getStreamFragment() {
-        return directFragment != null ? directFragment.getStreamFragment() : null;
-    }
-
-    @Nullable
-    private ReceiveFragment getReceiveFragment() {
-        return directFragment != null ? directFragment.getReceiveFragment() : null;
-    }
-
-    @Nullable
-    private DuplexFragment getDuplexFragment() {
-        return directFragment != null ? directFragment.getDuplexFragment() : null;
+    private void notifyDuplexStatus(String msg) {
+        if (composeHost != null) {
+            mainHandler.post(() -> {
+                if (composeHost != null && !isFinishing() && !isDestroyed()) {
+                    composeHost.onDuplexStatus(msg);
+                }
+            });
+        }
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -578,8 +552,7 @@ public class MainActivity extends AppCompatActivity
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                        DuplexFragment df = getDuplexFragment();
-                        if (df != null) df.updateStatus("Requires Android 10+");
+                        notifyDuplexStatus("Requires Android 10+");
                         return;
                     }
                     int code = result.getResultCode();
@@ -598,13 +571,11 @@ public class MainActivity extends AppCompatActivity
                                         startDuplexJoinWithProjection(duplexPendingIp);
                                     }
                                 } else {
-                                    DuplexFragment df = getDuplexFragment();
-                                    if (df != null) df.updateStatus("Failed to get media projection");
+                                    notifyDuplexStatus("Failed to get media projection");
                                     onDuplexStop();
                                 }
                             } catch (Exception e) {
-                                DuplexFragment df = getDuplexFragment();
-                                if (df != null) df.updateStatus("Error: " + e.getMessage());
+                                notifyDuplexStatus("Error: " + e.getMessage());
                                 onDuplexStop();
                             }
                         });
@@ -617,14 +588,12 @@ public class MainActivity extends AppCompatActivity
                         AudioCaptureService.setOnServiceReady(startDuplex);
                         if (!AudioCaptureService.start(this)) {   // deferred-stop guard (review M2)
                             AudioCaptureService.setOnServiceReady(null);
-                            DuplexFragment df = getDuplexFragment();
-                            if (df != null) df.updateStatus("Could not start the capture service. Try again");
+                            notifyDuplexStatus("Could not start the capture service. Try again");
                             onDuplexStop();
                         }
                     }
                 } else {
-                    DuplexFragment df = getDuplexFragment();
-                    if (df != null) df.updateStatus("Screen capture permission denied");
+                    notifyDuplexStatus("Screen capture permission denied");
                     onDuplexStop();
                 }
             });
@@ -690,12 +659,7 @@ public class MainActivity extends AppCompatActivity
                         final String msg = projectionStoppedMessage(locked, "Media projection stopped");
                         // onDuplexStop() posts "Stopped — Ready…"; post after it so this reason stays
                         // visible (phase5 review M1).
-                        mainHandler.post(() -> {
-                            DuplexFragment df = getDuplexFragment();
-                            if (df != null && df.isAdded()) {
-                                df.updateStatus(msg);
-                            }
-                        });
+                        notifyDuplexStatus(msg);
                     });
                 }
             }, mainHandler);
@@ -726,79 +690,14 @@ public class MainActivity extends AppCompatActivity
         super.onCreate(savedInstanceState);
         appliedNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        setContentView(R.layout.activity_main);
-        applyEdgeToEdgeInsets();
-        enableMaxRefreshRate();
-
         projectionManager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
         setupNotifications();
 
-        // Setup 4-tab architecture (Direct, Party, Surround, Settings). After a recreation
-        // super.onCreate() has already restored the previous fragments: reuse them by tag instead
-        // of adding a duplicate set (FIX_PLAN #11).
-        androidx.fragment.app.FragmentManager fm = getSupportFragmentManager();
-        final String[] fragTags = {"direct", "party", "surround", "settings"};
-        Fragment[] restored = new Fragment[fragTags.length];
-        if (savedInstanceState != null) {
-            for (int i = 0; i < fragTags.length; i++) restored[i] = fm.findFragmentByTag(fragTags[i]);
-        }
-        directFragment = restored[0] instanceof DirectFragment
-                ? (DirectFragment) restored[0] : new DirectFragment();
-        fileShareFragment = restored[1] instanceof FileShareFragment
-                ? (FileShareFragment) restored[1] : new FileShareFragment();
-        surroundFragment = restored[2] instanceof com.example.soundshare.surround.SurroundFragment
-                ? (com.example.soundshare.surround.SurroundFragment) restored[2]
-                : new com.example.soundshare.surround.SurroundFragment();
-        settingsFragment = restored[3] instanceof SettingsFragment
-                ? (SettingsFragment) restored[3] : new SettingsFragment();
-        Fragment[] allFrags = {directFragment, fileShareFragment, surroundFragment, settingsFragment};
+        composeHost = new MainActivityComposeHost(this, createComposeActions(), fileShareFragment);
+        setContentView(composeHost.createContentView());
+        applyEdgeToEdgeInsets();
+        enableMaxRefreshRate();
 
-        // Setup bottom navigation
-        bottomNav = findViewById(R.id.bottomNav);
-
-        // Active tab: the restored fragment that was visible, otherwise Direct.
-        activeFragment = directFragment;
-        for (int i = 0; i < allFrags.length; i++) {
-            if (restored[i] == allFrags[i] && !allFrags[i].isHidden()) {
-                activeFragment = allFrags[i];
-                break;
-            }
-        }
-
-        // Add missing fragments once (show/hide pattern preserves state); exactly one is shown.
-        androidx.fragment.app.FragmentTransaction ft = fm.beginTransaction();
-        for (int i = 0; i < allFrags.length; i++) {
-            if (restored[i] != allFrags[i]) ft.add(R.id.fragmentContainer, allFrags[i], fragTags[i]);
-            if (allFrags[i] == activeFragment) ft.show(allFrags[i]);
-            else ft.hide(allFrags[i]);
-        }
-        ft.commit();
-
-        bottomNav.setOnItemSelectedListener(item -> {
-            int id = item.getItemId();
-            Fragment target = null;
-            if (id == R.id.nav_direct) target = directFragment;
-            else if (id == R.id.nav_party) target = fileShareFragment;
-            else if (id == R.id.nav_surround) target = surroundFragment;
-            else if (id == R.id.nav_settings) target = settingsFragment;
-
-            if (target != null && target != activeFragment) {
-                getSupportFragmentManager().beginTransaction()
-                        .hide(activeFragment)
-                        .show(target)
-                        .commit();
-                activeFragment = target;
-            }
-            return target != null;
-        });
-        // Keep the bottom nav in sync with the restored visible tab (listener is a no-op here
-        // because target == activeFragment).
-        if (activeFragment != directFragment) {
-            int navId = activeFragment == fileShareFragment ? R.id.nav_party
-                    : activeFragment == surroundFragment ? R.id.nav_surround
-                    : R.id.nav_settings;
-            bottomNav.setSelectedItemId(navId);
-        }
         handleOpenTabIntent(getIntent());
         // Track Wi-Fi/Ethernet LAN network for socket binding and IP display (FIX_PLAN #2, M3).
         registerLanNetworkCallback();
@@ -849,7 +748,7 @@ public class MainActivity extends AppCompatActivity
             }
         }
 
-        SettingsFragment.setOnSettingsChangedListener(key -> {
+        composeHost.setSettingsChangedListener(key -> {
             if (SettingsFragment.KEY_KEEP_SCREEN_ON.equals(key) || "reset".equals(key)) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
@@ -867,34 +766,8 @@ public class MainActivity extends AppCompatActivity
             controller.setAppearanceLightStatusBars(lightBars);
             controller.setAppearanceLightNavigationBars(lightBars);
         }
-
-        final View mainRoot = findViewById(R.id.mainRoot);
-        final View fragmentContainer = findViewById(R.id.fragmentContainer);
-        final View navContainer = findViewById(R.id.navContainer);
-        final View navView = findViewById(R.id.bottomNav);
-        if (navView != null) {
-            // Prevent BottomNavigationView's built-in Material inset listener from double-padding.
-            ViewCompat.setOnApplyWindowInsetsListener(navView, (v, insets) -> WindowInsetsCompat.CONSUMED);
-        }
-        if (mainRoot == null) return;
-
-        ViewCompat.setOnApplyWindowInsetsListener(mainRoot, (v, insets) -> {
-            Insets statusBars = insets.getInsets(
-                    WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
-            Insets systemBars = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-
-            v.setPadding(systemBars.left, 0, systemBars.right, 0);
-            if (fragmentContainer != null) {
-                fragmentContainer.setPadding(0, statusBars.top, 0, 0);
-            }
-            if (navContainer != null) {
-                navContainer.setPadding(0, 0, 0, Math.max(systemBars.bottom, ime.bottom));
-            }
-            return WindowInsetsCompat.CONSUMED;
-        });
-        ViewCompat.requestApplyInsets(mainRoot);
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
     }
 
     /**
@@ -1022,43 +895,17 @@ public class MainActivity extends AppCompatActivity
     }
 
     private void handleOpenTabIntent(@Nullable Intent intent) {
-        if (intent == null || bottomNav == null) return;
-        String tab = intent.getStringExtra(EXTRA_OPEN_TAB);
-        if (tab == null) return;
-        int navId = -1;
-        switch (tab.toLowerCase(Locale.US)) {
-            case "direct":
-                navId = R.id.nav_direct;
-                break;
-            case "party":
-            case "fileshare":
-                navId = R.id.nav_party;
-                break;
-            case "surround":
-                navId = R.id.nav_surround;
-                break;
-            case "settings":
-                navId = R.id.nav_settings;
-                break;
-        }
-        if (navId != -1) {
-            bottomNav.setSelectedItemId(navId);
-        }
+        if (intent == null || composeHost == null) return;
+        composeHost.handleIntent(intent);
     }
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        // uiMode is in configChanges so a dark/light switch can't kill a running session (FIX_PLAN #11).
-        // When nothing is running or stopping, re-theme by recreating (fragments are reused by tag),
-        // so the UI doesn't keep stale colors until restart (phase5 review services L4).
         int night = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if (night != appliedNightMode) {
-            if (activeOtherMode(null) == null && !isFinishing()) {
-                appliedNightMode = night;
-                recreate();
-            }
-            // else: keep the old colors for now; the next idle change or restart re-themes
+            appliedNightMode = night;
+            applyEdgeToEdgeInsets();
         }
     }
 
@@ -1097,7 +944,6 @@ public class MainActivity extends AppCompatActivity
         return other + " is active. Stop " + other + " first (only one mode can run at a time)";
     }
 
-    @Override
     public void onStartStreaming() {
         if (isStreaming.get()) {
             stopStreaming();
@@ -1142,17 +988,14 @@ public class MainActivity extends AppCompatActivity
         }
     }
 
-    @Override
     public void onStopStreaming() {
         stopStreaming();
     }
 
-    @Override
     public void onStreamTogglePlayPause() {
         togglePlayPause();
     }
 
-    @Override
     public void onStartReceiving(String ip) {
         if (isReceiving.get()) {
             stopReceiving();
@@ -1172,138 +1015,38 @@ public class MainActivity extends AppCompatActivity
         startReceiving(ip);
     }
 
-    @Override
     public void onStopReceiving() {
         stopReceiving();
     }
 
-    @Override
     public void onReceiveTogglePlayPause() {
         togglePlayPause();
     }
 
-    @Override
     public void onReceiveSkipPrev() {
         onSkipPrevious();
     }
 
-    @Override
     public void onReceiveSkipNext() {
         onSkipNext();
     }
 
-    @Override
-    public void onSetupQualitySpinner(Spinner spinner) {
-        setupSpinnerForFragment(spinner);
-    }
-
-    @Override
     public String getDeviceIp() {
         return cachedDeviceIp;
     }
 
-    @Override
     public void onCopyIp() {
         if (!cachedDeviceIp.equals("Not connected") && !cachedDeviceIp.equals("Loading...")) {
             copyToClipboard(cachedDeviceIp);
         }
     }
 
-    /** DuplexFragment.setActive() hook: keep the screen on while Duplex captures (API 35+). */
-    @Override
     public void onDuplexActiveChanged(boolean active) {
         if (isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             applyKeepScreenOn(isStreaming.get() || (active && isDuplexActive.get()));
         });
-    }
-
-    private void setupSpinnerForFragment(Spinner spinner) {
-        if (spinner == null) return;
-        String[] names = new String[QUALITY_NAMES.length];
-        System.arraycopy(QUALITY_NAMES, 0, names, 0, QUALITY_NAMES.length);
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, names);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        spinner.setSelection(2);
-
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (availablePresetIndices != null && pos < availablePresetIndices.length) {
-                    selectedPreset = availablePresetIndices[pos];
-                } else {
-                    selectedPreset = Math.min(pos, QUALITY_PRESETS.length - 1);
-                }
-                showPresetInfo(selectedPreset);
-                if (v instanceof TextView) {
-                    ((TextView) v).setTextColor(
-                            ContextCompat.getColor(MainActivity.this, R.color.ss_text_primary));
-                }
-            }
-            @Override
-            public void onNothingSelected(AdapterView<?> p) { selectedPreset = 2; }
-        });
-
-        // Update spinner when capabilities are detected
-        if (deviceCaps != null) {
-            filterPresetsForSpinner(spinner);
-        }
-    }
-
-    private void filterPresetsForSpinner(Spinner spinner) {
-        if (deviceCaps == null || spinner == null) return;
-        List<String> filteredNames = new ArrayList<>();
-        List<Integer> filteredIndices = new ArrayList<>();
-        for (int i = 0; i < QUALITY_PRESETS.length; i++) {
-            int[] preset = QUALITY_PRESETS[i];
-            int sr = preset[0]; int bps = preset[3];
-            int comp = preset.length > 4 ? preset[4] : 0;
-            int isFloatFlag = preset.length > 5 ? preset[5] : 0;
-            boolean supported = true;
-            if (sr == 96000 && !deviceCaps.supports96kHz) supported = false;
-            if (sr == 192000 && !deviceCaps.supports192kHz) supported = false;
-            if (bps == 24 && !deviceCaps.supports24bit) supported = false;
-            if (bps == 32 && !deviceCaps.supports32bit
-                    && !(isFloatFlag == 1 && deviceCaps.supportsFloat)) supported = false;
-            if (isFloatFlag == 1 && !deviceCaps.supportsFloat) supported = false;
-            if (comp == 1 && (!deviceCaps.supportsFlacEncode
-                    || !deviceCaps.supportsFlacDecode)) supported = false;
-            if (supported) {
-                long rawBps = (long) sr * preset[1] * bps;
-                String suffix = comp == 1
-                        ? String.format(Locale.US, " (~%.1f Mbps)", rawBps * 0.55 / 1_000_000.0)
-                        : String.format(Locale.US, " (%.1f Mbps)", rawBps / 1_000_000.0);
-                filteredNames.add(QUALITY_NAMES[i] + suffix);
-                filteredIndices.add(i);
-            }
-        }
-        availablePresetIndices = new int[filteredIndices.size()];
-        for (int i = 0; i < filteredIndices.size(); i++)
-            availablePresetIndices[i] = filteredIndices.get(i);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item,
-                filteredNames.toArray(new String[0]));
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        // Keep the user's current preset if it survived the filter, else Balanced (2).
-        int defaultPos = -1;
-        int keep = selectedPreset;
-        for (int i = 0; i < availablePresetIndices.length; i++) {
-            if (availablePresetIndices[i] == keep) { defaultPos = i; break; }
-        }
-        if (defaultPos < 0) {
-            defaultPos = 0;
-            for (int i = 0; i < availablePresetIndices.length; i++) {
-                if (availablePresetIndices[i] == 2) { defaultPos = i; break; }
-            }
-        }
-        if (!filteredNames.isEmpty()) {
-            spinner.setSelection(Math.min(defaultPos, filteredNames.size() - 1));
-        }
     }
 
     // ===== SMART QUALITY SPINNER =====
@@ -1319,13 +1062,8 @@ public class MainActivity extends AppCompatActivity
             Log.i(TAG, "Audio caps: " + deviceCaps);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                // Caps usually arrive after StreamFragment set up its spinner (deviceCaps was
-                // still null then), so re-filter it now (FIX_PLAN #22). Not while streaming:
-                // the running session already uses its preset.
-                StreamFragment sf = getStreamFragment();
-                if (sf != null && sf.isAdded() && !isStreaming.get()) {
-                    Spinner qs = sf.getQualitySpinner();
-                    if (qs != null) filterPresetsForSpinner(qs);
+                if (composeHost != null) {
+                    composeHost.onCapabilitiesDetected(deviceCaps);
                 }
                 showDeviceCapabilities();
             });
@@ -1609,32 +1347,28 @@ public class MainActivity extends AppCompatActivity
 
     private void updatePlayPauseButton(boolean paused) {
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (isStreaming.get() && sf != null && sf.isAdded()) {
-                sf.setPlayPauseIcon(paused);
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            if (isStreaming.get()) {
+                composeHost.onStreamPlayPause(paused);
             }
-            ReceiveFragment rf = getReceiveFragment();
-            if (isReceiving.get() && rf != null && rf.isAdded()) {
-                rf.setPlayPauseIcon(paused);
+            if (isReceiving.get()) {
+                composeHost.onReceivePlayPause(paused);
             }
-            DuplexFragment df = getDuplexFragment();
-            if (isDuplexActive.get() && df != null && df.isAdded()) {
-                df.setPlayPauseIcon(paused);
+            if (isDuplexActive.get()) {
+                composeHost.onDuplexPlayPause(paused);
             }
         });
     }
 
     private void updateNowPlayingState(String statusText, int colorResId) {
+        boolean paused = "Paused".equalsIgnoreCase(statusText);
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (isStreaming.get() && sf != null && sf.isAdded()) {
-                sf.setNowPlayingState(statusText, colorResId);
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            if (isStreaming.get()) {
+                composeHost.onStreamPlayPause(paused);
             }
-            ReceiveFragment rf = getReceiveFragment();
-            if (isReceiving.get() && rf != null && rf.isAdded()) {
-                rf.setNowPlayingState(statusText, colorResId);
+            if (isReceiving.get()) {
+                composeHost.onReceivePlayPause(paused);
             }
         });
     }
@@ -1707,6 +1441,10 @@ public class MainActivity extends AppCompatActivity
         stopForegroundService();
         stopReceiverService();
         if (notificationHelper != null) notificationHelper.clearAllNotifications();
+        if (composeHost != null) {
+            composeHost.dispose();
+            composeHost = null;
+        }
         mainHandler.removeCallbacksAndMessages(null);
     }
 
@@ -1740,10 +1478,8 @@ public class MainActivity extends AppCompatActivity
                     : permanent
                     ? "Audio permission denied. Enable it in Settings > Apps > SoundShare > Permissions"
                     : "Audio permission denied. It is required to capture audio";
-            DuplexFragment df = getDuplexFragment();
-            if (action != null && action.startsWith("duplex")
-                    && df != null && df.isAdded()) {
-                df.updateStatus(msg);
+            if (action != null && action.startsWith("duplex")) {
+                notifyDuplexStatus(msg);
             } else {
                 updateStatus(msg);
             }
@@ -1829,15 +1565,11 @@ public class MainActivity extends AppCompatActivity
     private void showDeviceIp() {
         cachedDeviceIp = getDeviceIpAddress();
         runOnUiThread(() -> {
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) {
-                sf.setDeviceIp(cachedDeviceIp);
+            if (isFinishing() || isDestroyed()) return;
+            if (composeHost != null) {
+                composeHost.onDeviceIpChanged(cachedDeviceIp);
             }
-            DuplexFragment df = getDuplexFragment();
-            if (df != null && df.isAdded()) {
-                df.setDeviceIp(cachedDeviceIp);
-            }
-            if (fileShareFragment != null && fileShareFragment.isAdded()) {
+            if (fileShareFragment.isAdded()) {
                 fileShareFragment.setDeviceIp(cachedDeviceIp);
             }
             maybeShowVpnHint();
@@ -1854,11 +1586,6 @@ public class MainActivity extends AppCompatActivity
             if (active == null) return;
             NetworkCapabilities nc = cm.getNetworkCapabilities(active);
             if (nc == null || !nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return;
-            StreamFragment sf = getStreamFragment();
-            ReceiveFragment rf = getReceiveFragment();
-            boolean visible = (sf != null && sf.isAdded())
-                    || (rf != null && rf.isAdded());
-            if (!visible) return;   // try again on the next refresh
             vpnHintShown = true;
             PipelineLog.w("NET_LAN", "VPN is the active network");
             updateStatus("VPN active — LAN streaming may be blocked. "
@@ -2080,15 +1807,8 @@ public class MainActivity extends AppCompatActivity
         PipelineLog.status(msg); // FIX_PLAN #21: status text also lands in logcat (IPs redacted)
         if (isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) {
-                sf.setStatus(msg);
-            }
-            ReceiveFragment rf = getReceiveFragment();
-            if (rf != null && rf.isAdded()) {
-                rf.setStatus(msg);
-            }
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            composeHost.onStatusChanged(msg);
         });
     }
 
@@ -2096,33 +1816,17 @@ public class MainActivity extends AppCompatActivity
         int count = receiverCount.get();
         if (isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) {
-                sf.updateReceiverCount(String.valueOf(count));
-                if (count == 0) {
-                    sf.updateConnectionStatus(
-                            "Waiting for receivers...", R.color.accent_orange);
-                } else {
-                    StringBuilder sb = new StringBuilder().append(count).append(" connected");
-                    for (ClientConnection c : connectedClients)
-                        if (c.isConnected()) sb.append("\n  ").append(c.clientIp);
-                    sf.updateConnectionStatus(
-                            sb.toString(), R.color.accent_green);
-                }
-            }
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            composeHost.onStreamReceiverCount(count);
         });
     }
 
     private void updateLatencyUI(long latencyMs) {
         if (isFinishing() || isDestroyed()) return;
-        String lat = latencyMs < 0 ? "Waiting..." : latencyMs + " ms";
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) sf.updateLatency(lat);
-            ReceiveFragment rf = getReceiveFragment();
-            if (rf != null && rf.isAdded()) rf.updateLatency(lat);
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            if (isStreaming.get()) composeHost.onStreamLatency(latencyMs);
+            if (isReceiving.get()) composeHost.onReceiveLatency(latencyMs);
         });
     }
 
@@ -2130,13 +1834,11 @@ public class MainActivity extends AppCompatActivity
         if (isFinishing() || isDestroyed()) return;
         String srText = config.sampleRateString();
         if (config.isHiRes) srText += " Hi-Res";
-        final String sr = srText;
-        final String fmt = config.formatString();
+        final String label = srText + " · " + config.formatString();
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) {
-                sf.showStreamingUI(sr, fmt);
+            if (composeHost != null) {
+                composeHost.onStreamStarted(label);
             }
             isPaused.set(false);
             applyKeepScreenOn(true); // API 35+: screen lock would stop the projection (FIX_PLAN #10)
@@ -2148,9 +1850,8 @@ public class MainActivity extends AppCompatActivity
         if (isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
-            ReceiveFragment rf = getReceiveFragment();
-            if (rf != null && rf.isAdded()) {
-                rf.showReceivingUI();
+            if (composeHost != null) {
+                composeHost.onReceiveConnecting("");
             }
             isPaused.set(false);
         });
@@ -2160,13 +1861,11 @@ public class MainActivity extends AppCompatActivity
         if (isFinishing() || isDestroyed()) return;
         String srText = config.sampleRateString();
         if (config.isHiRes) srText += " Hi-Res";
-        final String sr = srText;
-        final String fmt = config.formatString();
+        final String label = srText + " · " + config.formatString();
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
-            ReceiveFragment rf = getReceiveFragment();
-            if (rf != null && rf.isAdded()) {
-                rf.updateReceivingUI(sr, fmt, ip);
+            if (composeHost != null) {
+                composeHost.onReceiveConnected(label, ip);
             }
             showNowPlayingUI(config, "Connected to " + ip);
         });
@@ -2181,13 +1880,9 @@ public class MainActivity extends AppCompatActivity
             // on or a capture session is (still/again) running — isStreaming is already false
             // on every stop path, so this only keeps it for a newer session or Duplex.
             applyKeepScreenOn(isStreaming.get() || isDuplexActive.get());
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) {
-                sf.resetUI();
-            }
-            ReceiveFragment rf = getReceiveFragment();
-            if (rf != null && rf.isAdded()) {
-                rf.resetUI();
+            if (composeHost != null) {
+                if (!isStreaming.get()) composeHost.onStreamReset();
+                if (!isReceiving.get()) composeHost.onReceiveReset();
             }
         });
     }
@@ -2218,11 +1913,8 @@ public class MainActivity extends AppCompatActivity
 
             final String t = title, s = subtitle;
             runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                StreamFragment sf = getStreamFragment();
-                if (sf != null && sf.isAdded()) {
-                    sf.showNowPlaying(t, s, deviceInfo);
-                }
+                if (isFinishing() || isDestroyed() || composeHost == null) return;
+                composeHost.onStreamNowPlaying(t, s, false);
             });
         } else if (isReceiving.get()) {
             String title = (receivedMetaTitle != null && !receivedMetaTitle.isEmpty())
@@ -2232,12 +1924,8 @@ public class MainActivity extends AppCompatActivity
             final String t = title, s = subtitle;
             final Bitmap art = receivedAlbumArt;
             runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                ReceiveFragment rf = getReceiveFragment();
-                if (rf != null && rf.isAdded()) {
-                    rf.showNowPlaying(t, s, deviceInfo);
-                    rf.updateNowPlayingMeta(t, s, art);
-                }
+                if (isFinishing() || isDestroyed() || composeHost == null) return;
+                composeHost.onReceiveNowPlaying(t, s, art != null);
             });
         }
     }
@@ -2259,11 +1947,8 @@ public class MainActivity extends AppCompatActivity
         final String t = title, s = subtitle;
         final Bitmap art = media.albumArt;
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) {
-                sf.updateNowPlayingMeta(t, s, art);
-            }
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            composeHost.onStreamNowPlaying(t, s, art != null);
         });
 
         // Also broadcast metadata to connected clients
@@ -2281,13 +1966,9 @@ public class MainActivity extends AppCompatActivity
             time = String.format(Locale.US, "%02d:%02d", sec / 60, sec % 60);
         }
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded())
-                sf.updateNowPlayingElapsed(time);
-            ReceiveFragment rf = getReceiveFragment();
-            if (rf != null && rf.isAdded())
-                rf.updateNowPlayingElapsed(time);
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            if (isStreaming.get()) composeHost.onStreamElapsed(time);
+            if (isReceiving.get()) composeHost.onReceiveElapsed(time);
         });
     }
 
@@ -2390,13 +2071,9 @@ public class MainActivity extends AppCompatActivity
         final String br = bitrateText;
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (isStreaming.get() && sf != null && sf.isAdded()) {
-                sf.updateStats(br, totalText, durationText, null, null, null, null);
-            }
-            ReceiveFragment rf = getReceiveFragment();
-            if (isReceiving.get() && rf != null && rf.isAdded()) {
-                rf.updateStats(br, totalText, durationText, null);
+            if (composeHost != null) {
+                if (isStreaming.get()) composeHost.onStreamStats(br, totalText, durationText);
+                if (isReceiving.get()) composeHost.onReceiveStats(br, totalText, durationText);
             }
             updateNowPlayingElapsed(elapsedMs);
             refreshNowPlayingMetadata();
@@ -2407,8 +2084,6 @@ public class MainActivity extends AppCompatActivity
     //  CHAT
     // ==========================================================
 
-    // Called by fragment callbacks
-    @Override
     public void onChatSend(String text) {
         if (text.isEmpty()) return;
         addSentChatMessage(text);
@@ -2416,22 +2091,11 @@ public class MainActivity extends AppCompatActivity
         else if (isReceiving.get()) sendChatToServer(text);
     }
 
-    // kept for internal use
-    private void sendChatMessage() {
-        // No longer used directly; fragments call onChatSend
-    }
-
     private void addSentChatMessage(String text) {
-        ChatMessage msg = new ChatMessage("You", text, ChatMessage.TYPE_SENT);
         runOnUiThread(() -> {
-            StreamFragment sf = getStreamFragment();
-            if (isStreaming.get() && sf != null && sf.isAdded()) {
-                sf.addChatMessage(msg);
-            }
-            ReceiveFragment rf = getReceiveFragment();
-            if (isReceiving.get() && rf != null && rf.isAdded()) {
-                rf.addChatMessage(msg);
-            }
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            if (isStreaming.get()) composeHost.onStreamChatMessage("You", text, true, false);
+            if (isReceiving.get()) composeHost.onReceiveChatMessage("You", text, true, false);
         });
     }
 
@@ -2439,30 +2103,18 @@ public class MainActivity extends AppCompatActivity
         if (notificationHelper != null) {
             notificationHelper.showChatNotification(sender, text);
         }
-        ChatMessage msg = new ChatMessage(sender, text, ChatMessage.TYPE_RECEIVED);
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            StreamFragment sf = getStreamFragment();
-            if (isStreaming.get() && sf != null && sf.isAdded()) {
-                sf.addChatMessage(msg);
-            }
-            ReceiveFragment rf = getReceiveFragment();
-            if (isReceiving.get() && rf != null && rf.isAdded()) {
-                rf.addChatMessage(msg);
-            }
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            if (isStreaming.get()) composeHost.onStreamChatMessage(sender, text, false, false);
+            if (isReceiving.get()) composeHost.onReceiveChatMessage(sender, text, false, false);
         });
     }
 
     private void addSystemChatMessage(String text) {
         runOnUiThread(() -> {
-            StreamFragment sf = getStreamFragment();
-            if (isStreaming.get() && sf != null && sf.isAdded()) {
-                sf.addSystemMessage(text);
-            }
-            ReceiveFragment rf = getReceiveFragment();
-            if (isReceiving.get() && rf != null && rf.isAdded()) {
-                rf.addSystemMessage(text);
-            }
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            if (isStreaming.get()) composeHost.onStreamChatMessage("", text, false, true);
+            if (isReceiving.get()) composeHost.onReceiveChatMessage("", text, false, true);
         });
     }
 
@@ -2622,13 +2274,8 @@ public class MainActivity extends AppCompatActivity
         for (ChatClient cc : chatClients) if (cc.connected.get()) count++;
         final int c = count;
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            String text = c == 0 ? "Listening..." : c + " in chat";
-            int color = c == 0 ? R.color.accent_orange : R.color.accent_green;
-            StreamFragment sf = getStreamFragment();
-            if (sf != null && sf.isAdded()) {
-                sf.updateChatStatus(text, color);
-            }
+            if (isFinishing() || isDestroyed() || composeHost == null) return;
+            composeHost.onStreamReceiverCount(c);
         });
     }
 
@@ -2655,13 +2302,6 @@ public class MainActivity extends AppCompatActivity
                 chatSocket = sock;
                 DataInputStream din = new DataInputStream(sock.getInputStream());
                 DataOutputStream dout = new DataOutputStream(sock.getOutputStream());
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    ReceiveFragment rf = getReceiveFragment();
-                    if (rf != null && rf.isAdded()) {
-                        rf.updateChatStatus("Connected", R.color.accent_green);
-                    }
-                });
                 addSystemChatMessage("Connected to chat");
                 chatClientOut = dout;
                 while (isCurrentReceive(rs)) {
@@ -2702,9 +2342,8 @@ public class MainActivity extends AppCompatActivity
                         final Bitmap finalArt = art;
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
-                            ReceiveFragment rf = getReceiveFragment();
-                            if (rf != null && rf.isAdded()) {
-                                rf.updateNowPlayingMeta(t, s, finalArt);
+                            if (composeHost != null) {
+                                composeHost.onReceiveNowPlaying(t, s, finalArt != null);
                             }
                             updateReceiverNotification();
                         });
@@ -2751,14 +2390,7 @@ public class MainActivity extends AppCompatActivity
                 }
                 // A superseded session must not print "Disconnected" over the new session's chat
                 if (wasOurs || currentReceiveSession.get() == rs) {
-                addSystemChatMessage("Chat disconnected");
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    ReceiveFragment rf = getReceiveFragment();
-                    if (rf != null && rf.isAdded()) {
-                        rf.updateChatStatus("Disconnected", R.color.accent_red);
-                    }
-                });
+                    addSystemChatMessage("Chat disconnected");
                 }
             }
         }, "ChatClientThread");
@@ -4008,38 +3640,29 @@ public class MainActivity extends AppCompatActivity
         }
     };
 
-    @Override
     public void onDuplexQualityChanged(int presetIndex) {
         // Duplex ALWAYS uses 48kHz Stereo 16-bit
         // Android AudioPlaybackCapture only works at 48kHz (system mixer limit)
-        // This callback is now a no-op since spinner is removed
     }
 
-    @Override
     public void onDuplexTogglePlayPause() {
         togglePlayPause();
     }
 
-    @Override
     public void onDuplexSkipPrev() {
         onSkipPrevious();
     }
 
-    @Override
     public void onDuplexSkipNext() {
         onSkipNext();
     }
 
-    @Override
     public void onDuplexChatSend(String message) {
         if (!isDuplexActive.get() || duplexChatOut == null) return;
         String senderName = SettingsFragment.getClientName(this);
-        // Show in local UI
         runOnUiThread(() -> {
-            DuplexFragment df = getDuplexFragment();
-            if (df != null && df.isAdded()) {
-                df.addChatMessage(
-                    new ChatMessage("You", message, ChatMessage.TYPE_SENT));
+            if (composeHost != null) {
+                composeHost.onDuplexChatMessage("You", message, true, false);
             }
         });
         // Send over network
@@ -4052,17 +3675,15 @@ public class MainActivity extends AppCompatActivity
         }, "DuplexChatSend").start();
     }
 
-    @Override
     public void onDuplexHost() {
         if (isDuplexActive.get()) return;
-        DuplexFragment df = getDuplexFragment();
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            if (df != null) df.updateStatus("Requires Android 10+");
+            notifyDuplexStatus("Requires Android 10+");
             return;
         }
         String other = activeOtherMode("Duplex");
         if (other != null) {
-            if (df != null) df.updateStatus(modeBusyMessage(other));
+            notifyDuplexStatus(modeBusyMessage(other));
             return;
         }
         if (!hasRecordAudioPermission()) {
@@ -4072,27 +3693,26 @@ public class MainActivity extends AppCompatActivity
             return; // continues in onRequestPermissionsResult
         }
         isDuplexActive.set(true);
-        if (df != null) {
-            df.setActive(true);
-            df.updateStatus("Requesting audio capture permission...");
-            df.updateConnectionStatus("Starting host...", R.color.accent_orange);
+        onDuplexActiveChanged(true);
+        if (composeHost != null) {
+            composeHost.onDuplexActiveChanged(true, true, "");
+            composeHost.onDuplexStatus("Requesting audio capture permission...");
+            composeHost.onDuplexConnectionStatus("Starting host...", false);
         }
         duplexPendingMode = "host";
         duplexPendingIp = null;
         duplexResultLauncher.launch(projectionManager.createScreenCaptureIntent());
     }
 
-    @Override
     public void onDuplexJoin(String ip) {
         if (isDuplexActive.get()) return;
-        DuplexFragment df = getDuplexFragment();
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            if (df != null) df.updateStatus("Requires Android 10+");
+            notifyDuplexStatus("Requires Android 10+");
             return;
         }
         String other = activeOtherMode("Duplex");
         if (other != null) {
-            if (df != null) df.updateStatus(modeBusyMessage(other));
+            notifyDuplexStatus(modeBusyMessage(other));
             return;
         }
         if (!hasRecordAudioPermission()) {
@@ -4103,10 +3723,11 @@ public class MainActivity extends AppCompatActivity
             return; // continues in onRequestPermissionsResult
         }
         isDuplexActive.set(true);
-        if (df != null) {
-            df.setActive(true);
-            df.updateStatus("Requesting audio capture permission...");
-            df.updateConnectionStatus("Connecting...", R.color.accent_orange);
+        onDuplexActiveChanged(true);
+        if (composeHost != null) {
+            composeHost.onDuplexActiveChanged(true, false, ip);
+            composeHost.onDuplexStatus("Requesting audio capture permission...");
+            composeHost.onDuplexConnectionStatus("Connecting...", false);
         }
         duplexPendingMode = "join";
         duplexPendingIp = ip;
@@ -4117,8 +3738,7 @@ public class MainActivity extends AppCompatActivity
         // Update notification immediately with initial metadata
         updateDuplexNotificationNow();
 
-        DuplexFragment df = getDuplexFragment();
-        if (df != null) df.updateStatus("Waiting for peer on port " + DUPLEX_PORT + "...");
+        notifyDuplexStatus("Waiting for peer on port " + DUPLEX_PORT + "...");
         startUniversalDiscoveryServer("DUPLEX");
         duplexAcceptThread = new Thread(() -> {
             try {
@@ -4128,11 +3748,9 @@ public class MainActivity extends AppCompatActivity
                 client.setTcpNoDelay(SettingsFragment.isTcpNoDelay(MainActivity.this));
                 String peerIp = client.getInetAddress().getHostAddress();
                 mainHandler.post(() -> {
-                    DuplexFragment f = getDuplexFragment();
-                    if (f != null) {
-                        f.updateStatus("Connected to " + peerIp);
-                        f.updateConnectionStatus("Connected — Full Duplex",
-                                R.color.accent_green);
+                    if (composeHost != null) {
+                        composeHost.onDuplexActiveChanged(true, true, peerIp);
+                        composeHost.onDuplexConnectionStatus("Connected — Full Duplex", true);
                     }
                     updateDuplexNotificationNow();
                     duplexNotifHandler.postDelayed(duplexNotifRunnable, 2000);
@@ -4142,8 +3760,7 @@ public class MainActivity extends AppCompatActivity
             } catch (IOException e) {
                 if (isDuplexActive.get()) {
                     mainHandler.post(() -> {
-                        DuplexFragment f = getDuplexFragment();
-                        if (f != null) f.updateStatus("Host error: " + e.getMessage());
+                        notifyDuplexStatus("Host error: " + e.getMessage());
                         onDuplexStop();
                     });
                 }
@@ -4156,8 +3773,7 @@ public class MainActivity extends AppCompatActivity
         // Update notification immediately
         updateDuplexNotificationNow();
 
-        DuplexFragment df = getDuplexFragment();
-        if (df != null) df.updateStatus("Connecting to " + ip + "...");
+        notifyDuplexStatus("Connecting to " + ip + "...");
         new Thread(() -> {
             try {
                 Socket socket = new Socket();
@@ -4166,11 +3782,9 @@ public class MainActivity extends AppCompatActivity
                 socket.connect(new InetSocketAddress(ip, DUPLEX_PORT),
                         SettingsFragment.getConnTimeoutMs(this));
                 mainHandler.post(() -> {
-                    DuplexFragment f = getDuplexFragment();
-                    if (f != null) {
-                        f.updateStatus("Connected to " + ip);
-                        f.updateConnectionStatus("Connected — Full Duplex",
-                                R.color.accent_green);
+                    if (composeHost != null) {
+                        composeHost.onDuplexActiveChanged(true, false, ip);
+                        composeHost.onDuplexConnectionStatus("Connected — Full Duplex", true);
                     }
                     updateDuplexNotificationNow();
                     duplexNotifHandler.postDelayed(duplexNotifRunnable, 2000);
@@ -4179,8 +3793,7 @@ public class MainActivity extends AppCompatActivity
                 startDuplexChat(false, ip);
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    DuplexFragment f = getDuplexFragment();
-                    if (f != null) f.updateStatus("Connection failed: " + e.getMessage());
+                    notifyDuplexStatus("Connection failed: " + e.getMessage());
                     onDuplexStop();
                 });
             }
@@ -4268,11 +3881,7 @@ public class MainActivity extends AppCompatActivity
                 if (rec == null || rec.getState() != AudioRecord.STATE_INITIALIZED) {
                     PipelineLog.w("CAPTURE_OPEN", "duplex AudioRecord init failed");
                     // Connection stays up: we still hear the peer, the peer just gets no audio from us
-                    mainHandler.post(() -> {
-                        DuplexFragment df = getDuplexFragment();
-                        if (df != null) df.updateStatus(
-                                "Capture failed on this phone — you can still hear the other side");
-                    });
+                    notifyDuplexStatus("Capture failed on this phone — you can still hear the other side");
                     return;
                 }
                 duplexRecorder = rec;
@@ -4298,11 +3907,7 @@ public class MainActivity extends AppCompatActivity
                                 PipelineLog.w("READ_ERR", "duplex AudioRecord.read=" + read);
                             }
                             if (read == AudioRecord.ERROR_DEAD_OBJECT && ++deadReads >= 5) {
-                                mainHandler.post(() -> {
-                                    DuplexFragment df = getDuplexFragment();
-                                    if (df != null) df.updateStatus(
-                                            "Audio capture lost (audio system error)");
-                                });
+                                notifyDuplexStatus("Audio capture lost (audio system error)");
                                 break;
                             }
                         }
@@ -4311,10 +3916,7 @@ public class MainActivity extends AppCompatActivity
                 }
             } catch (Exception e) {
                 if (isDuplexActive.get()) {
-                    mainHandler.post(() -> {
-                        DuplexFragment df = getDuplexFragment();
-                        if (df != null) df.updateStatus("Send error: " + e.getMessage());
-                    });
+                    notifyDuplexStatus("Send error: " + e.getMessage());
                 }
             } finally {
                 if (rec != null && duplexRecorder == rec) duplexRecorder = null;
@@ -4451,18 +4053,15 @@ public class MainActivity extends AppCompatActivity
                         final String fCh = chStr;
 
                         mainHandler.post(() -> {
-                            DuplexFragment df = getDuplexFragment();
-                            if (df != null) {
-                                df.updateStats(
+                            if (composeHost != null) {
+                                composeHost.onDuplexStats(
                                         sentKbps + " kbps",
-                                        recvKbps + " kbps", dur);
-                                df.updateDetailedStats(
-                                        fSr, pingStr, fCh);
-                                df.updateConnectionStatus(
-                                        "Connected — Full Duplex",
-                                        R.color.accent_green);
-                                df.updateNowPlaying(fT, fS, fA);
-                                df.updateNowPlayingElapsed(dur);
+                                        recvKbps + " kbps",
+                                        dur, fSr, pingStr, fCh);
+                                composeHost.onDuplexConnectionStatus(
+                                        "Connected — Full Duplex", true);
+                                composeHost.onDuplexNowPlaying(fT, fS, fA != null);
+                                composeHost.onDuplexElapsed(dur);
                             }
                             AudioCaptureService.updateNotification(
                                     MainActivity.this, fT, fS, fA,
@@ -4472,11 +4071,7 @@ public class MainActivity extends AppCompatActivity
                 }
             } catch (Exception e) {
                 if (isDuplexActive.get()) {
-                    mainHandler.post(() -> {
-                        DuplexFragment df = getDuplexFragment();
-                        if (df != null) df.updateStatus(
-                                "Receive error: " + e.getMessage());
-                    });
+                    notifyDuplexStatus("Receive error: " + e.getMessage());
                 }
             } finally {
                 cleanupTrack(duplexTrack);
@@ -4491,7 +4086,6 @@ public class MainActivity extends AppCompatActivity
         duplexRecvThread.start();
     }
 
-    @Override
     public void onDuplexStop() {
         isDuplexActive.set(false);
         stopDiscoveryServer();
@@ -4531,11 +4125,11 @@ public class MainActivity extends AppCompatActivity
         if (duplexChatThread != null) duplexChatThread.interrupt();
         duplexChatThread = null;
         stopForegroundService();
+        onDuplexActiveChanged(false);
         mainHandler.post(() -> {
-            DuplexFragment df = getDuplexFragment();
-            if (df != null && df.isAdded()) {
-                df.setActive(false);
-                df.updateStatus("Stopped \u2014 Ready to host or join");
+            if (composeHost != null) {
+                composeHost.onDuplexActiveChanged(false, false, "");
+                composeHost.onDuplexStatus("Stopped \u2014 Ready to host or join");
             }
         });
     }
@@ -4568,9 +4162,8 @@ public class MainActivity extends AppCompatActivity
         final String fT = title, fS = subtitle;
         final Bitmap fA = art;
         runOnUiThread(() -> {
-            DuplexFragment df = getDuplexFragment();
-            if (df != null && df.isAdded()) {
-                df.updateNowPlaying(fT, fS, fA);
+            if (composeHost != null) {
+                composeHost.onDuplexNowPlaying(fT, fS, fA != null);
             }
         });
     }
@@ -4687,10 +4280,8 @@ public class MainActivity extends AppCompatActivity
                         new java.io.BufferedInputStream(chatSock.getInputStream()));
 
                 mainHandler.post(() -> {
-                    DuplexFragment df = getDuplexFragment();
-                    if (df != null && df.isAdded()) {
-                        df.updateChatStatus("Connected", R.color.accent_green);
-                        df.addSystemMessage("Chat connected");
+                    if (composeHost != null) {
+                        composeHost.onDuplexChatMessage("", "Chat connected", false, true);
                     }
                 });
 
@@ -4701,11 +4292,8 @@ public class MainActivity extends AppCompatActivity
                     if (cmd == CHAT_MSG) {
                         String[] parts = readChatMessage(duplexChatIn);
                         mainHandler.post(() -> {
-                            DuplexFragment df = getDuplexFragment();
-                            if (df != null && df.isAdded()) {
-                                df.addChatMessage(
-                                    new ChatMessage(parts[0], parts[1],
-                                            ChatMessage.TYPE_RECEIVED));
+                            if (composeHost != null) {
+                                composeHost.onDuplexChatMessage(parts[0], parts[1], false, false);
                             }
                         });
                     } else if (cmd == CHAT_METADATA) {
@@ -4740,9 +4328,8 @@ public class MainActivity extends AppCompatActivity
                         final String fS = duplexRemoteArtist;
                         final Bitmap fA = art;
                         mainHandler.post(() -> {
-                            DuplexFragment df = getDuplexFragment();
-                            if (df != null && df.isAdded()) {
-                                df.updateNowPlaying(fT, fS, fA);
+                            if (composeHost != null) {
+                                composeHost.onDuplexNowPlaying(fT, fS, fA != null);
                             }
                             AudioCaptureService.updateNotification(
                                     MainActivity.this, fT, fS, fA,
@@ -4783,10 +4370,8 @@ public class MainActivity extends AppCompatActivity
             } catch (Exception e) {
                 if (isDuplexActive.get()) {
                     mainHandler.post(() -> {
-                        DuplexFragment df = getDuplexFragment();
-                        if (df != null && df.isAdded()) {
-                            df.updateChatStatus("Disconnected",
-                                    R.color.accent_red);
+                        if (composeHost != null) {
+                            composeHost.onDuplexChatMessage("", "Chat disconnected", false, true);
                         }
                     });
                 }
@@ -4804,63 +4389,45 @@ public class MainActivity extends AppCompatActivity
     // ==================== AUTO DISCOVERY FOR ALL MODES ========================
     // ==========================================================================
 
-    @Override
     public void onScanForStreamHost() {
-        ReceiveFragment rfInit = getReceiveFragment();
-        if (rfInit != null) rfInit.setStatus("Scanning for stream host on network...");
         scanForHost("SS_DISCOVER_STREAM", "SS_HOST_STREAM:", hostIp -> {
             mainHandler.post(() -> {
-                ReceiveFragment rf = getReceiveFragment();
-                if (rf != null && rf.isAdded()) {
-                    rf.setIpInput(hostIp);
-                    rf.setStatus("Found stream host at " + hostIp);
-                }
+                if (composeHost != null) composeHost.onReceiveScanResult(hostIp);
             });
         }, () -> {
             mainHandler.post(() -> {
-                ReceiveFragment rf = getReceiveFragment();
-                if (rf != null && rf.isAdded()) {
-                    rf.setStatus("No stream host found. Enter IP manually.");
-                }
+                if (composeHost != null) composeHost.onReceiveScanResult(null);
             });
         });
     }
 
-    @Override
     public void onScanForDuplexHost() {
-        DuplexFragment dfInit = getDuplexFragment();
-        if (dfInit != null) dfInit.updateStatus("Scanning for duplex host on network...");
         scanForHost("SS_DISCOVER_DUPLEX", "SS_HOST_DUPLEX:", hostIp -> {
             mainHandler.post(() -> {
-                DuplexFragment df = getDuplexFragment();
-                if (df != null && df.isAdded()) {
-                    df.setIpInput(hostIp);
-                    df.updateStatus("Found duplex host at " + hostIp);
-                }
+                if (composeHost != null) composeHost.onDuplexScanResult(hostIp);
             });
         }, () -> {
             mainHandler.post(() -> {
-                DuplexFragment df = getDuplexFragment();
-                if (df != null && df.isAdded()) {
-                    df.updateStatus("No duplex host found. Enter IP manually.");
-                }
+                if (composeHost != null) composeHost.onDuplexScanResult(null);
             });
         });
     }
 
     @Override
     public void onScanForHost() {
-        if (fileShareFragment != null) fileShareFragment.setStatus("Scanning for file share host on network...");
+        fileShareFragment.setStatus("Scanning for file share host on network...");
         scanForHost("SS_DISCOVER_FILE", "SS_HOST_FILE:", hostIp -> {
             mainHandler.post(() -> {
-                if (fileShareFragment != null && fileShareFragment.isAdded()) {
+                if (fileShareFragment.isAdded()) {
                     fileShareFragment.setPeerIp(hostIp);
+                    fileShareFragment.showScanResult(hostIp);
                     fileShareFragment.setStatus("Found host at " + hostIp);
                 }
             });
         }, () -> {
             mainHandler.post(() -> {
-                if (fileShareFragment != null && fileShareFragment.isAdded()) {
+                if (fileShareFragment.isAdded()) {
+                    fileShareFragment.showScanResult(null);
                     fileShareFragment.setStatus("No host found. Enter IP manually.");
                 }
             });
@@ -5445,5 +5012,71 @@ public class MainActivity extends AppCompatActivity
         if (fileName == null) return "";
         int dot = fileName.lastIndexOf('.');
         return dot >= 0 ? fileName.substring(dot + 1) : "";
+    }
+
+    private MainActivityActions createComposeActions() {
+        return new MainActivityActions() {
+            @Override public String getDeviceIp() { return MainActivity.this.getDeviceIp(); }
+            @Override public void bindDiscoverySocket(@NonNull DatagramSocket socket) { bindToLan(socket); }
+            @Override public void collectLanBroadcastTargets(@NonNull List<InetAddress> lanOut, @NonNull List<InetAddress> otherOut) {
+                collectSubnetBroadcasts(lanOut, otherOut);
+            }
+            @Override public boolean hasLanNetwork() { return lanNetwork != null; }
+            @Override public int[][] getQualityPresetSpecs() { return QUALITY_PRESETS; }
+
+            @Override public boolean isStreamActive() { return isStreaming.get(); }
+            @Override public boolean isReceiveActive() { return isReceiving.get(); }
+            @Override public boolean isDuplexActive() { return isDuplexActive.get(); }
+            @Override public boolean isFileShareActive() { return isFileShareActive.get(); }
+
+            @Override public void startStreamingWithPreset(int presetIndex) {
+                selectedPreset = Math.max(0, Math.min(presetIndex, QUALITY_PRESETS.length - 1));
+                onStartStreaming();
+            }
+            @Override public void stopStreaming() { MainActivity.this.onStopStreaming(); }
+            @Override public void togglePlayPause() { MainActivity.this.togglePlayPause(); }
+            @Override public void sendDirectChat(@NonNull String text) { MainActivity.this.onChatSend(text); }
+
+            @Override public void scanStreamHost() { MainActivity.this.onScanForStreamHost(); }
+            @Override public void startReceiving(@NonNull String ip) { MainActivity.this.onStartReceiving(ip); }
+            @Override public void stopReceiving() { MainActivity.this.onStopReceiving(); }
+            @Override public void skipPrev() { MainActivity.this.onSkipPrevious(); }
+            @Override public void skipNext() { MainActivity.this.onSkipNext(); }
+
+            @Override public void scanDuplexHost() { MainActivity.this.onScanForDuplexHost(); }
+            @Override public void startDuplexHost() { MainActivity.this.onDuplexHost(); }
+            @Override public void joinDuplex(@NonNull String ip) { MainActivity.this.onDuplexJoin(ip); }
+            @Override public void stopDuplex() { MainActivity.this.onDuplexStop(); }
+            @Override public void toggleDuplexPlayPause() { MainActivity.this.onDuplexTogglePlayPause(); }
+            @Override public void duplexSkipPrev() { MainActivity.this.onDuplexSkipPrev(); }
+            @Override public void duplexSkipNext() { MainActivity.this.onDuplexSkipNext(); }
+            @Override public void sendDuplexChat(@NonNull String text) { MainActivity.this.onDuplexChatSend(text); }
+
+            @Override public void startFileShareHost() { MainActivity.this.onFileShareHost(); }
+            @Override public void startFileShareJoinWithCode(@NonNull String ip, @NonNull String code6) {
+                MainActivity.this.onFileShareJoinWithCode(ip, code6);
+            }
+            @Override public void stopFileShare() { MainActivity.this.onFileShareStop(); }
+            @Override public void pickAndAddPartySongs() { MainActivity.this.onPickAndAddSongs(); }
+            @Override public void syncPlayPause() { MainActivity.this.onSyncPlayPause(); }
+            @Override public void syncSeek(int positionMs) { MainActivity.this.onSyncSeek(positionMs); }
+            @Override public void syncSkipNext() { MainActivity.this.onSyncSkipNext(); }
+            @Override public void syncSkipPrev() { MainActivity.this.onSyncSkipPrev(); }
+            @Override public void selectPartyTrack(int position, @NonNull FileQueueItem item) {
+                MainActivity.this.onTrackSelected(position, item);
+            }
+            @Override public void removePartyTrack(int position, @NonNull FileQueueItem item) {
+                MainActivity.this.onTrackRemoved(position, item);
+            }
+            @Override public void movePartyTrack(int fromPos, int toPos) {
+                MainActivity.this.onTrackMoved(fromPos, toPos);
+            }
+            @Override public void setPartyStereoMode(int mode) { MainActivity.this.onStereoModeChanged(mode); }
+            @Override public void savePartyCurrentTrack() { MainActivity.this.onSaveCurrentTrack(); }
+            @Override public void downloadPartyTrack(int position, @NonNull FileQueueItem item) {
+                MainActivity.this.onTrackDownload(position, item);
+            }
+            @Override public void scanFileShareHost() { MainActivity.this.onScanForHost(); }
+        };
     }
 }

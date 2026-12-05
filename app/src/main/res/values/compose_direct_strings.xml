@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cast This Phone / Direct UI Strings (Sentence case, plain language) -->
+    <string name="direct_security_notice">Not encrypted. Anyone on this Wi-Fi can listen.</string>
+
+    <string name="direct_send_title">Cast this phone</string>
+    <string name="direct_receive_title">Receive audio</string>
+    <string name="direct_duplex_title">Two-way audio</string>
+
+    <string name="direct_device_ip_label">This phone’s IP</string>
+    <string name="direct_host_ip_label">Host IP address</string>
+    <string name="direct_peer_ip_label">Other phone’s IP</string>
+    <string name="direct_ip_unavailable">Wi-Fi not connected</string>
+    <string name="direct_tap_to_copy">Tap to copy</string>
+    <string name="direct_copied">Copied</string>
+    <string name="direct_cd_copy_ip">Copy IP address</string>
+    <string name="direct_ip_hint">192.168.1.42</string>
+    <string name="direct_recent_ips">Recent addresses</string>
+    <string name="direct_scan">Scan</string>
+    <string name="direct_scanning">Scanning…</string>
+    <string name="direct_scan_timed_out">No hosts answered on this Wi-Fi</string>
+    <string name="direct_enter_ip_hint">Enter or scan a host IP address first.</string>
+
+    <!-- Quality Presets -->
+    <string name="direct_quality_label">Audio quality</string>
+    <string name="direct_quality_sheet_title">Choose audio quality</string>
+    <string name="direct_quality_sheet_subtitle">Higher quality uses more Wi-Fi bandwidth.</string>
+    <string name="direct_preset_0_name">Ultra Low</string>
+    <string name="direct_preset_0_detail">44.1 kHz · Mono · 16-bit</string>
+    <string name="direct_preset_1_name">Low Latency</string>
+    <string name="direct_preset_1_detail">44.1 kHz · Stereo · 16-bit</string>
+    <string name="direct_preset_2_name">Balanced</string>
+    <string name="direct_preset_2_detail">48 kHz · Stereo · 16-bit</string>
+    <string name="direct_preset_3_name">High Quality</string>
+    <string name="direct_preset_3_detail">48 kHz · Stereo · 24-bit</string>
+    <string name="direct_preset_4_name">Maximum</string>
+    <string name="direct_preset_4_detail">48 kHz · Stereo · 24-bit (large buffer)</string>
+    <string name="direct_preset_5_name">Hi-Res</string>
+    <string name="direct_preset_5_detail">96 kHz · Stereo · 24-bit</string>
+    <string name="direct_preset_6_name">Hi-Res Ultra</string>
+    <string name="direct_preset_6_detail">192 kHz · Stereo · 24-bit</string>
+
+    <!-- Send Actions & Status -->
+    <string name="direct_start_casting">Start casting</string>
+    <string name="direct_stop_casting">Stop casting</string>
+    <string name="direct_consent_error_title">Casting needs permission to capture audio</string>
+    <string name="direct_try_again">Try again</string>
+    <string name="direct_listeners_zero">0 listeners connected</string>
+    <string name="direct_listeners_one">1 listener connected</string>
+    <string name="direct_listeners_many">%1$d listeners connected</string>
+    <string name="direct_capturing_audio">Capturing audio from this phone</string>
+
+    <!-- Now Playing -->
+    <string name="direct_now_playing_live">Live</string>
+    <string name="direct_now_playing_paused">Paused</string>
+    <string name="direct_now_playing_host">Playing on host</string>
+    <string name="direct_now_playing_peer">Playing on other phone</string>
+    <string name="direct_cd_album_art">Album artwork</string>
+
+    <!-- Receive & Duplex Actions & Status -->
+    <string name="direct_connect">Connect</string>
+    <string name="direct_leave">Leave</string>
+    <string name="direct_waiting_host">Waiting for host…</string>
+    <string name="direct_duplex_format_label">Audio format</string>
+    <string name="direct_duplex_format_value">48 kHz · Stereo · 16-bit</string>
+    <string name="direct_duplex_host_role">Hosting two-way</string>
+    <string name="direct_duplex_join_role">Joined two-way</string>
+    <string name="direct_host">Host</string>
+    <string name="direct_join">Join</string>
+    <string name="direct_waiting_peer">Waiting for other phone…</string>
+
+    <!-- Room Chat -->
+    <string name="direct_chat">Chat</string>
+    <string name="direct_cd_chat">Open room chat</string>
+    <string name="direct_cd_chat_unread">Open room chat, %1$d unread</string>
+    <string name="direct_chat_title">Room chat</string>
+    <string name="direct_chat_close">Close room chat</string>
+    <string name="direct_chat_empty">No messages yet. Say hello to start chatting.</string>
+    <string name="direct_chat_you">You</string>
+    <string name="direct_chat_placeholder">Message…</string>
+    <string name="direct_chat_send">Send message</string>
+    <string name="direct_chat_listeners_one">· 1 listener</string>
+    <string name="direct_chat_listeners_many">· %1$d listeners</string>
+
+    <!-- Runtime Bridge Status & Telemetry -->
+    <string name="direct_retry_permission">Try again</string>
+    <string name="direct_status_waiting_receivers">Waiting for listeners…</string>
+    <string name="direct_status_streaming_count">Streaming to %1$d listener(s)</string>
+    <string name="direct_status_connecting_to">Connecting to %1$s…</string>
+    <string name="direct_status_waiting_peer">Waiting for other phone on port 5003…</string>
+    <string name="direct_stream_fallback_title">Audio Stream</string>
+    <string name="direct_stream_fallback_subtitle">Capturing device audio</string>
+    <string name="direct_receive_fallback_title">Incoming Stream</string>
+    <string name="direct_receive_fallback_subtitle">Listening to host</string>
+    <string name="direct_duplex_fallback_title">Full Duplex Stream</string>
+    <string name="direct_duplex_fallback_subtitle">48.0 kHz · Stereo · 16-bit</string>
+    <string name="direct_recents_hint">Keep SoundShare in Recents to preserve your active audio session.</string>
+    <string name="direct_metric_bitrate">Bitrate</string>
+    <string name="direct_metric_latency">Latency</string>
+    <string name="direct_metric_transferred">Transferred</string>
+    <string name="direct_metric_elapsed">Elapsed</string>
+    <string name="direct_metric_sent">Sent</string>
+    <string name="direct_metric_received">Received</string>
+    <string name="direct_metric_format">Format</string>
+</resources>

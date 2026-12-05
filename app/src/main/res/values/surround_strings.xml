@@ -11,7 +11,7 @@
     <string name="surround_mode_host">Host</string>
     <string name="surround_mode_peer_desc">Plays one surround position from a host phone.</string>
     <string name="surround_mode_host_desc">Streams lossless music to connected speaker phones.</string>
-    <string name="surround_mode_hint">Speaker: plays one channel. Host: sends music to speakers.</string>
+    <string name="surround_mode_hint">Join as a speaker or host lossless 5.1 music.</string>
     <string name="surround_start">Start</string>
     <string name="surround_stop">Stop</string>
     <string name="surround_starting">Starting…</string>
@@ -30,8 +30,8 @@
     <string name="surround_change_track">Change track</string>
     <string name="surround_nothing_playing">Nothing playing yet</string>
     <string name="surround_nothing_playing_hint">Choose a FLAC, WAV, MKV, or Dolby Atmos file to stream.</string>
-    <string name="surround_virtual51">Virtual 5.1 (fill all speakers from stereo)</string>
-    <string name="surround_virtual51_desc">Upmixes stereo tracks to Centre, Subwoofer, and Surround.</string>
+    <string name="surround_virtual51">Virtual 5.1</string>
+    <string name="surround_virtual51_desc">Upmixes stereo tracks to fill all 5.1 speakers</string>
     <string name="surround_virtual51_on">On</string>
     <string name="surround_virtual51_off">Off</string>
     <string name="surround_turn_on">Turn on</string>
@@ -43,7 +43,7 @@
     <string name="surround_room_label">Speakers in the room</string>
     <string name="surround_host_map_hint">Tap a connected speaker on the map or list to calibrate or disconnect it.</string>
     <string name="surround_roster">Connected phones</string>
-    <string name="surround_no_speakers">No speakers connected yet. Share the pairing code above.</string>
+    <string name="surround_no_speakers">No speakers connected yet</string>
     <string name="surround_manage">Manage</string>
     <string name="surround_kick">Disconnect speaker</string>
     <string name="surround_calibrate_room">Calibrate room</string>
@@ -56,7 +56,7 @@
     <string name="surround_name_label">Host name</string>
     <string name="surround_host_name_hint">Name speakers see</string>
     <string name="surround_format_label">Audio format on the network</string>
-    <string name="surround_bass_mgmt">Send deep bass to the subwoofer (bass management)</string>
+    <string name="surround_bass_mgmt">Bass management</string>
 
     <!-- Speaker pairing & active -->
     <string name="surround_find_pair_title">Find &amp; pair with host</string>

@@ -2,36 +2,44 @@ package com.example.soundshare.ui.party
 
 import android.graphics.Bitmap
 import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,32 +47,28 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -73,25 +77,22 @@ import com.example.soundshare.R
 import com.example.soundshare.fileshare.FsProtocol
 import com.example.soundshare.ui.components.CollapsibleTelemetryStrip
 import com.example.soundshare.ui.components.HairlineDivider
-import com.example.soundshare.ui.components.HoldToStopButton
 import com.example.soundshare.ui.components.InlineBanner
 import com.example.soundshare.ui.components.InsetWell
-import com.example.soundshare.ui.components.LedIndicatorDot
 import com.example.soundshare.ui.components.MirroredActionRow
-import com.example.soundshare.ui.components.PairingCodeStrip
 import com.example.soundshare.ui.components.PhoneChipRow
 import com.example.soundshare.ui.components.PrimaryActionButton
 import com.example.soundshare.ui.components.SecondaryActionButton
 import com.example.soundshare.ui.components.SegmentedOptionRow
+import com.example.soundshare.ui.components.SessionFooterBar
+import com.example.soundshare.ui.components.SessionInviteCard
 import com.example.soundshare.ui.components.SixDigitCodeInput
 import com.example.soundshare.ui.components.SoundShareSessionFrame
 import com.example.soundshare.ui.components.SurfaceSection
-import com.example.soundshare.ui.components.buildJoinUri
-import com.example.soundshare.ui.components.generateQrBitmap
+import com.example.soundshare.ui.components.TonalSurfaceCard
+import com.example.soundshare.ui.player.SharedMusicPlayerScreen
 import com.example.soundshare.ui.state.ActiveMode
-import com.example.soundshare.ui.state.BannerTone
 import com.example.soundshare.ui.state.GlobalMediaBarModel
-import com.example.soundshare.ui.state.InlineBannerModel
 import com.example.soundshare.ui.state.LedStatus
 import com.example.soundshare.ui.state.PartyLyricsUi
 import com.example.soundshare.ui.state.PartyTrackUi
@@ -105,8 +106,6 @@ import com.example.soundshare.ui.theme.SoundShareCorners
 import com.example.soundshare.ui.theme.SoundShareTheme
 import com.example.soundshare.ui.theme.SoundShareThemeMode
 import com.example.soundshare.ui.theme.SoundShareThemeTokens
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Stateful Party Mode route collecting [PartyViewModel] state and forwarding actions.
@@ -444,7 +443,7 @@ fun PartyJoinFormScreen(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PartyActiveScreen(
     state: PartyUiState.Active,
@@ -477,16 +476,26 @@ fun PartyActiveScreen(
     onSetVolume: (Float) -> Unit = {},
     onResync: () -> Unit = {},
 ) {
+    @Suppress("UNUSED_VARIABLE")
+    val unusedToggle = onToggleLyrics
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
-    val coroutineScope = rememberCoroutineScope()
+    val reducedMotion = SoundShareThemeTokens.reducedMotion
     var queueSheetOpen by rememberSaveable { mutableStateOf(false) }
-    var fullScreenLyrics by rememberSaveable { mutableStateOf(false) }
+    var standalonePlayerExpanded by rememberSaveable { mutableStateOf(false) }
+    var showStopConfirmDialog by rememberSaveable { mutableStateOf(false) }
     val currentTrack = state.queue.getOrNull(state.currentTrackIndex)
+    val requestStopParty: () -> Unit = {
+        if (state.isHost && state.peers.isNotEmpty()) {
+            showStopConfirmDialog = true
+        } else {
+            onStopParty()
+        }
+    }
 
     LaunchedEffect(currentTrack?.id) {
         if (currentTrack == null) {
-            fullScreenLyrics = false
+            standalonePlayerExpanded = false
         }
     }
 
@@ -501,417 +510,256 @@ fun PartyActiveScreen(
         isAlbumArtError = effectiveArtError,
         defaultBaseColor = colors.bgCanvas,
     )
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
-    val reducedMotion = SoundShareThemeTokens.reducedMotion
+    val channelBadge = when (state.channelMode) {
+        StereoChannelMode.STEREO -> null
+        StereoChannelMode.LEFT -> stringResource(R.string.party_channel_left)
+        StereoChannelMode.RIGHT -> stringResource(R.string.party_channel_right)
+    }
+    val mediaModel = remember(currentTrack, state, albumArt, effectiveArtError, channelBadge) {
+        currentTrack?.let { track ->
+            val cleaned = TrackMetadataFormatter.format(
+                rawTitle = track.title,
+                rawArtist = track.artist,
+                rawAlbum = track.album,
+            )
+            val sub = buildArtistAlbumLine(track).orEmpty()
+            GlobalMediaBarModel(
+                trackId = track.id,
+                title = cleaned.title,
+                subtitle = sub,
+                isPlaying = state.isPlaying,
+                positionMs = state.positionMs,
+                durationMs = state.durationMs,
+                albumArt = albumArt,
+                isAlbumArtError = effectiveArtError,
+                hasNext = state.queue.isNotEmpty(),
+                isHost = state.isHost,
+                isSynced = state.clockLocked,
+                isMuted = state.isMuted,
+                mode = ActiveMode.PARTY,
+                artist = cleaned.artist,
+                album = TrackMetadataFormatter.sanitizeAlbum(track.album),
+                localVolume = state.localVolume,
+                canPlayPause = true,
+                canPrev = state.queue.isNotEmpty(),
+                canNext = state.queue.isNotEmpty(),
+                canSeek = state.durationMs > 0,
+                canSave = track.canSave && track.ready,
+                channelBadge = channelBadge,
+                lyrics = state.lyrics,
+                connectedCount = state.peers.size,
+                activeSessionSummary = state.statusText,
+                hasQueue = state.queue.isNotEmpty(),
+            )
+        }
+    }
 
     CompositionLocalProvider(LocalRootAmbientPalette provides ambientBackdropColors) {
-        BoxWithConstraints(modifier = modifier) {
-            val isLandscapeSplit = maxWidth > maxHeight && maxWidth >= 540.dp
+        SharedTransitionLayout(modifier = modifier) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isLandscapeSplit = maxWidth > maxHeight && maxWidth >= 540.dp
+                val showStandalonePlayer = !hasRootMediaBar && standalonePlayerExpanded && mediaModel != null
 
-            SoundShareSessionFrame(
-                title = stringResource(R.string.party_title),
-                onBack = onBack,
-                trailingStatus = if (state.clockLocked) stringResource(R.string.party_status_synced) else null,
-                backdrop = if (hasRootBackdrop) {
-                    null
-                } else {
-                    {
-                        GlassyAmbientBackdrop(
-                            backdropColors = ambientBackdropColors,
-                            baseColor = colors.bgCanvas,
-                            modifier = Modifier.testTag("party_ambient_backdrop"),
-                        )
-                    }
-                },
-                bottomBar = {
-                    val mediaModel = if (currentTrack != null) {
-                        val cleaned = TrackMetadataFormatter.format(
-                            rawTitle = currentTrack.title,
-                            rawArtist = currentTrack.artist,
-                            rawAlbum = currentTrack.album,
-                        )
-                        val sub = buildArtistAlbumLine(currentTrack).orEmpty()
-                        GlobalMediaBarModel(
-                            trackId = currentTrack.id,
-                            title = cleaned.title,
-                            subtitle = sub,
-                            isPlaying = state.isPlaying,
-                            positionMs = state.positionMs,
-                            durationMs = state.durationMs,
-                            albumArt = albumArt,
-                            isAlbumArtError = effectiveArtError,
-                            hasNext = state.queue.isNotEmpty(),
-                            isHost = state.isHost,
-                            isSynced = state.clockLocked,
-                            isMuted = state.isMuted,
-                        )
-                    } else {
+                val trailingStatus = when {
+                    state.isHost && state.peers.isEmpty() -> stringResource(R.string.party_status_zero_joined)
+                    state.clockLocked -> stringResource(R.string.party_status_synced)
+                    else -> stringResource(R.string.party_status_waiting)
+                }
+
+                SoundShareSessionFrame(
+                    title = stringResource(R.string.party_title),
+                    onBack = onBack,
+                    trailingStatus = trailingStatus,
+                    backdrop = if (hasRootBackdrop) {
                         null
-                    }
-                    if (isLandscapeSplit && !hasRootMediaBar && mediaModel != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = spacing.pageMargin, vertical = spacing.xs),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.gap),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FloatingGlassMediaBar(
-                                media = mediaModel,
+                    } else {
+                        {
+                            GlassyAmbientBackdrop(
+                                backdropColors = ambientBackdropColors,
+                                baseColor = colors.bgCanvas,
+                                modifier = Modifier.testTag("party_ambient_backdrop"),
+                            )
+                        }
+                    },
+                    bottomBar = {
+                        if (isLandscapeSplit && !hasRootMediaBar && mediaModel != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = spacing.pageMargin, vertical = spacing.xs),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.gap),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AnimatedVisibility(
+                                    visible = !showStandalonePlayer,
+                                    enter = if (reducedMotion) EnterTransition.None else fadeIn(spring(stiffness = 380f)),
+                                    exit = if (reducedMotion) ExitTransition.None else fadeOut(spring(stiffness = 420f)),
+                                    modifier = Modifier.weight(1.35f),
+                                ) {
+                                    FloatingGlassMediaBar(
+                                        media = mediaModel,
+                                        onPlayPause = onPlayPause,
+                                        onNext = onNext,
+                                        onSeek = onSeek,
+                                        onOpenPlayer = { standalonePlayerExpanded = true },
+                                        onToggleMute = onToggleMute,
+                                        onResync = onResync,
+                                        onEndSession = requestStopParty,
+                                        hapticEnabled = hapticEnabled,
+                                        sharedTransitionScope = this@SharedTransitionLayout,
+                                        animatedVisibilityScope = this@AnimatedVisibility,
+                                    )
+                                }
+                                PartyDockedQueueBar(
+                                    queue = state.queue,
+                                    currentTrackIndex = state.currentTrackIndex,
+                                    onClick = { queueSheetOpen = true },
+                                    modifier = Modifier.weight(0.65f),
+                                )
+                            }
+                        } else {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                if (!hasRootMediaBar && mediaModel != null) {
+                                    AnimatedVisibility(
+                                        visible = !showStandalonePlayer,
+                                        enter = if (reducedMotion) EnterTransition.None else fadeIn(spring(stiffness = 380f)),
+                                        exit = if (reducedMotion) ExitTransition.None else fadeOut(spring(stiffness = 420f)),
+                                    ) {
+                                        FloatingGlassMediaBar(
+                                            media = mediaModel,
+                                            onPlayPause = onPlayPause,
+                                            onNext = onNext,
+                                            onSeek = onSeek,
+                                            onOpenPlayer = { standalonePlayerExpanded = true },
+                                            onToggleMute = onToggleMute,
+                                            onResync = onResync,
+                                            onEndSession = requestStopParty,
+                                            hapticEnabled = hapticEnabled,
+                                            sharedTransitionScope = this@SharedTransitionLayout,
+                                            animatedVisibilityScope = this@AnimatedVisibility,
+                                            modifier = Modifier.padding(
+                                                horizontal = spacing.pageMargin,
+                                                vertical = spacing.xs,
+                                            ),
+                                        )
+                                    }
+                                }
+                                PartyDockedQueueBar(
+                                    queue = state.queue,
+                                    currentTrackIndex = state.currentTrackIndex,
+                                    onClick = { queueSheetOpen = true },
+                                )
+                            }
+                        }
+                    },
+                    readingContent = {
+                        if (state.errorBanner != null) {
+                            InlineBanner(
+                                banner = state.errorBanner,
+                                onDismiss = onDismissError,
+                            )
+                        }
+                        if (state.statusBanner != null) {
+                            InlineBanner(
+                                banner = state.statusBanner,
+                                onDismiss = onDismissStatus,
+                            )
+                        }
+
+                        SessionInviteCard(
+                            hostIp = state.hostIp,
+                            connectedCount = state.peers.size,
+                            modeSlug = "party",
+                            hostName = hostName,
+                            pairingCode = if (state.isHost) state.pairingCode else "",
+                            title = stringResource(R.string.party_invite_title),
+                            hapticEnabled = hapticEnabled,
+                            testTagPrefix = "party_invite",
+                        )
+
+                        PartyConnectedDevicesCard(
+                            isHost = state.isHost,
+                            statusText = state.statusText,
+                            clockLocked = state.clockLocked,
+                            peers = state.peers,
+                        )
+
+                        PartyThisPhoneOutputCard(
+                            channelMode = state.channelMode,
+                            onSetChannelMode = onSetChannelMode,
+                            hapticEnabled = hapticEnabled,
+                        )
+
+                        if (state.localTransfer != null) {
+                            PartyTransferStrip(transfer = state.localTransfer)
+                        }
+
+                        if (state.queue.isNotEmpty() && currentTrack != null) {
+                            PartyUpNextCard(
+                                queue = state.queue,
+                                currentTrackIndex = state.currentTrackIndex,
+                                onOpenQueue = { queueSheetOpen = true },
+                                hapticEnabled = hapticEnabled,
+                            )
+
+                            if (!isLandscapeSplit && state.telemetry != null) {
+                                CollapsibleTelemetryStrip(telemetry = state.telemetry)
+                            }
+                        }
+                    },
+                    thumbContent = {
+                        if ((isLandscapeSplit || currentTrack == null) && state.telemetry != null) {
+                            CollapsibleTelemetryStrip(telemetry = state.telemetry)
+                        }
+
+                        SessionFooterBar(
+                            destructiveLabel = stringResource(
+                                if (state.isHost) R.string.party_stop_host else R.string.party_stop_peer,
+                            ),
+                            onDestructiveConfirmed = requestStopParty,
+                            connectedCount = state.peers.size,
+                            primaryLabel = if (state.isHost) stringResource(R.string.party_add_songs) else null,
+                            primaryIcon = if (state.isHost) Icons.Rounded.Add else null,
+                            onPrimaryClick = if (state.isHost) onAddSongs else null,
+                            hapticEnabled = hapticEnabled,
+                        )
+                    },
+                )
+
+                if (!hasRootMediaBar) {
+                    AnimatedVisibility(
+                        visible = showStandalonePlayer,
+                        enter = if (reducedMotion) EnterTransition.None else fadeIn(spring(stiffness = 340f)),
+                        exit = if (reducedMotion) ExitTransition.None else fadeOut(spring(stiffness = 380f)),
+                    ) {
+                        if (mediaModel != null) {
+                            SharedMusicPlayerScreen(
+                                player = mediaModel,
+                                onCollapse = { standalonePlayerExpanded = false },
                                 onPlayPause = onPlayPause,
+                                onPrev = onPrev,
                                 onNext = onNext,
                                 onSeek = onSeek,
                                 onToggleMute = onToggleMute,
+                                onVolumeChange = onSetVolume,
                                 onResync = onResync,
-                                onEndSession = onStopParty,
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1.35f),
-                            )
-                            PartyDockedQueueBar(
-                                queue = state.queue,
-                                currentTrackIndex = state.currentTrackIndex,
-                                onClick = { queueSheetOpen = true },
-                                modifier = Modifier.weight(0.65f),
-                            )
-                        }
-                    } else {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            if (!hasRootMediaBar && mediaModel != null) {
-                                FloatingGlassMediaBar(
-                                    media = mediaModel,
-                                    onPlayPause = onPlayPause,
-                                    onNext = onNext,
-                                    onSeek = onSeek,
-                                    onToggleMute = onToggleMute,
-                                    onResync = onResync,
-                                    onEndSession = onStopParty,
-                                    hapticEnabled = hapticEnabled,
-                                    modifier = Modifier.padding(
-                                        horizontal = spacing.pageMargin,
-                                        vertical = spacing.xs,
-                                    ),
-                                )
-                            }
-                            PartyDockedQueueBar(
-                                queue = state.queue,
-                                currentTrackIndex = state.currentTrackIndex,
-                                onClick = { queueSheetOpen = true },
-                            )
-                        }
-                    }
-                },
-                readingContent = {
-                    if (state.errorBanner != null) {
-                        InlineBanner(
-                            banner = state.errorBanner,
-                            onDismiss = onDismissError,
-                        )
-                    }
-                    if (state.statusBanner != null) {
-                        InlineBanner(
-                            banner = state.statusBanner,
-                            onDismiss = onDismissStatus,
-                        )
-                    }
-
-                    if (state.queue.isEmpty() || currentTrack == null) {
-                        PartyHostAndCodeSection(
-                            isHost = state.isHost,
-                            hostIp = state.hostIp,
-                            pairingCode = state.pairingCode,
-                            hostName = hostName,
-                        )
-
-                        PartyPeersAndStatusStrip(
-                            statusText = state.statusText,
-                            clockLocked = state.clockLocked,
-                            peers = state.peers,
-                        )
-
-                        if (state.localTransfer != null) {
-                            PartyTransferStrip(transfer = state.localTransfer)
-                        }
-
-                        PartyEmptyQueueSection(
-                            isHost = state.isHost,
-                            hostIp = state.hostIp,
-                            pairingCode = state.pairingCode,
-                            hostName = hostName,
-                        )
-                    } else if (isLandscapeSplit) {
-                        PartyHostAndCodeSection(
-                            isHost = state.isHost,
-                            hostIp = state.hostIp,
-                            pairingCode = state.pairingCode,
-                            hostName = hostName,
-                        )
-
-                        PartyPeersAndStatusStrip(
-                            statusText = state.statusText,
-                            clockLocked = state.clockLocked,
-                            peers = state.peers,
-                        )
-
-                        if (state.localTransfer != null) {
-                            PartyTransferStrip(transfer = state.localTransfer)
-                        }
-
-                        // Wide landscape keeps Player card in thumb pane & Lyrics card here side-by-side
-                        val cleanedTrack = remember(
-                            currentTrack.id,
-                            currentTrack.title,
-                            currentTrack.artist,
-                            currentTrack.album,
-                        ) {
-                            val cleaned = TrackMetadataFormatter.format(
-                                rawTitle = currentTrack.title,
-                                rawArtist = currentTrack.artist,
-                                rawAlbum = currentTrack.album,
-                            )
-                            currentTrack.copy(title = cleaned.title, artist = cleaned.artist)
-                        }
-                        PartyLyricsGlassCard(
-                            track = cleanedTrack,
-                            lyrics = state.lyrics,
-                            isPlaying = state.isPlaying,
-                            positionMs = state.positionMs,
-                            durationMs = state.durationMs,
-                            onSeek = onSeek,
-                            onEnableOnlineLyrics = onEnableOnlineLyrics,
-                            onOpenFullScreenLyrics = { fullScreenLyrics = true },
-                            hapticEnabled = hapticEnabled,
-                            isHost = state.isHost,
-                        )
-                    } else {
-                        // Portrait: feature separated Player / Lyrics cards right up front with full visibility
-                        PartyPeersAndStatusStrip(
-                            statusText = state.statusText,
-                            clockLocked = state.clockLocked,
-                            peers = state.peers,
-                        )
-
-                        if (state.localTransfer != null) {
-                            PartyTransferStrip(transfer = state.localTransfer)
-                        }
-
-                        val cleanedTrack = remember(
-                            currentTrack.id,
-                            currentTrack.title,
-                            currentTrack.artist,
-                            currentTrack.album,
-                        ) {
-                            val cleaned = TrackMetadataFormatter.format(
-                                rawTitle = currentTrack.title,
-                                rawArtist = currentTrack.artist,
-                                rawAlbum = currentTrack.album,
-                            )
-                            currentTrack.copy(title = cleaned.title, artist = cleaned.artist)
-                        }
-
-                        HorizontalPager(
-                            state = pagerState,
-                            beyondViewportPageCount = 1,
-                            pageSpacing = spacing.gap,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("party_player_lyrics_pager"),
-                        ) { page ->
-                            if (page == 0) {
-                                PartyPlayerGlassCard(
-                                    track = currentTrack,
-                                    albumArt = albumArt,
-                                    isAlbumArtError = effectiveArtError,
-                                    lyrics = state.lyrics,
-                                    isPlaying = state.isPlaying,
-                                    positionMs = state.positionMs,
-                                    durationMs = state.durationMs,
-                                    isHost = state.isHost,
-                                    clockLocked = state.clockLocked,
-                                    isMuted = state.isMuted,
-                                    localVolume = state.localVolume,
-                                    onPlayPause = onPlayPause,
-                                    onPrev = onPrev,
-                                    onNext = onNext,
-                                    onSeek = onSeek,
-                                    onToggleMute = onToggleMute,
-                                    onSetVolume = onSetVolume,
-                                    onResync = onResync,
-                                    onStopParty = onStopParty,
-                                    hapticEnabled = hapticEnabled,
-                                    onOpenLyricsPage = {
-                                        onToggleLyrics()
-                                        coroutineScope.launch {
-                                            if (reducedMotion) {
-                                                pagerState.scrollToPage(1)
-                                            } else {
-                                                pagerState.animateScrollToPage(1)
-                                            }
-                                        }
-                                    },
-                                    onOpenFullScreenLyrics = { fullScreenLyrics = true },
-                                    onSaveCurrentTrack = onSaveCurrentTrack,
-                                )
-                            } else {
-                                PartyLyricsGlassCard(
-                                    track = cleanedTrack,
-                                    lyrics = state.lyrics,
-                                    isPlaying = state.isPlaying,
-                                    positionMs = state.positionMs,
-                                    durationMs = state.durationMs,
-                                    onSeek = onSeek,
-                                    onEnableOnlineLyrics = onEnableOnlineLyrics,
-                                    onOpenFullScreenLyrics = { fullScreenLyrics = true },
-                                    onShowPlayerCard = {
-                                        coroutineScope.launch {
-                                            if (reducedMotion) {
-                                                pagerState.scrollToPage(0)
-                                            } else {
-                                                pagerState.animateScrollToPage(0)
-                                            }
-                                        }
-                                    },
-                                    hapticEnabled = hapticEnabled,
-                                    isHost = state.isHost,
-                                )
-                            }
-                        }
-
-                        PartyHostAndCodeSection(
-                            isHost = state.isHost,
-                            hostIp = state.hostIp,
-                            pairingCode = state.pairingCode,
-                            hostName = hostName,
-                        )
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = stringResource(R.string.party_channel_mode_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkSecondary,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                            SegmentedOptionRow(
-                                options = listOf(
-                                    stringResource(R.string.party_channel_stereo),
-                                    stringResource(R.string.party_channel_left),
-                                    stringResource(R.string.party_channel_right),
-                                ),
-                                selectedIndex = state.channelMode.wireValue,
-                                onSelect = { idx ->
-                                    val mode = StereoChannelMode.entries.getOrElse(idx) { StereoChannelMode.STEREO }
-                                    onSetChannelMode(mode)
+                                onLeaveSession = {
+                                    standalonePlayerExpanded = false
+                                    requestStopParty()
                                 },
+                                onEnableOnlineLyrics = onEnableOnlineLyrics,
+                                onSaveTrack = onSaveCurrentTrack,
+                                onOpenQueue = { queueSheetOpen = true },
+                                onOpenActiveMode = { standalonePlayerExpanded = false },
                                 hapticEnabled = hapticEnabled,
+                                backdropColors = ambientBackdropColors,
+                                sharedTransitionScope = this@SharedTransitionLayout,
+                                animatedVisibilityScope = this@AnimatedVisibility,
                             )
                         }
-
-                        if (state.telemetry != null) {
-                            CollapsibleTelemetryStrip(telemetry = state.telemetry)
-                        }
                     }
-                },
-                thumbContent = {
-                    if (isLandscapeSplit && currentTrack != null) {
-                        PartyPlayerGlassCard(
-                            track = currentTrack,
-                            albumArt = albumArt,
-                            isAlbumArtError = effectiveArtError,
-                            lyrics = state.lyrics,
-                            isPlaying = state.isPlaying,
-                            positionMs = state.positionMs,
-                            durationMs = state.durationMs,
-                            isHost = state.isHost,
-                            clockLocked = state.clockLocked,
-                            isMuted = state.isMuted,
-                            localVolume = state.localVolume,
-                            onPlayPause = onPlayPause,
-                            onPrev = onPrev,
-                            onNext = onNext,
-                            onSeek = onSeek,
-                            onToggleMute = onToggleMute,
-                            onSetVolume = onSetVolume,
-                            onResync = onResync,
-                            onStopParty = onStopParty,
-                            hapticEnabled = hapticEnabled,
-                            onOpenLyricsPage = onToggleLyrics,
-                            onOpenFullScreenLyrics = { fullScreenLyrics = true },
-                            onSaveCurrentTrack = onSaveCurrentTrack,
-                        )
-                    } else if (currentTrack == null && state.isHost) {
-                        HostBorderlessTransport(
-                            isPlaying = state.isPlaying,
-                            onPlayPause = onPlayPause,
-                            onPrev = onPrev,
-                            onNext = onNext,
-                            enabled = false,
-                            hapticEnabled = hapticEnabled,
-                        )
-
-                        AppleMusicPlayerScrubber(
-                            positionMs = state.positionMs,
-                            durationMs = state.durationMs,
-                            interactive = false,
-                            onSeek = onSeek,
-                        )
-                    }
-
-                    if (isLandscapeSplit || currentTrack == null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = stringResource(R.string.party_channel_mode_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkSecondary,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                            SegmentedOptionRow(
-                                options = listOf(
-                                    stringResource(R.string.party_channel_stereo),
-                                    stringResource(R.string.party_channel_left),
-                                    stringResource(R.string.party_channel_right),
-                                ),
-                                selectedIndex = state.channelMode.wireValue,
-                                onSelect = { idx ->
-                                    val mode = StereoChannelMode.entries.getOrElse(idx) { StereoChannelMode.STEREO }
-                                    onSetChannelMode(mode)
-                                },
-                                hapticEnabled = hapticEnabled,
-                            )
-                        }
-
-                        if (state.telemetry != null) {
-                            CollapsibleTelemetryStrip(telemetry = state.telemetry)
-                        }
-                    }
-
-                    if (state.isHost) {
-                        MirroredActionRow(
-                            secondaryContent = {
-                                HoldToStopButton(
-                                    label = stringResource(R.string.party_stop_host),
-                                    connectedCount = state.peers.size,
-                                    onStopConfirmed = onStopParty,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            },
-                            primaryContent = {
-                                PrimaryActionButton(
-                                    label = stringResource(R.string.party_add_songs),
-                                    icon = Icons.Rounded.Add,
-                                    onClick = onAddSongs,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            },
-                        )
-                    } else {
-                        HoldToStopButton(
-                            label = stringResource(R.string.party_stop_peer),
-                            connectedCount = state.peers.size,
-                            onStopConfirmed = onStopParty,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
-            )
+                }
+            }
         }
     }
 
@@ -929,61 +777,340 @@ fun PartyActiveScreen(
             onUndoRemove = onUndoRemove,
             onUndoTimeout = onCommitRemove,
             onSaveTrack = onSaveTrack,
+            hapticEnabled = hapticEnabled,
         )
     }
 
-    if (fullScreenLyrics && currentTrack != null) {
-        val cleaned = TrackMetadataFormatter.format(
-            rawTitle = currentTrack.title,
-            rawArtist = currentTrack.artist,
-            rawAlbum = currentTrack.album,
-        )
-        val subtitle = buildArtistAlbumLine(currentTrack)
-            ?: stringResource(R.string.party_synced_playback)
-        FullScreenGlassLyricsDialog(
-            track = currentTrack.copy(title = cleaned.title, artist = cleaned.artist),
-            subtitle = subtitle,
-            albumArt = albumArt,
-            lyrics = state.lyrics,
-            isPlaying = state.isPlaying,
-            positionMs = state.positionMs,
-            durationMs = state.durationMs,
-            onPlayPause = onPlayPause,
-            onPrev = onPrev,
-            onNext = onNext,
-            onSeek = onSeek,
-            onDismiss = { fullScreenLyrics = false },
-            isAlbumArtError = effectiveArtError,
-            hapticEnabled = hapticEnabled,
-            backdropColors = if (colors.bgCanvas.luminance() <= 0.5f) ambientBackdropColors else null,
+    if (showStopConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showStopConfirmDialog = false },
+            containerColor = colors.bgSurface,
+            titleContentColor = colors.inkPeak,
+            textContentColor = colors.inkSecondary,
+            title = {
+                Text(text = stringResource(R.string.party_stop_confirm_title))
+            },
+            text = {
+                Text(text = stringResource(R.string.party_stop_confirm_message, state.peers.size))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showStopConfirmDialog = false
+                        onStopParty()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.party_stop_confirm_action),
+                        color = colors.ledError,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStopConfirmDialog = false }) {
+                    Text(
+                        text = stringResource(R.string.party_stop_confirm_cancel),
+                        color = colors.inkPrimary,
+                    )
+                }
+            },
+            modifier = Modifier.testTag("party_stop_confirm_dialog"),
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PartyHostAndCodeSection(
+private fun PartyConnectedDevicesCard(
     isHost: Boolean,
-    hostIp: String,
-    pairingCode: String,
-    hostName: String,
+    statusText: String,
+    clockLocked: Boolean,
+    peers: List<PhoneChipModel>,
+    modifier: Modifier = Modifier,
 ) {
     val colors = SoundShareThemeTokens.colors
-    val clipboard = LocalClipboardManager.current
-    val view = LocalView.current
-    var copiedIp by remember { mutableStateOf(false) }
 
-    LaunchedEffect(copiedIp) {
-        if (copiedIp) {
-            delay(1500L)
-            copiedIp = false
+    TonalSurfaceCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("party_connected_devices_card"),
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.party_connected_devices_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.inkPeak,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .padding(end = 8.dp),
+            )
+            if (peers.isNotEmpty() || isHost) {
+                Surface(
+                    shape = SoundShareCorners.pill,
+                    color = colors.toneHighlight,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                ) {
+                    Text(
+                        text = peers.size.toString(),
+                        style = SoundShareThemeTokens.tabular.statSm,
+                        color = if (peers.isNotEmpty()) colors.inkPeak else colors.inkSecondary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+
+        if (peers.isEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.party_no_listeners),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            if (statusText.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            PhoneChipRow(phones = peers)
         }
     }
+}
 
-    SurfaceSection {
+@Composable
+private fun PartyThisPhoneOutputCard(
+    channelMode: StereoChannelMode,
+    onSetChannelMode: (StereoChannelMode) -> Unit,
+    hapticEnabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SoundShareThemeTokens.colors
+
+    TonalSurfaceCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("party_this_phone_output_card"),
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.party_this_phone_output),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.inkPeak,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        SegmentedOptionRow(
+            options = listOf(
+                stringResource(R.string.party_channel_stereo),
+                stringResource(R.string.party_channel_left),
+                stringResource(R.string.party_channel_right),
+            ),
+            selectedIndex = channelMode.wireValue,
+            onSelect = { idx ->
+                val mode = StereoChannelMode.entries.getOrElse(idx) { StereoChannelMode.STEREO }
+                onSetChannelMode(mode)
+            },
+            hapticEnabled = hapticEnabled,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PartyUpNextCard(
+    queue: List<PartyTrackUi>,
+    currentTrackIndex: Int,
+    onOpenQueue: () -> Unit,
+    hapticEnabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
+    val upcomingTracks = remember(queue, currentTrackIndex) {
+        when {
+            queue.isEmpty() -> emptyList()
+            currentTrackIndex < 0 -> queue.take(3)
+            currentTrackIndex < queue.lastIndex -> queue.drop(currentTrackIndex + 1).take(3)
+            else -> emptyList()
+        }
+    }
+    val queueCountText = when (queue.size) {
+        1 -> stringResource(R.string.party_queue_bar_one)
+        else -> stringResource(R.string.party_queue_bar_many, queue.size)
+    }
+
+    TonalSurfaceCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("party_up_next_card")
+            .clip(SoundShareCorners.surface)
+            .clickable(role = Role.Button) {
+                if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                onOpenQueue()
+            },
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .padding(end = 8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                    contentDescription = null,
+                    tint = colors.inkPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.party_up_next_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.inkPeak,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Surface(
+                shape = SoundShareCorners.pill,
+                color = colors.toneHighlight,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = queueCountText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.inkSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+
+        if (upcomingTracks.isEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.party_up_next_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            val basePosition = if (currentTrackIndex >= 0) currentTrackIndex + 2 else 1
+            Spacer(modifier = Modifier.height(12.dp))
+            HairlineDivider()
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                upcomingTracks.forEachIndexed { idx, track ->
+                    val cleaned = remember(track.id, track.title, track.artist, track.album) {
+                        TrackMetadataFormatter.format(
+                            rawTitle = track.title,
+                            rawArtist = track.artist,
+                            rawAlbum = track.album,
+                        )
+                    }
+                    val artistLine = cleaned.artist.takeIf { it.isNotBlank() }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .sizeIn(minWidth = 34.dp, minHeight = 34.dp)
+                                .clip(SoundShareCorners.inset)
+                                .background(colors.toneHighlight)
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = (basePosition + idx).toString(),
+                                style = SoundShareThemeTokens.tabular.statSm,
+                                color = colors.inkPeak,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = cleaned.title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.inkPeak,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (artistLine != null) {
+                                Text(
+                                    text = artistLine,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (track.durationText.isNotBlank()) {
+                            Text(
+                                text = track.durationText,
+                                style = SoundShareThemeTokens.tabular.statSm,
+                                color = colors.inkSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartyTransferStrip(transfer: PartyTransferUi) {
+    val colors = SoundShareThemeTokens.colors
+    val reducedMotion = SoundShareThemeTokens.reducedMotion
+    val clamped = transfer.percent.coerceIn(0, 100)
+    val animatedFraction by animateFloatAsState(
+        targetValue = (clamped / 100f).coerceIn(0f, 1f),
+        animationSpec = if (reducedMotion) snap() else spring(stiffness = 380f),
+        label = "party_transfer_progress",
+    )
+
+    TonalSurfaceCard(
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        contentPadding = PaddingValues(16.dp),
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -992,125 +1119,24 @@ private fun PartyHostAndCodeSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.party_host_ip_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkSecondary,
+                Icon(
+                    imageVector = if (transfer.complete) Icons.Rounded.CheckCircle else Icons.Rounded.Download,
+                    contentDescription = null,
+                    tint = if (transfer.complete) colors.ledSuccess else colors.inkPrimary,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = hostIp.ifBlank { stringResource(R.string.party_host_ip_unknown) },
-                    style = SoundShareThemeTokens.tabular.statMd,
+                    text = if (transfer.complete) {
+                        stringResource(R.string.party_transfer_complete)
+                    } else {
+                        stringResource(R.string.party_transfer_receiving, transfer.trackName)
+                    },
+                    style = MaterialTheme.typography.labelLarge,
                     color = colors.inkPeak,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (hostIp.isNotBlank()) {
-                Surface(
-                    shape = SoundShareCorners.pill,
-                    color = colors.bgElevated,
-                    border = BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.border),
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .clip(SoundShareCorners.pill)
-                        .clickable(role = Role.Button) {
-                            clipboard.setText(AnnotatedString(hostIp.trim()))
-                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            copiedIp = true
-                        },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (copiedIp) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                            contentDescription = null,
-                            tint = if (copiedIp) colors.ledSuccess else colors.inkPrimary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = stringResource(if (copiedIp) R.string.party_copied else R.string.party_copy),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (copiedIp) colors.ledSuccess else colors.inkPrimary,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (isHost && pairingCode.isNotBlank()) {
-            HairlineDivider()
-            PairingCodeStrip(
-                code6 = pairingCode,
-                hostIp = hostIp,
-                modeSlug = "party",
-                hostName = hostName.ifBlank { stringResource(R.string.party_title) },
-                onRotateCode = null,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PartyPeersAndStatusStrip(
-    statusText: String,
-    clockLocked: Boolean,
-    peers: List<PhoneChipModel>,
-) {
-    val colors = SoundShareThemeTokens.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            LedIndicatorDot(status = if (clockLocked) LedStatus.LIVE else LedStatus.WARNING)
-            Text(
-                text = statusText.ifBlank {
-                    when (peers.size) {
-                        0 -> stringResource(R.string.party_waiting_phones)
-                        1 -> stringResource(R.string.party_phones_count_one)
-                        else -> stringResource(R.string.party_phones_count_many, peers.size)
-                    }
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.inkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (peers.isNotEmpty()) {
-            PhoneChipRow(phones = peers)
-        }
-    }
-}
-
-@Composable
-private fun PartyTransferStrip(transfer: PartyTransferUi) {
-    val colors = SoundShareThemeTokens.colors
-    val clamped = transfer.percent.coerceIn(0, 100)
-    SurfaceSection(contentPadding = PaddingValues(14.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = if (transfer.complete) {
-                    stringResource(R.string.party_transfer_complete)
-                } else {
-                    stringResource(R.string.party_transfer_receiving, transfer.trackName)
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.inkPeak,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.party_transfer_percent, clamped),
@@ -1118,309 +1144,21 @@ private fun PartyTransferStrip(transfer: PartyTransferUi) {
                 color = if (transfer.complete) colors.ledSuccess else colors.inkSecondary,
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(SoundShareCorners.pill)
-                .background(colors.bgRecessed),
+                .background(colors.toneRaised),
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(clamped / 100f)
+                    .fillMaxWidth(animatedFraction)
                     .height(6.dp)
                     .clip(SoundShareCorners.pill)
                     .background(if (transfer.complete) colors.ledSuccess else colors.inkPrimary),
             )
-        }
-    }
-}
-
-@Composable
-private fun PartyEmptyQueueSection(
-    isHost: Boolean,
-    hostIp: String,
-    pairingCode: String,
-    hostName: String,
-) {
-    val colors = SoundShareThemeTokens.colors
-    val cleanCode = pairingCode.filter { it.isDigit() }
-    val showQr = isHost && cleanCode.length == 6 && hostIp.isNotBlank()
-
-    SurfaceSection(contentPadding = PaddingValues(16.dp)) {
-        Text(
-            text = stringResource(
-                if (isHost) R.string.party_queue_empty_host_title else R.string.party_queue_empty_peer_title,
-            ),
-            style = MaterialTheme.typography.titleLarge,
-            color = colors.inkPeak,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = stringResource(
-                if (isHost) R.string.party_queue_empty_host_body else R.string.party_queue_empty_peer_body,
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.inkSecondary,
-        )
-
-        if (showQr) {
-            val payload = remember(hostIp, cleanCode, hostName) {
-                buildJoinUri(
-                    mode = "party",
-                    hostIpv4 = hostIp,
-                    code6 = cleanCode,
-                    hostName = hostName,
-                )
-            }
-            val qrBitmap = remember(payload) { generateQrBitmap(payload, 384) }
-            if (qrBitmap != null) {
-                Spacer(modifier = Modifier.height(14.dp))
-                InsetWell {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(SoundShareCorners.inset)
-                                .background(Color.White)
-                                .padding(10.dp),
-                        ) {
-                            Image(
-                                bitmap = qrBitmap.asImageBitmap(),
-                                contentDescription = FsProtocol.spacedCode(cleanCode),
-                                modifier = Modifier.size(148.dp),
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.pairing_qr_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.inkPeak,
-                        )
-                        Text(
-                            text = stringResource(R.string.party_qr_empty_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkSecondary,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PartyPlayerGlassCard(
-    track: PartyTrackUi,
-    albumArt: Bitmap?,
-    isAlbumArtError: Boolean,
-    lyrics: PartyLyricsUi,
-    isPlaying: Boolean,
-    positionMs: Int,
-    durationMs: Int,
-    isHost: Boolean,
-    clockLocked: Boolean,
-    isMuted: Boolean,
-    localVolume: Float,
-    onPlayPause: () -> Unit,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    onSeek: (Int) -> Unit,
-    onToggleMute: () -> Unit,
-    onSetVolume: (Float) -> Unit,
-    onResync: () -> Unit,
-    onStopParty: () -> Unit,
-    hapticEnabled: Boolean,
-    onOpenLyricsPage: () -> Unit,
-    onOpenFullScreenLyrics: () -> Unit,
-    onSaveCurrentTrack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val cleaned = remember(track.id, track.title, track.artist, track.album) {
-        TrackMetadataFormatter.format(
-            rawTitle = track.title,
-            rawArtist = track.artist,
-            rawAlbum = track.album,
-        )
-    }
-    ElevatedGlassCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("party_player_card"),
-        contentPadding = PaddingValues(14.dp),
-    ) {
-        PartyAlbumArtworkFrame(
-            trackTitle = cleaned.title,
-            formatDesc = track.formatDesc,
-            albumArt = albumArt,
-            isAlbumArtError = isAlbumArtError,
-            isPlaying = isPlaying,
-            maxFrameWidth = 280.dp,
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val colors = SoundShareThemeTokens.colors
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = cleaned.title,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    color = colors.inkPeak,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val subtitle = buildArtistAlbumLine(track)
-                    ?: stringResource(
-                        if (isHost) {
-                            R.string.party_synced_playback
-                        } else if (clockLocked) {
-                            R.string.party_receiver_synced_badge
-                        } else {
-                            R.string.party_receiver_syncing_badge
-                        },
-                    )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactPillButton(
-                    icon = Icons.Rounded.Lyrics,
-                    label = stringResource(R.string.party_lyrics_button),
-                    selected = lyrics.visible,
-                    enabled = true,
-                    onClick = onOpenLyricsPage,
-                    modifier = Modifier.testTag("party_open_lyrics_page_btn"),
-                )
-                if (lyrics.isSynced || lyrics.plainText.isNotBlank()) {
-                    CompactPillButton(
-                        icon = Icons.Rounded.OpenInFull,
-                        label = stringResource(R.string.party_lyrics_fullscreen_open),
-                        selected = false,
-                        enabled = true,
-                        onClick = onOpenFullScreenLyrics,
-                        iconOnly = true,
-                    )
-                }
-                CompactPillButton(
-                    icon = Icons.Rounded.Bookmark,
-                    label = stringResource(R.string.party_save_button),
-                    selected = false,
-                    enabled = track.canSave && track.ready,
-                    onClick = onSaveCurrentTrack,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        AppleMusicPlayerScrubber(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            interactive = isHost,
-            onSeek = onSeek,
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        if (isHost) {
-            HostBorderlessTransport(
-                isPlaying = isPlaying,
-                onPlayPause = onPlayPause,
-                onPrev = onPrev,
-                onNext = onNext,
-                enabled = true,
-                hapticEnabled = hapticEnabled,
-            )
-        } else {
-            ReceiverControlStrip(
-                isSynced = clockLocked,
-                isMuted = isMuted,
-                volume = localVolume,
-                onToggleMute = onToggleMute,
-                onVolumeChange = onSetVolume,
-                onResync = onResync,
-                onLeaveSession = onStopParty,
-                hapticEnabled = hapticEnabled,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompactPillButton(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    iconOnly: Boolean = false,
-) {
-    val colors = SoundShareThemeTokens.colors
-    Surface(
-        shape = SoundShareCorners.pill,
-        color = if (selected) colors.inkPrimary else colors.bgElevated,
-        border = BorderStroke(
-            SoundShareThemeTokens.spacing.hairline,
-            if (selected) colors.inkPrimary else colors.border,
-        ),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(SoundShareCorners.pill)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClickLabel = if (iconOnly) label else null,
-                onClick = onClick,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = if (iconOnly) 12.dp else 10.dp,
-                vertical = 8.dp,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = if (iconOnly) label else null,
-                tint = when {
-                    !enabled -> colors.inkMuted
-                    selected -> colors.onPrimaryFill
-                    else -> colors.inkPrimary
-                },
-                modifier = Modifier.size(16.dp),
-            )
-            if (!iconOnly) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = when {
-                        !enabled -> colors.inkMuted
-                        selected -> colors.onPrimaryFill
-                        else -> colors.inkPrimary
-                    },
-                    maxLines = 1,
-                )
-            }
         }
     }
 }
@@ -1438,19 +1176,13 @@ fun PartyEndedScreen(
         modifier = modifier,
         readingContent = {
             SurfaceSection(contentPadding = PaddingValues(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    LedIndicatorDot(status = if (state.isError) LedStatus.ERROR else LedStatus.IDLE)
-                    Text(
-                        text = stringResource(
-                            if (state.isError) R.string.party_ended_title_error else R.string.party_ended_title_done,
-                        ),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.inkPeak,
-                    )
-                }
+                Text(
+                    text = stringResource(
+                        if (state.isError) R.string.party_ended_title_error else R.string.party_ended_title_done,
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (state.isError) colors.ledError else colors.inkPeak,
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = state.message,
@@ -1475,7 +1207,7 @@ private fun buildArtistAlbumLine(track: PartyTrackUi): String? {
         rawAlbum = track.album,
     )
     val artist = cleaned.artist.takeIf { it.isNotBlank() }
-    val album = track.album.trim().takeIf { it.isNotBlank() }
+    val album = TrackMetadataFormatter.sanitizeAlbum(track.album).takeIf { it.isNotBlank() }
     val joined = listOfNotNull(artist, album).joinToString(" · ")
     return joined.ifBlank { null }
 }

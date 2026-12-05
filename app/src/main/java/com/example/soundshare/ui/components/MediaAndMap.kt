@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.lerp
 import com.example.soundshare.R
 import com.example.soundshare.ui.state.SurroundRole
 import com.example.soundshare.ui.state.SurroundSlotUi
@@ -349,6 +350,8 @@ fun SurroundRoomMap(
     onSlotClick: (SurroundSlotUi) -> Unit,
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
+    headerAction: (@Composable () -> Unit)? = null,
+    footerContent: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
 ) {
     val colors = SoundShareThemeTokens.colors
     val slotByRole = slots.associateBy { it.role }
@@ -359,7 +362,7 @@ fun SurroundRoomMap(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         SurfaceSection(
             modifier = modifier,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -369,6 +372,7 @@ fun SurroundRoomMap(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SurroundSound,
@@ -381,12 +385,23 @@ fun SurroundRoomMap(
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.inkPeak,
                     )
+                    if (headerAction != null) {
+                        Text(
+                            text = "· ${stringResource(R.string.room_map_front)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary,
+                        )
+                    }
                 }
-                Text(
-                    text = stringResource(R.string.room_map_front),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkSecondary,
-                )
+                if (headerAction != null) {
+                    headerAction()
+                } else {
+                    Text(
+                        text = stringResource(R.string.room_map_front),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -536,6 +551,10 @@ fun SurroundRoomMap(
                     }
                 }
             }
+            if (footerContent != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                footerContent()
+            }
         }
     }
 }
@@ -552,9 +571,9 @@ private fun RoomMapNode(
 
     val bgColor by animateColorAsState(
         targetValue = when {
-            slot.isPulsingChirp -> colors.inkPrimary.copy(alpha = 0.25f)
-            slot.isActive -> colors.bgElevated
-            else -> colors.bgSurface
+            slot.isPulsingChirp -> lerp(colors.toneHighlight, colors.inkPrimary, 0.24f)
+            slot.isActive -> colors.toneHighlight
+            else -> colors.toneRaised
         },
         animationSpec = tween(durationMillis = if (reducedMotion) 0 else SoundShareMotion.CHIRP_PULSE_MS),
         label = "slot_bg",
@@ -576,70 +595,64 @@ private fun RoomMapNode(
         stringResource(R.string.room_map_assign_slot, slot.role.code)
     }
 
-    Column(
-        modifier = modifier
-            .clip(SoundShareCorners.speakerTile)
-            .clickable(
-                enabled = interactive,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = cd }
-            .padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.size(52.dp),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier
+                .clip(SoundShareCorners.speakerTile)
+                .clickable(
+                    enabled = interactive,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .semantics { contentDescription = cd }
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (slot.isActive) {
-                Surface(
-                    shape = SoundShareCorners.speakerTile,
-                    color = bgColor,
-                    border = BorderStroke(borderWidth, borderColor),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (slot.isStalled) colors.ledError else colors.ledSuccess,
-                                ),
-                        )
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Speaker,
-                                contentDescription = null,
-                                tint = colors.inkPrimary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = slot.role.code,
-                                fontFamily = FigtreeFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp,
-                                lineHeight = 12.sp,
-                                color = colors.inkPeak,
-                            )
+            Box(
+                modifier = Modifier.size(52.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (slot.isActive) {
+                    Surface(
+                        shape = SoundShareCorners.speakerTile,
+                        color = bgColor,
+                        border = BorderStroke(borderWidth, borderColor),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Column(
+                                modifier = Modifier.align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Speaker,
+                                    contentDescription = null,
+                                    tint = colors.inkPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = slot.role.code,
+                                    fontFamily = FigtreeFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    lineHeight = 12.sp,
+                                    color = colors.inkPeak,
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                // Opaque bgSurface (#14191B) fill keeps radial dashed lines cleanly behind the tile
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(SoundShareCorners.speakerTile)
-                        .background(colors.bgSurface),
-                    contentAlignment = Alignment.Center,
-                ) {
+                } else {
+                    // Opaque tonal fill keeps radial dashed lines cleanly behind unassigned slots
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(SoundShareCorners.speakerTile)
+                            .background(colors.toneBase),
+                        contentAlignment = Alignment.Center,
+                    ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val corner = 16.dp.toPx()
                         drawRoundRect(
@@ -678,5 +691,6 @@ private fun RoomMapNode(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        }
     }
 }

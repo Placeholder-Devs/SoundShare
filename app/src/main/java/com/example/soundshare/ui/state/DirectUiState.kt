@@ -1,5 +1,7 @@
 package com.example.soundshare.ui.state
 
+import android.graphics.Bitmap
+
 data class DirectQualityPreset(
     val index: Int,
     val name: String,
@@ -22,6 +24,9 @@ data class DirectNowPlaying(
     val isLive: Boolean,
     val isPaused: Boolean,
     val hasAlbumArt: Boolean = false,
+    val albumArt: Bitmap? = null,
+    val durationMs: Int = 0,
+    val positionMs: Int = 0,
 )
 
 sealed interface DirectSendUiState {

@@ -6,9 +6,9 @@
 
     <string name="mode_party">Party</string>
     <string name="mode_surround">5.1 Surround</string>
-    <string name="mode_direct_send">Direct Send</string>
-    <string name="mode_direct_receive">Direct Receive</string>
-    <string name="mode_direct_duplex">Direct Two-way</string>
+    <string name="mode_direct_send">Cast</string>
+    <string name="mode_direct_receive">Cast</string>
+    <string name="mode_direct_duplex">Two-way audio</string>
 
     <string name="home_nearby_heading">Nearby</string>
     <string name="home_nearby_count">%1$d found</string>
@@ -20,6 +20,8 @@
     <string name="home_nearby_pairing_closed">Pairing closed · %1$s</string>
     <string name="home_nearby_incompatible">Incompatible (%1$s)</string>
     <string name="home_nearby_join">Join</string>
+    <string name="home_active_session_pill_fmt">Your active session · %1$s</string>
+    <string name="home_active_session_open">Open ↗</string>
 
     <string name="home_action_host">Host</string>
     <string name="home_action_scan_qr">Scan QR</string>
@@ -37,13 +39,21 @@
     <string name="mode_conflict_stopping">Stopping…</string>
     <string name="mode_conflict_cancel">Cancel</string>
 
+    <string name="home_nearby_empty_title">No nearby hosts</string>
+    <string name="home_nearby_empty_body">Tap Host to start, or ask a friend to host nearby.</string>
+    <string name="home_nearby_scanning_hint">Looking for hosts…</string>
+
     <string name="host_sheet_title">Host a session</string>
     <string name="host_sheet_party_title">Party</string>
-    <string name="host_sheet_party_subtitle">Encrypted 6-digit sync for shared songs</string>
+    <string name="host_sheet_party_subtitle">6-digit sync for shared songs</string>
     <string name="host_sheet_surround_title">5.1 Surround</string>
-    <string name="host_sheet_surround_subtitle">Assign phones as 5.1 room speakers</string>
-    <string name="host_sheet_cast_title">Cast this phone</string>
-    <string name="host_sheet_cast_subtitle">Not encrypted. Anyone on this Wi-Fi can listen.</string>
+    <string name="host_sheet_surround_subtitle">Assign phones as 5.1 speakers</string>
+    <string name="host_sheet_cast_title">Cast</string>
+    <string name="host_sheet_cast_subtitle">Not encrypted. Anyone nearby can listen.</string>
+    <string name="host_sheet_cast_send_title">Cast</string>
+    <string name="host_sheet_cast_send_subtitle">Stream phone audio one-way</string>
+    <string name="host_sheet_two_way_title">Two-way audio</string>
+    <string name="host_sheet_two_way_subtitle">Talk back and forth with one friend</string>
     <string name="host_sheet_cast_send">Send</string>
     <string name="host_sheet_cast_two_way">Two-way</string>
     <string name="host_sheet_encrypted_badge">Encrypted</string>

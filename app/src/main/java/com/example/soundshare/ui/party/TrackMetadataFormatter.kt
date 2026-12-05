@@ -23,13 +23,52 @@ object TrackMetadataFormatter {
         RegexOption.IGNORE_CASE,
     )
 
+    private val TECHNICAL_TOKEN_REGEX = Regex(
+        """^(?:(?:mp3|m4a|aac|flac|wav|ogg|opus|alac|wma|aiff|pcm|hi-?res|uncompressed|lossless|float|stereo|mono)\b(?:\s*[/·-]?\s*(?:mp3|m4a|aac|flac|wav|ogg|opus|alac|wma|aiff|pcm|hi-?res|uncompressed|audio|lossless|stream|float|stereo|mono|\d+-bit))*|audio(?:\s+stream)?|\d+(?:\.\d+)?\s*k?hz(?:\s+hi-?res)?|\d+\s*kbps|\d+-bit(?:\s+(?:uncompressed|hi-?res|pcm|flac|lossless|float))*|5\.1(?:\s+surround)?|full\s+duplex(?:\s+stream)?)$""",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun sanitizeArtist(rawArtist: String): String {
         val trimmed = rawArtist.trim()
-        return if (trimmed.isBlank() || trimmed.equals("Unknown Artist", ignoreCase = true)) {
+        return if (
+            trimmed.isBlank() ||
+            trimmed.equals("Unknown Artist", ignoreCase = true) ||
+            TECHNICAL_TOKEN_REGEX.matches(trimmed)
+        ) {
             ""
         } else {
             trimmed
         }
+    }
+
+    fun sanitizeAlbum(rawAlbum: String): String {
+        val trimmed = rawAlbum.trim()
+        return if (
+            trimmed.isBlank() ||
+            trimmed.equals("Unknown Album", ignoreCase = true) ||
+            TECHNICAL_TOKEN_REGEX.matches(trimmed)
+        ) {
+            ""
+        } else {
+            trimmed
+        }
+    }
+
+    /**
+     * Removes raw audio codec/format/technical segments (e.g. `MP3 Audio`, `48.0 kHz`, `FLAC Lossless`)
+     * from a combined subtitle string so only clean artist/album metadata remains.
+     */
+    fun sanitizeTechnicalSubtitle(rawSubtitle: String): String {
+        val segments = rawSubtitle
+            .split("·", "—", "–")
+            .map { it.trim() }
+            .filter { part ->
+                part.isNotBlank() &&
+                    !part.equals("Unknown Artist", ignoreCase = true) &&
+                    !part.equals("Unknown Album", ignoreCase = true) &&
+                    !TECHNICAL_TOKEN_REGEX.matches(part)
+            }
+        return segments.joinToString(" · ")
     }
 
     fun format(
@@ -38,7 +77,7 @@ object TrackMetadataFormatter {
         rawAlbum: String = "",
     ): DisplayMetadata {
         val cleanArtist = sanitizeArtist(rawArtist)
-        val cleanAlbum = rawAlbum.trim()
+        val cleanAlbum = sanitizeAlbum(rawAlbum)
 
         var title = rawTitle.trim()
         title = title.replace(AUDIO_EXTENSION_REGEX, "").trim()
@@ -64,7 +103,7 @@ object TrackMetadataFormatter {
         // Fallback if artist tag was blank/unknown and filename used "Artist - Title" format.
         val resolvedArtist = if (cleanArtist.isEmpty() && cleanAlbum.isEmpty() && title.contains(" - ")) {
             val parts = title.split(" - ", limit = 2)
-            val candidateArtist = parts[0].trim()
+            val candidateArtist = sanitizeArtist(parts[0])
             val candidateTitle = parts[1].trim()
             if (candidateArtist.isNotBlank() && candidateTitle.isNotBlank()) {
                 title = candidateTitle

@@ -29,6 +29,12 @@ interface ShellBridge {
      */
     suspend fun scanNearbyHosts(): List<NearbyHostItem>
 
+    /**
+     * Returns IPv4 addresses currently assigned to this device so self-hosted broadcasts
+     * can be excluded from Nearby discovery results.
+     */
+    fun ownDeviceIps(): Set<String> = emptySet()
+
     fun startPartyHost()
     fun joinParty(hostIp: String, code6: String)
 

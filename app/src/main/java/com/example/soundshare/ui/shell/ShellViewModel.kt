@@ -2,6 +2,7 @@ package com.example.soundshare.ui.shell
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -129,11 +130,15 @@ class ShellViewModel(
                         )
                     }
                 } else {
+                    val filtered = filterAndDeduplicateNearbyHosts(
+                        hosts = result,
+                        ownIps = bridge.ownDeviceIps(),
+                    )
                     _uiState.update {
                         it.copy(
-                            nearbyHosts = result,
+                            nearbyHosts = filtered,
                             isScanning = false,
-                            scanTimedOut = result.isEmpty(),
+                            scanTimedOut = filtered.isEmpty(),
                         )
                     }
                 }
@@ -307,6 +312,7 @@ class ShellViewModel(
     }
 
     fun openSettings() {
+        _scannerNotice.value = null
         _activeDestination.value = AppDestination.SETTINGS
     }
 
@@ -314,6 +320,7 @@ class ShellViewModel(
         val session = _uiState.value.activeSession ?: return
         val dest = session.mode.toDestination()
         if (dest != AppDestination.HOME) {
+            _scannerNotice.value = null
             _activeDestination.value = dest
         }
     }
@@ -323,8 +330,15 @@ class ShellViewModel(
     }
 
     fun navigateTo(destination: AppDestination) {
+        _scannerNotice.value = null
         _activeDestination.value = destination
     }
+
+    @VisibleForTesting
+    internal fun filterNearbyHosts(
+        hosts: List<NearbyHostItem>,
+        ownIps: Set<String> = bridge.ownDeviceIps(),
+    ): List<NearbyHostItem> = filterAndDeduplicateNearbyHosts(hosts = hosts, ownIps = ownIps)
 
     /**
      * System Back from any active session or Settings returns to Home while keeping
@@ -332,6 +346,7 @@ class ShellViewModel(
      */
     fun onSystemBack(): Boolean {
         if (_activeDestination.value != AppDestination.HOME) {
+            _scannerNotice.value = null
             _activeDestination.value = AppDestination.HOME
             return true
         }
@@ -343,6 +358,7 @@ class ShellViewModel(
         alwaysConflictOnSameMode: Boolean,
         action: () -> Unit,
     ) {
+        _scannerNotice.value = null
         val current = _uiState.value.activeSession
         if (current == null || current.mode == ActiveMode.NONE) {
             action()
@@ -411,4 +427,95 @@ class ShellViewModel(
             }
         }
     }
+}
+
+/**
+ * Excludes self-hosted IPs, invalid/non-routable IPv4 addresses (blank, 0.*, 127.*,
+ * 169.254.*, 192.0.0.*, 255.* / multicast), and deduplicates by `(mode, normalizedIp)`,
+ * keeping the best entry per `(mode, normalizedIp)` in first-seen order.
+ */
+internal fun filterAndDeduplicateNearbyHosts(
+    hosts: List<NearbyHostItem>,
+    ownIps: Set<String> = emptySet(),
+): List<NearbyHostItem> {
+    if (hosts.isEmpty()) return emptyList()
+
+    val normalizedOwnIps = ownIps.asSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .flatMap { raw ->
+            val canonical = parseDiscoverableIpv4(raw)
+            if (canonical != null && canonical != raw) sequenceOf(raw, canonical) else sequenceOf(raw)
+        }
+        .toSet()
+
+    val deduped = LinkedHashMap<Pair<ActiveMode, String>, NearbyHostItem>(hosts.size)
+    for (host in hosts) {
+        val rawIp = host.ip.trim()
+        val normalizedIp = parseDiscoverableIpv4(rawIp) ?: continue
+        if (rawIp in normalizedOwnIps || normalizedIp in normalizedOwnIps) continue
+
+        val candidate = if (host.ip == normalizedIp) host else host.copy(ip = normalizedIp)
+        val key = candidate.mode to normalizedIp
+        val existing = deduped[key]
+        if (existing == null || nearbyHostRank(candidate) > nearbyHostRank(existing)) {
+            deduped[key] = candidate
+        }
+    }
+    return deduped.values.toList()
+}
+
+private fun parseDiscoverableIpv4(rawIp: String): String? {
+    val trimmed = rawIp.trim()
+    if (trimmed.isEmpty()) return null
+    val parts = trimmed.split('.')
+    if (parts.size != 4) return null
+    val octets = IntArray(4)
+    for (i in 0 until 4) {
+        val part = parts[i]
+        if (part.isEmpty() || part.length > 3) return null
+        var value = 0
+        for (ch in part) {
+            if (ch !in '0'..'9') return null
+            value = value * 10 + (ch - '0')
+        }
+        if (value > 255) return null
+        octets[i] = value
+    }
+    val o0 = octets[0]
+    val o1 = octets[1]
+    val o2 = octets[2]
+    val excluded = o0 == 0 ||
+        o0 == 127 ||
+        (o0 == 169 && o1 == 254) ||
+        (o0 == 192 && o1 == 0 && o2 == 0) ||
+        o0 >= 224
+    if (excluded) return null
+    return "${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}"
+}
+
+private fun nearbyHostRank(item: NearbyHostItem): Int {
+    val compatibleScore = if (item.incompatibility == null) 100 else 0
+    val pairingScore = if (item.mode != ActiveMode.SURROUND || item.pairingOpen) 20 else 0
+    val nameScore = when {
+        item.name.isBlank() -> 0
+        isGenericHostName(item.name, item.mode) -> 2
+        else -> 5
+    }
+    val encryptedScore = if (item.isEncrypted) 1 else 0
+    return compatibleScore + pairingScore + nameScore + encryptedScore
+}
+
+private fun isGenericHostName(rawName: String, mode: ActiveMode): Boolean {
+    val normalized = rawName.trim().lowercase()
+    if (normalized.isEmpty()) return true
+    val genericForMode = when (mode) {
+        ActiveMode.PARTY -> setOf("party", "soundshare", "host")
+        ActiveMode.SURROUND -> setOf("5.1 surround", "surround", "5.1", "soundshare", "host")
+        ActiveMode.DIRECT_SEND -> setOf("direct send", "send", "cast", "soundshare", "host")
+        ActiveMode.DIRECT_RECEIVE -> setOf("direct receive", "receive", "soundshare", "host")
+        ActiveMode.DIRECT_DUPLEX -> setOf("direct two-way", "two-way", "duplex", "soundshare", "host")
+        ActiveMode.NONE -> setOf("soundshare", "host")
+    }
+    return normalized in genericForMode
 }

@@ -24,6 +24,9 @@ data class SoundShareColors(
     val ledWarning: Color,
     val ledError: Color,
     val scrim: Color,
+    val toneBase: Color = bgSurface,
+    val toneRaised: Color = bgElevated,
+    val toneHighlight: Color = bgElevated,
 )
 
 val DarkSoundShareColors = SoundShareColors(
@@ -42,6 +45,9 @@ val DarkSoundShareColors = SoundShareColors(
     ledWarning = Color(0xFFC49A52),
     ledError = Color(0xFFB8544A),
     scrim = Color(0xB307090A),
+    toneBase = Color(0xFF121516),
+    toneRaised = Color(0xFF181C1E),
+    toneHighlight = Color(0xFF202528),
 )
 
 val LightSoundShareColors = SoundShareColors(
@@ -60,4 +66,7 @@ val LightSoundShareColors = SoundShareColors(
     ledWarning = Color(0xFF8A6118),
     ledError = Color(0xFF9E3930),
     scrim = Color(0x800D1112),
+    toneBase = Color(0xFFFBF8F3),
+    toneRaised = Color(0xFFF1ECE4),
+    toneHighlight = Color(0xFFE6E0D7),
 )

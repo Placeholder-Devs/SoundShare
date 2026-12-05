@@ -61,29 +61,6 @@ import com.example.soundshare.ui.theme.SoundShareMotion
 import com.example.soundshare.ui.theme.SoundShareThemeTokens
 
 /**
- * 6dp hardware-LED semantic indicator dot (2% accent rule).
- */
-@Composable
-fun LedIndicatorDot(
-    status: LedStatus,
-    modifier: Modifier = Modifier,
-) {
-    val colors = SoundShareThemeTokens.colors
-    val tint = when (status) {
-        LedStatus.LIVE -> colors.ledSuccess
-        LedStatus.WARNING, LedStatus.CONNECTING -> colors.ledWarning
-        LedStatus.ERROR -> colors.ledError
-        LedStatus.IDLE -> colors.inkMuted
-    }
-    Box(
-        modifier = modifier
-            .size(6.dp)
-            .clip(CircleShape)
-            .background(tint),
-    )
-}
-
-/**
  * Inline status / warning / error banner placed directly under its relevant section.
  * Max 2 visible per section; errors persist until resolved or dismissed.
  */
@@ -299,7 +276,7 @@ fun CollapsibleTelemetryStrip(
 }
 
 /**
- * Phone chip with initial avatar, name, 6dp semantic dot, optional role badge, and optional Remove.
+ * Phone chip with initial avatar, name, optional role badge, and optional Remove.
  */
 @Composable
 fun PhoneChip(
@@ -344,19 +321,13 @@ fun PhoneChip(
                 )
             }
             Column(modifier = Modifier.weight(1f, fill = false)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    LedIndicatorDot(status = phone.status)
-                    Text(
-                        text = phone.name,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.inkPeak,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = phone.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (phone.status == LedStatus.ERROR) colors.ledError else colors.inkPeak,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (!phone.roleLabel.isNullOrBlank()) {
                     Text(
                         text = phone.roleLabel,

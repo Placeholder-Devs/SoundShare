@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import com.example.soundshare.R
 import com.example.soundshare.ui.party.LocalHasRootAmbientBackdrop
 import com.example.soundshare.ui.party.LocalHasRootMediaBar
-import com.example.soundshare.ui.state.LedStatus
 import com.example.soundshare.ui.state.SessionBarModel
 import com.example.soundshare.ui.theme.SoundShareCorners
 import com.example.soundshare.ui.theme.SoundShareThemeTokens
@@ -69,8 +68,8 @@ fun HairlineDivider(modifier: Modifier = Modifier) {
 }
 
 /**
- * Single-elevation focal block (#14191B in dark mode) with a 1dp #282F32 hairline border
- * and 20dp corner radius. Never nest another card inside this surface.
+ * Single-elevation focal block (#121516 in dark mode, warm tonal step in light mode)
+ * with flat tonal elevation instead of heavy concentric borders.
  */
 @Composable
 fun SurfaceSection(
@@ -82,8 +81,11 @@ fun SurfaceSection(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = SoundShareCorners.surface,
-        color = colors.bgSurface,
-        border = BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.border),
+        color = colors.toneBase,
+        border = BorderStroke(
+            SoundShareThemeTokens.spacing.hairline,
+            colors.border.copy(alpha = if (colors.isDark) 0.28f else 0.45f),
+        ),
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
@@ -93,7 +95,7 @@ fun SurfaceSection(
 }
 
 /**
- * Recessed well (#07090A in dark mode) for pairing codes, seek tracks, and input fields.
+ * Tonal recessed step (#181C1E in dark mode) replacing nested hairline boxes.
  */
 @Composable
 fun InsetWell(
@@ -105,7 +107,7 @@ fun InsetWell(
         modifier = modifier
             .fillMaxWidth()
             .clip(SoundShareCorners.inset)
-            .background(colors.bgRecessed),
+            .background(colors.toneRaised),
         content = content,
     )
 }
@@ -419,19 +421,13 @@ fun SessionBar(
                     modifier = Modifier.size(22.dp),
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        LedIndicatorDot(status = session.ledStatus)
-                        Text(
-                            text = session.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.inkPeak,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        text = session.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.inkPeak,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = session.statusLine,
                         style = MaterialTheme.typography.bodySmall,

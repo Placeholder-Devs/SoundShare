@@ -10,7 +10,10 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.soundshare.FileQueueItem
@@ -33,6 +36,7 @@ import com.example.soundshare.ui.direct.DirectSendScreen
 import com.example.soundshare.ui.direct.DirectViewModel
 import com.example.soundshare.ui.party.PartyBridge
 import com.example.soundshare.ui.party.PartyLyricTimings
+import com.example.soundshare.ui.party.PartyQueueModalSheet
 import com.example.soundshare.ui.party.PartyRoute
 import com.example.soundshare.ui.party.PartyTelemetryMapper
 import com.example.soundshare.ui.party.PartyViewModel
@@ -61,6 +65,7 @@ import com.example.soundshare.ui.state.PartyUiState
 import com.example.soundshare.ui.state.PhoneChipModel
 import com.example.soundshare.ui.state.SessionBarModel
 import com.example.soundshare.ui.state.StereoChannelMode
+import com.example.soundshare.ui.state.SurroundUiState
 import com.example.soundshare.ui.state.TelemetryMetric
 import com.example.soundshare.ui.state.TelemetrySummary
 import com.example.soundshare.ui.surround.ServiceSurroundBridge
@@ -207,10 +212,14 @@ class MainActivityComposeHost(
     private var streamBitrateText: String = "0 kbps"
     private var streamTotalText: String = "0 MB"
     private var streamDurationText: String = "00:00"
+    private var streamFormatText: String = ""
     private var streamTitle: String = appContext.getString(R.string.direct_stream_fallback_title)
     private var streamSubtitle: String = appContext.getString(R.string.direct_stream_fallback_subtitle)
     private var streamElapsedText: String = "00:00"
     private var streamHasArt: Boolean = false
+    private var streamArt: Bitmap? = null
+    private var streamDurationMs: Int = 0
+    private var streamPositionMs: Int = 0
     private var streamPaused: Boolean = false
 
     private var receiveLatencyText: String = "--"
@@ -222,6 +231,9 @@ class MainActivityComposeHost(
     private var receiveSubtitle: String = appContext.getString(R.string.direct_receive_fallback_subtitle)
     private var receiveElapsedText: String = "00:00"
     private var receiveHasArt: Boolean = false
+    private var receiveArt: Bitmap? = null
+    private var receiveDurationMs: Int = 0
+    private var receivePositionMs: Int = 0
     private var receivePaused: Boolean = false
 
     private var duplexSentText: String = "0 kbps"
@@ -234,6 +246,9 @@ class MainActivityComposeHost(
     private var duplexSubtitle: String = appContext.getString(R.string.direct_duplex_fallback_subtitle)
     private var duplexElapsedText: String = "00:00"
     private var duplexHasArt: Boolean = false
+    private var duplexArt: Bitmap? = null
+    private var duplexDurationMs: Int = 0
+    private var duplexPositionMs: Int = 0
     private var duplexPaused: Boolean = false
 
     private val chatIdGen = AtomicLong(1L)
@@ -245,6 +260,23 @@ class MainActivityComposeHost(
 
         override suspend fun scanNearbyHosts(): List<NearbyHostItem> =
             discoverNearbyHostsOnLan()
+
+        override fun ownDeviceIps(): Set<String> = buildSet {
+            actions.getDeviceIp().trim().takeIf { it.isNotBlank() }?.let { add(it) }
+            cachedPartyHostIp.trim().takeIf { cachedPartyIsHost && it.isNotBlank() }?.let { add(it) }
+            runCatching {
+                val ifaces = java.net.NetworkInterface.getNetworkInterfaces()
+                while (ifaces != null && ifaces.hasMoreElements()) {
+                    val addrs = ifaces.nextElement().inetAddresses
+                    while (addrs.hasMoreElements()) {
+                        val addr = addrs.nextElement()
+                        if (addr is java.net.Inet4Address) {
+                            addr.hostAddress?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        }
+                    }
+                }
+            }
+        }
 
         override fun startPartyHost() {
             actions.startFileShareHost()
@@ -733,33 +765,282 @@ class MainActivityComposeHost(
         val partyState by partyViewModel.uiState.collectAsStateWithLifecycle()
         val partyArt by partyViewModel.albumArt.collectAsStateWithLifecycle()
         val partyArtError by partyViewModel.albumArtError.collectAsStateWithLifecycle()
-        val globalMediaBar = remember(partyState, partyArt, partyArtError) {
-            val active = partyState as? PartyUiState.Active ?: return@remember null
-            val track = active.queue.getOrNull(active.currentTrackIndex) ?: return@remember null
-            val cleaned = TrackMetadataFormatter.format(
-                rawTitle = track.title,
-                rawArtist = track.artist,
-                rawAlbum = track.album,
-            )
-            val subtitle = listOfNotNull(
-                cleaned.artist.takeIf { it.isNotBlank() },
-                track.album.trim().takeIf { it.isNotBlank() },
-            ).joinToString(" · ")
-            val artError = isArtworkErrored(partyArt, active.isAlbumArtError || partyArtError)
-            GlobalMediaBarModel(
-                trackId = track.id,
-                title = cleaned.title,
-                subtitle = subtitle,
-                isPlaying = active.isPlaying,
-                positionMs = active.positionMs,
-                durationMs = active.durationMs,
-                albumArt = partyArt,
-                isAlbumArtError = artError,
-                hasNext = active.queue.isNotEmpty(),
-                isHost = active.isHost,
-                isSynced = active.clockLocked,
-                isMuted = active.isMuted,
-            )
+        val surroundState by surroundViewModel.uiState.collectAsStateWithLifecycle()
+        val receiverMuted by _receiverMuted.collectAsStateWithLifecycle()
+        val receiverVolume by _receiverVolume.collectAsStateWithLifecycle()
+        val partyUndoTrack by partyViewModel.undoCandidate.collectAsStateWithLifecycle()
+        var showGlobalQueueSheet by rememberSaveable { mutableStateOf(false) }
+
+        val globalMediaBar = remember(
+            partyState,
+            partyArt,
+            partyArtError,
+            sendState,
+            receiveState,
+            duplexState,
+            surroundState,
+            receiverMuted,
+            receiverVolume,
+        ) {
+            when {
+                partyState is PartyUiState.Active -> {
+                    val active = partyState as PartyUiState.Active
+                    val track = active.queue.getOrNull(active.currentTrackIndex)
+                    if (track != null) {
+                        val cleaned = TrackMetadataFormatter.format(
+                            rawTitle = track.title,
+                            rawArtist = track.artist,
+                            rawAlbum = track.album,
+                        )
+                        val cleanAlbum = TrackMetadataFormatter.sanitizeAlbum(track.album)
+                        val subtitle = listOfNotNull(
+                            cleaned.artist.takeIf { it.isNotBlank() },
+                            cleanAlbum.takeIf { it.isNotBlank() && !it.equals(cleaned.artist, ignoreCase = true) },
+                        ).joinToString(" · ")
+                        val artError = isArtworkErrored(partyArt, active.isAlbumArtError || partyArtError)
+                        val chBadge = when (active.channelMode) {
+                            StereoChannelMode.STEREO -> null
+                            StereoChannelMode.LEFT -> appContext.getString(R.string.party_channel_left)
+                            StereoChannelMode.RIGHT -> appContext.getString(R.string.party_channel_right)
+                        }
+                        GlobalMediaBarModel(
+                            trackId = track.id,
+                            title = cleaned.title,
+                            subtitle = subtitle,
+                            isPlaying = active.isPlaying,
+                            positionMs = active.positionMs,
+                            durationMs = active.durationMs,
+                            albumArt = partyArt,
+                            isAlbumArtError = artError,
+                            hasNext = active.queue.isNotEmpty(),
+                            isHost = active.isHost,
+                            isSynced = active.clockLocked,
+                            isMuted = active.isMuted,
+                            mode = ActiveMode.PARTY,
+                            artist = cleaned.artist,
+                            album = cleanAlbum,
+                            localVolume = active.localVolume,
+                            canPlayPause = true,
+                            canPrev = active.queue.isNotEmpty(),
+                            canNext = active.queue.isNotEmpty(),
+                            canSeek = active.durationMs > 0,
+                            canSave = track.canSave && track.ready,
+                            channelBadge = chBadge,
+                            lyrics = active.lyrics,
+                            connectedCount = active.peers.size,
+                            activeSessionSummary = active.statusText,
+                            hasQueue = active.queue.isNotEmpty(),
+                            isLiveStream = false,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                sendState is DirectSendUiState.Live -> {
+                    val live = sendState as DirectSendUiState.Live
+                    val np = live.nowPlaying
+                    if (np != null) {
+                        val hasListeners = live.receiverCount > 0
+                        val resolved = resolveStreamMediaDisplay(
+                            rawTitle = np.title,
+                            rawSubtitle = np.subtitle,
+                            fallbackTitle = appContext.getString(R.string.mode_direct_send),
+                            fallbackStatus = appContext.getString(
+                                if (hasListeners) {
+                                    R.string.direct_now_playing_live
+                                } else {
+                                    R.string.direct_waiting_listener_short
+                                },
+                            ),
+                        )
+                        GlobalMediaBarModel(
+                            trackId = "direct-send-${resolved.title}",
+                            title = resolved.title,
+                            subtitle = resolved.artist,
+                            isPlaying = !np.isPaused,
+                            positionMs = np.positionMs,
+                            durationMs = np.durationMs,
+                            albumArt = np.albumArt,
+                            isAlbumArtError = false,
+                            hasNext = false,
+                            isHost = true,
+                            isSynced = hasListeners,
+                            isMuted = false,
+                            mode = ActiveMode.DIRECT_SEND,
+                            artist = resolved.artist,
+                            elapsedText = np.elapsedText,
+                            canPlayPause = true,
+                            canPrev = false,
+                            canNext = false,
+                            canSeek = false,
+                            connectedCount = live.receiverCount,
+                            activeSessionSummary = resolved.artist,
+                            isLiveStream = true,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                receiveState is DirectReceiveUiState.Live -> {
+                    val live = receiveState as DirectReceiveUiState.Live
+                    val np = live.nowPlaying
+                    if (np != null) {
+                        val resolved = resolveStreamMediaDisplay(
+                            rawTitle = np.title,
+                            rawSubtitle = np.subtitle,
+                            fallbackTitle = appContext.getString(R.string.mode_direct_receive),
+                            fallbackStatus = appContext.getString(
+                                if (live.isConnected) {
+                                    R.string.direct_now_playing_live
+                                } else {
+                                    R.string.direct_connecting_short
+                                },
+                            ),
+                        )
+                        GlobalMediaBarModel(
+                            trackId = "direct-receive-${resolved.title}",
+                            title = resolved.title,
+                            subtitle = resolved.artist,
+                            isPlaying = !np.isPaused,
+                            positionMs = np.positionMs,
+                            durationMs = np.durationMs,
+                            albumArt = np.albumArt,
+                            isAlbumArtError = false,
+                            hasNext = false,
+                            isHost = false,
+                            isSynced = live.isConnected,
+                            isMuted = receiverMuted,
+                            mode = ActiveMode.DIRECT_RECEIVE,
+                            artist = resolved.artist,
+                            elapsedText = np.elapsedText,
+                            localVolume = receiverVolume,
+                            canPlayPause = false,
+                            canPrev = false,
+                            canNext = false,
+                            canSeek = false,
+                            connectedCount = if (live.isConnected) 1 else 0,
+                            activeSessionSummary = resolved.artist,
+                            isLiveStream = true,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                duplexState is DirectDuplexUiState.Live -> {
+                    val live = duplexState as DirectDuplexUiState.Live
+                    val np = live.nowPlaying
+                    if (np != null) {
+                        val resolved = resolveStreamMediaDisplay(
+                            rawTitle = np.title,
+                            rawSubtitle = np.subtitle,
+                            fallbackTitle = appContext.getString(R.string.mode_direct_duplex),
+                            fallbackStatus = appContext.getString(
+                                if (live.isConnected) {
+                                    R.string.direct_now_playing_live
+                                } else {
+                                    R.string.direct_waiting_peer_short
+                                },
+                            ),
+                        )
+                        GlobalMediaBarModel(
+                            trackId = "direct-duplex-${resolved.title}",
+                            title = resolved.title,
+                            subtitle = resolved.artist,
+                            isPlaying = !np.isPaused,
+                            positionMs = np.positionMs,
+                            durationMs = np.durationMs,
+                            albumArt = np.albumArt,
+                            isAlbumArtError = false,
+                            hasNext = live.isConnected,
+                            isHost = live.isHost,
+                            isSynced = live.isConnected,
+                            isMuted = receiverMuted,
+                            mode = ActiveMode.DIRECT_DUPLEX,
+                            artist = resolved.artist,
+                            elapsedText = np.elapsedText,
+                            localVolume = receiverVolume,
+                            canPlayPause = true,
+                            canPrev = live.isConnected,
+                            canNext = live.isConnected,
+                            canSeek = false,
+                            connectedCount = if (live.isConnected) 1 else 0,
+                            activeSessionSummary = resolved.artist,
+                            isLiveStream = true,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                surroundState is SurroundUiState.HostActive -> {
+                    val host = surroundState as SurroundUiState.HostActive
+                    if (host.trackName.isNotBlank() || host.isStreaming) {
+                        val cleanedTitle = if (host.trackName.isNotBlank()) {
+                            TrackMetadataFormatter.format(host.trackName).title
+                        } else {
+                            appContext.getString(R.string.mode_surround)
+                        }
+                        val activeRoles = host.slots.filter { it.isActive }.joinToString(" · ") { it.role.code }
+                        val summary = activeRoles.ifBlank {
+                            appContext.getString(R.string.direct_waiting_speakers_short)
+                        }
+                        GlobalMediaBarModel(
+                            trackId = "surround-host-$cleanedTitle",
+                            title = cleanedTitle,
+                            subtitle = summary,
+                            isPlaying = host.isStreaming,
+                            positionMs = 0,
+                            durationMs = 0,
+                            hasNext = false,
+                            isHost = true,
+                            isSynced = host.roster.isNotEmpty(),
+                            mode = ActiveMode.SURROUND,
+                            artist = summary,
+                            elapsedText = host.elapsedText,
+                            canPlayPause = false,
+                            canPrev = false,
+                            canNext = false,
+                            canSeek = false,
+                            connectedCount = host.roster.size,
+                            activeSessionSummary = summary,
+                            isLiveStream = true,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                surroundState is SurroundUiState.PeerActive -> {
+                    val peer = surroundState as SurroundUiState.PeerActive
+                    if (peer.isAuthenticated && peer.isStreaming) {
+                        val roleBadge = peer.currentRole.code.takeIf { it.isNotBlank() }
+                        GlobalMediaBarModel(
+                            trackId = "surround-peer-${peer.currentRole.code}",
+                            title = appContext.getString(R.string.mode_surround),
+                            subtitle = SurroundUi.roleBadgeText(peer.currentRole.index),
+                            isPlaying = true,
+                            positionMs = 0,
+                            durationMs = 0,
+                            hasNext = false,
+                            isHost = false,
+                            isSynced = true,
+                            isMuted = receiverMuted,
+                            mode = ActiveMode.SURROUND,
+                            artist = SurroundUi.roleBadgeText(peer.currentRole.index),
+                            localVolume = receiverVolume,
+                            canPlayPause = false,
+                            canPrev = false,
+                            canNext = false,
+                            canSeek = false,
+                            channelBadge = roleBadge,
+                            connectedCount = 1,
+                            activeSessionSummary = SurroundUi.roleBadgeText(peer.currentRole.index),
+                            isLiveStream = true,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                else -> null
+            }
         }
 
         SoundShareTheme(
@@ -773,12 +1054,83 @@ class MainActivityComposeHost(
                 viewModel = shellViewModel,
                 mediaBar = globalMediaBar,
                 hapticEnabled = hapticEnabled,
-                onMediaPlayPause = partyViewModel::playPause,
-                onMediaNext = partyViewModel::next,
-                onMediaSeek = partyViewModel::seek,
-                onMediaToggleMute = partyViewModel::toggleMute,
-                onMediaResync = partyViewModel::resync,
-                onMediaEndSession = partyViewModel::stopParty,
+                onMediaPlayPause = {
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.playPause()
+                        ActiveMode.DIRECT_SEND -> directViewModel.toggleSendPlayPause()
+                        ActiveMode.DIRECT_RECEIVE -> directViewModel.toggleReceivePlayPause()
+                        ActiveMode.DIRECT_DUPLEX -> directViewModel.toggleDuplexPlayPause()
+                        else -> Unit
+                    }
+                },
+                onMediaPrev = {
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.prev()
+                        ActiveMode.DIRECT_RECEIVE -> directViewModel.skipReceivePrev()
+                        ActiveMode.DIRECT_DUPLEX -> directViewModel.skipDuplexPrev()
+                        else -> Unit
+                    }
+                },
+                onMediaNext = {
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.next()
+                        ActiveMode.DIRECT_RECEIVE -> directViewModel.skipReceiveNext()
+                        ActiveMode.DIRECT_DUPLEX -> directViewModel.skipDuplexNext()
+                        else -> Unit
+                    }
+                },
+                onMediaSeek = { pos ->
+                    if (globalMediaBar?.mode == ActiveMode.PARTY) {
+                        partyViewModel.seek(pos)
+                    }
+                },
+                onMediaToggleMute = { partyViewModel.toggleMute() },
+                onMediaSetVolume = { vol -> partyViewModel.setLocalVolume(vol) },
+                onMediaResync = {
+                    if (globalMediaBar?.mode == ActiveMode.PARTY) {
+                        partyViewModel.resync()
+                    }
+                },
+                onMediaEndSession = {
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.stopParty()
+                        ActiveMode.SURROUND -> surroundViewModel.stopSession()
+                        ActiveMode.DIRECT_SEND -> directViewModel.stopCasting()
+                        ActiveMode.DIRECT_RECEIVE -> directViewModel.stopReceiving()
+                        ActiveMode.DIRECT_DUPLEX -> directViewModel.stopDuplex()
+                        else -> Unit
+                    }
+                },
+                onMediaEnableOnlineLyrics = {
+                    if (globalMediaBar?.mode == ActiveMode.PARTY) {
+                        partyViewModel.enableOnlineLyricsAndRetry()
+                    }
+                },
+                onMediaSaveTrack = if (globalMediaBar?.mode == ActiveMode.PARTY && globalMediaBar.canSave) {
+                    { partyViewModel.saveCurrentTrack() }
+                } else {
+                    null
+                },
+                onOpenActiveMode = { shellViewModel.openActiveSession() },
+                onOpenQueue = if (globalMediaBar?.mode == ActiveMode.PARTY) {
+                    { showGlobalQueueSheet = true }
+                } else {
+                    null
+                },
+                onSwipeNext = {
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.next()
+                        ActiveMode.DIRECT_DUPLEX -> directViewModel.skipDuplexNext()
+                        else -> Unit
+                    }
+                },
+                onSwipePrevious = {
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.prev()
+                        ActiveMode.DIRECT_DUPLEX -> directViewModel.skipDuplexPrev()
+                        else -> Unit
+                    }
+                },
                 partyContent = { onBack ->
                     PartyRoute(
                         viewModel = partyViewModel,
@@ -855,7 +1207,7 @@ class MainActivityComposeHost(
                     val currentActiveSession by _activeSession.collectAsStateWithLifecycle()
                     val visibleActiveSession = if (
                         globalMediaBar != null &&
-                        currentActiveSession?.mode == ActiveMode.PARTY
+                        currentActiveSession?.mode == globalMediaBar.mode
                     ) {
                         null
                     } else {
@@ -870,6 +1222,24 @@ class MainActivityComposeHost(
                     )
                 },
             )
+
+            val activeParty = partyState as? PartyUiState.Active
+            if (showGlobalQueueSheet && activeParty != null) {
+                PartyQueueModalSheet(
+                    queue = activeParty.queue,
+                    currentTrackIndex = activeParty.currentTrackIndex,
+                    isPlaying = activeParty.isPlaying,
+                    undoTrack = partyUndoTrack,
+                    onDismiss = { showGlobalQueueSheet = false },
+                    onAddSongs = partyViewModel::pickAndAddSongs,
+                    onSelectTrack = partyViewModel::selectTrack,
+                    onMoveTrack = partyViewModel::moveTrack,
+                    onRemoveTrack = partyViewModel::requestRemoveTrack,
+                    onUndoRemove = partyViewModel::undoRemoveTrack,
+                    onUndoTimeout = partyViewModel::commitPendingRemoval,
+                    onSaveTrack = partyViewModel::saveTrack,
+                )
+            }
         }
     }
 
@@ -1003,10 +1373,14 @@ class MainActivityComposeHost(
         streamBitrateText = "0 kbps"
         streamTotalText = "0 MB"
         streamDurationText = "00:00"
+        streamFormatText = presetLabel
         streamTitle = appContext.getString(R.string.direct_stream_fallback_title)
         streamSubtitle = appContext.getString(R.string.direct_stream_fallback_subtitle)
         streamElapsedText = "00:00"
         streamHasArt = false
+        streamArt = null
+        streamDurationMs = 0
+        streamPositionMs = 0
         directViewModel.updateSendState(
             DirectSendUiState.Live(
                 deviceIp = actions.getDeviceIp(),
@@ -1076,9 +1450,23 @@ class MainActivityComposeHost(
     }
 
     fun onStreamNowPlaying(title: String, subtitle: String, hasArt: Boolean) {
+        onStreamNowPlaying(title, subtitle, null, 0, 0, hasArt)
+    }
+
+    fun onStreamNowPlaying(
+        title: String,
+        subtitle: String,
+        albumArt: Bitmap?,
+        durationMs: Int,
+        positionMs: Int,
+        hasArt: Boolean = albumArt != null,
+    ) {
         if (title.isNotBlank()) streamTitle = title
         if (subtitle.isNotBlank()) streamSubtitle = subtitle
-        streamHasArt = hasArt
+        streamHasArt = hasArt || albumArt != null
+        streamArt = albumArt
+        streamDurationMs = durationMs.coerceAtLeast(0)
+        streamPositionMs = positionMs.coerceAtLeast(0)
         val cur = directViewModel.sendState.value
         if (cur is DirectSendUiState.Live) {
             directViewModel.updateSendState(cur.copy(nowPlaying = buildStreamNowPlaying()))
@@ -1133,6 +1521,9 @@ class MainActivityComposeHost(
         receiveSubtitle = appContext.getString(R.string.direct_receive_fallback_subtitle)
         receiveElapsedText = "00:00"
         receiveHasArt = false
+        receiveArt = null
+        receiveDurationMs = 0
+        receivePositionMs = 0
         directViewModel.updateReceiveState(
             DirectReceiveUiState.Live(
                 hostIp = hostIp,
@@ -1197,9 +1588,23 @@ class MainActivityComposeHost(
     }
 
     fun onReceiveNowPlaying(title: String, subtitle: String, hasArt: Boolean) {
+        onReceiveNowPlaying(title, subtitle, null, 0, 0, hasArt)
+    }
+
+    fun onReceiveNowPlaying(
+        title: String,
+        subtitle: String,
+        albumArt: Bitmap?,
+        durationMs: Int,
+        positionMs: Int,
+        hasArt: Boolean = albumArt != null,
+    ) {
         if (title.isNotBlank()) receiveTitle = title
         if (subtitle.isNotBlank()) receiveSubtitle = subtitle
-        receiveHasArt = hasArt
+        receiveHasArt = hasArt || albumArt != null
+        receiveArt = albumArt
+        receiveDurationMs = durationMs.coerceAtLeast(0)
+        receivePositionMs = positionMs.coerceAtLeast(0)
         val cur = directViewModel.receiveState.value
         if (cur is DirectReceiveUiState.Live) {
             directViewModel.updateReceiveState(cur.copy(nowPlaying = buildReceiveNowPlaying()))
@@ -1276,6 +1681,9 @@ class MainActivityComposeHost(
             duplexSubtitle = appContext.getString(R.string.direct_duplex_fallback_subtitle)
             duplexElapsedText = "00:00"
             duplexHasArt = false
+            duplexArt = null
+            duplexDurationMs = 0
+            duplexPositionMs = 0
             directViewModel.updateDuplexState(
                 DirectDuplexUiState.Live(
                     isHost = isHost,
@@ -1365,9 +1773,23 @@ class MainActivityComposeHost(
     }
 
     fun onDuplexNowPlaying(title: String, subtitle: String, hasArt: Boolean) {
+        onDuplexNowPlaying(title, subtitle, null, 0, 0, hasArt)
+    }
+
+    fun onDuplexNowPlaying(
+        title: String,
+        subtitle: String,
+        albumArt: Bitmap?,
+        durationMs: Int,
+        positionMs: Int,
+        hasArt: Boolean = albumArt != null,
+    ) {
         if (title.isNotBlank()) duplexTitle = title
         if (subtitle.isNotBlank()) duplexSubtitle = subtitle
-        duplexHasArt = hasArt
+        duplexHasArt = hasArt || albumArt != null
+        duplexArt = albumArt
+        duplexDurationMs = durationMs.coerceAtLeast(0)
+        duplexPositionMs = positionMs.coerceAtLeast(0)
         val cur = directViewModel.duplexState.value as? DirectDuplexUiState.Live ?: return
         directViewModel.updateDuplexState(cur.copy(nowPlaying = buildDuplexNowPlaying()))
     }
@@ -1799,16 +2221,22 @@ class MainActivityComposeHost(
         isLive = actions.isStreamActive(),
         isPaused = streamPaused,
         hasAlbumArt = streamHasArt,
+        albumArt = streamArt,
+        durationMs = streamDurationMs,
+        positionMs = streamPositionMs,
     )
 
     private fun buildStreamTelemetry(): TelemetrySummary = TelemetrySummary(
         headline = "$streamBitrateText · $streamLatencyText",
-        metrics = listOf(
-            TelemetryMetric(appContext.getString(R.string.direct_metric_bitrate), streamBitrateText),
-            TelemetryMetric(appContext.getString(R.string.direct_metric_latency), streamLatencyText),
-            TelemetryMetric(appContext.getString(R.string.direct_metric_transferred), streamTotalText),
-            TelemetryMetric(appContext.getString(R.string.direct_metric_elapsed), streamDurationText),
-        ),
+        metrics = buildList {
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_bitrate), streamBitrateText))
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_latency), streamLatencyText))
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_transferred), streamTotalText))
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_elapsed), streamDurationText))
+            if (streamFormatText.isNotBlank()) {
+                add(TelemetryMetric(appContext.getString(R.string.direct_metric_format), streamFormatText))
+            }
+        },
     )
 
     private fun buildReceiveNowPlaying(): DirectNowPlaying = DirectNowPlaying(
@@ -1818,16 +2246,22 @@ class MainActivityComposeHost(
         isLive = actions.isReceiveActive(),
         isPaused = receivePaused,
         hasAlbumArt = receiveHasArt,
+        albumArt = receiveArt,
+        durationMs = receiveDurationMs,
+        positionMs = receivePositionMs,
     )
 
     private fun buildReceiveTelemetry(): TelemetrySummary = TelemetrySummary(
         headline = "$receiveBitrateText · $receiveLatencyText",
-        metrics = listOf(
-            TelemetryMetric(appContext.getString(R.string.direct_metric_bitrate), receiveBitrateText),
-            TelemetryMetric(appContext.getString(R.string.direct_metric_latency), receiveLatencyText),
-            TelemetryMetric(appContext.getString(R.string.direct_metric_transferred), receiveTotalText),
-            TelemetryMetric(appContext.getString(R.string.direct_metric_elapsed), receiveDurationText),
-        ),
+        metrics = buildList {
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_bitrate), receiveBitrateText))
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_latency), receiveLatencyText))
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_transferred), receiveTotalText))
+            add(TelemetryMetric(appContext.getString(R.string.direct_metric_elapsed), receiveDurationText))
+            if (receiveFormatText.isNotBlank()) {
+                add(TelemetryMetric(appContext.getString(R.string.direct_metric_format), receiveFormatText))
+            }
+        },
     )
 
     private fun buildDuplexNowPlaying(): DirectNowPlaying = DirectNowPlaying(
@@ -1837,6 +2271,9 @@ class MainActivityComposeHost(
         isLive = actions.isDuplexActive(),
         isPaused = duplexPaused,
         hasAlbumArt = duplexHasArt,
+        albumArt = duplexArt,
+        durationMs = duplexDurationMs,
+        positionMs = duplexPositionMs,
     )
 
     private fun buildDuplexTelemetry(): TelemetrySummary = TelemetrySummary(
@@ -1914,37 +2351,70 @@ class MainActivityComposeHost(
             }
             actions.isStreamActive() -> {
                 val live = directViewModel.sendState.value as? DirectSendUiState.Live
+                val hasListeners = (live?.receiverCount ?: 0) > 0
                 SessionBarModel(
                     mode = ActiveMode.DIRECT_SEND,
                     title = appContext.getString(R.string.mode_direct_send),
-                    statusLine = live?.connectionStatus ?: appContext.getString(R.string.direct_send_title),
-                    ledStatus = if ((live?.receiverCount ?: 0) > 0) LedStatus.LIVE else LedStatus.CONNECTING,
+                    statusLine = appContext.getString(
+                        if (hasListeners) R.string.direct_now_playing_live else R.string.direct_waiting_listener_short,
+                    ),
+                    ledStatus = if (hasListeners) LedStatus.LIVE else LedStatus.CONNECTING,
                     connectedCount = live?.receiverCount ?: 0,
                 )
             }
             actions.isReceiveActive() -> {
                 val live = directViewModel.receiveState.value as? DirectReceiveUiState.Live
+                val connected = live?.isConnected == true
                 SessionBarModel(
                     mode = ActiveMode.DIRECT_RECEIVE,
                     title = appContext.getString(R.string.mode_direct_receive),
-                    statusLine = live?.connectionStatus ?: appContext.getString(R.string.direct_receive_title),
-                    ledStatus = if (live?.isConnected == true) LedStatus.LIVE else LedStatus.CONNECTING,
-                    connectedCount = if (live?.isConnected == true) 1 else 0,
+                    statusLine = appContext.getString(
+                        if (connected) R.string.direct_now_playing_live else R.string.direct_connecting_short,
+                    ),
+                    ledStatus = if (connected) LedStatus.LIVE else LedStatus.CONNECTING,
+                    connectedCount = if (connected) 1 else 0,
                 )
             }
             actions.isDuplexActive() -> {
                 val live = directViewModel.duplexState.value as? DirectDuplexUiState.Live
+                val connected = live?.isConnected == true
                 SessionBarModel(
                     mode = ActiveMode.DIRECT_DUPLEX,
                     title = appContext.getString(R.string.mode_direct_duplex),
-                    statusLine = live?.connectionStatus ?: appContext.getString(R.string.direct_duplex_title),
-                    ledStatus = if (live?.isConnected == true) LedStatus.LIVE else LedStatus.CONNECTING,
-                    connectedCount = if (live?.isConnected == true) 1 else 0,
+                    statusLine = appContext.getString(
+                        if (connected) R.string.direct_now_playing_live else R.string.direct_waiting_peer_short,
+                    ),
+                    ledStatus = if (connected) LedStatus.LIVE else LedStatus.CONNECTING,
+                    connectedCount = if (connected) 1 else 0,
                 )
             }
             else -> null
         }
         _activeSession.value = next
+    }
+
+    private fun resolveStreamMediaDisplay(
+        rawTitle: String,
+        rawSubtitle: String,
+        fallbackTitle: String,
+        fallbackStatus: String,
+    ): TrackMetadataFormatter.DisplayMetadata {
+        val trimmedTitle = rawTitle.trim()
+        val isGenericTitle = trimmedTitle.isBlank() ||
+            trimmedTitle.equals("Audio Stream", ignoreCase = true) ||
+            trimmedTitle.equals("Incoming Stream", ignoreCase = true) ||
+            trimmedTitle.equals("Full Duplex Stream", ignoreCase = true) ||
+            trimmedTitle.equals("Hi-Res Stream", ignoreCase = true) ||
+            trimmedTitle.equals("SoundShare Stream", ignoreCase = true) ||
+            trimmedTitle.equals("Cast", ignoreCase = true) ||
+            trimmedTitle.equals("Two-way audio", ignoreCase = true) ||
+            trimmedTitle.matches(Regex("""^\d+(?:\.\d+)?\s*k?hz(?:\s+hi-?res)?\s+stream$""", RegexOption.IGNORE_CASE))
+        val effectiveTitle = if (isGenericTitle) fallbackTitle else trimmedTitle
+        val cleanedSub = TrackMetadataFormatter.sanitizeTechnicalSubtitle(rawSubtitle)
+        val formatted = TrackMetadataFormatter.format(effectiveTitle, cleanedSub)
+        return formatted.copy(
+            artist = formatted.artist.ifBlank { fallbackStatus },
+        )
     }
 
     /**

@@ -32,6 +32,11 @@
     <string name="compose_surround_calibrating_slot">Measuring %1$s…</string>
     <string name="compose_surround_virtual51_short">Virtual 5.1</string>
     <string name="compose_surround_bass_mgmt_short">Bass management</string>
+    <string name="compose_surround_bass_mgmt_desc">Routes deep bass to the subwoofer</string>
+    <string name="compose_surround_calibrate_unavailable_toast">Play a track with speakers connected to calibrate.</string>
     <string name="compose_surround_speakers_count">%1$d speakers</string>
     <string name="compose_surround_cd_virtual51_toggle">Toggle Virtual 5.1</string>
+    <string name="compose_surround_details">Details</string>
+    <string name="compose_surround_hide_details">Hide details</string>
+    <string name="compose_surround_cd_audio_note">Audio sync and resampling details</string>
 </resources>

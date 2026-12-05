@@ -6,8 +6,16 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +27,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,13 +34,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Remove
@@ -42,6 +52,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,15 +70,21 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -85,20 +102,20 @@ import com.example.soundshare.surround.SurroundUi
 import com.example.soundshare.ui.components.CollapsibleTelemetryStrip
 import com.example.soundshare.ui.components.DiscoveryStateView
 import com.example.soundshare.ui.components.HairlineDivider
-import com.example.soundshare.ui.components.HoldToStopButton
 import com.example.soundshare.ui.components.InlineBanner
-import com.example.soundshare.ui.components.InsetWell
-import com.example.soundshare.ui.components.LedIndicatorDot
 import com.example.soundshare.ui.components.MirroredActionRow
-import com.example.soundshare.ui.components.PairingCodeStrip
 import com.example.soundshare.ui.components.PhoneChipRow
 import com.example.soundshare.ui.components.PrimaryActionButton
 import com.example.soundshare.ui.components.SecondaryActionButton
 import com.example.soundshare.ui.components.SegmentedOptionRow
+import com.example.soundshare.ui.components.SessionFooterBar
+import com.example.soundshare.ui.components.SessionInviteCard
 import com.example.soundshare.ui.components.SixDigitCodeInput
 import com.example.soundshare.ui.components.SoundShareSessionFrame
-import com.example.soundshare.ui.components.SurfaceSection
 import com.example.soundshare.ui.components.SurroundRoomMap
+import com.example.soundshare.ui.components.TonalInsetPanel
+import com.example.soundshare.ui.components.TonalSurfaceCard
+import com.example.soundshare.ui.party.TrackMetadataFormatter
 import com.example.soundshare.ui.state.BannerTone
 import com.example.soundshare.ui.state.DiscoveredSurroundHost
 import com.example.soundshare.ui.state.InlineBannerModel
@@ -367,7 +384,7 @@ private fun SurroundUnavailableContent(
                     tone = BannerTone.ERROR,
                 ),
             )
-            SurfaceSection(contentPadding = PaddingValues(16.dp)) {
+            TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -396,7 +413,6 @@ private fun SurroundUnavailableContent(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SurroundIdleContent(
     state: SurroundUiState.Idle,
@@ -405,6 +421,7 @@ private fun SurroundIdleContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
     val selectable = SurroundUi.modeSelectable(state.phase)
     val isStartingOrStopping = state.phase == SurroundUi.PHASE_STARTING ||
         state.phase == SurroundUi.PHASE_STOPPING
@@ -419,7 +436,7 @@ private fun SurroundIdleContent(
         onBack = actions.onBack,
         modifier = modifier,
         readingContent = {
-            SurfaceSection(contentPadding = PaddingValues(16.dp)) {
+            TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
                 Text(
                     text = stringResource(R.string.surround_choose_role),
                     style = MaterialTheme.typography.titleLarge,
@@ -438,125 +455,127 @@ private fun SurroundIdleContent(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = stringResource(
-                        if (state.isHostSelected) {
-                            R.string.surround_mode_host_desc
-                        } else {
-                            R.string.surround_mode_peer_desc
-                        },
-                    ),
+                    text = stringResource(R.string.surround_mode_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.inkSecondary,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = SurroundUi.idleHint(state.isHostSelected),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
                 )
             }
 
             if (state.isHostSelected) {
-                SurfaceSection {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.surround_host_options),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.inkPeak,
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.surround_name_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.inkSecondary,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        InsetWell {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                if (state.hostName.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.surround_host_name_hint),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.inkMuted,
-                                    )
-                                }
-                                BasicTextField(
-                                    value = state.hostName,
-                                    onValueChange = actions.onHostNameChange,
-                                    enabled = selectable,
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.inkPeak),
-                                    cursorBrush = SolidColor(colors.inkPeak),
-                                    modifier = Modifier.fillMaxWidth(),
+                TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.surround_host_options),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.inkPeak,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.surround_name_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TonalInsetPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 24.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (state.hostName.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.surround_host_name_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.inkMuted,
                                 )
                             }
+                            BasicTextField(
+                                value = state.hostName,
+                                onValueChange = actions.onHostNameChange,
+                                enabled = selectable,
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.inkPeak),
+                                cursorBrush = SolidColor(colors.inkPeak),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
+                    }
 
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = stringResource(R.string.surround_format_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.inkSecondary,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SurroundCodecMode.entries.forEach { codec ->
-                                val selected = state.codecMode == codec
-                                Surface(
-                                    shape = SoundShareCorners.chip,
-                                    color = if (selected) colors.inkPrimary else colors.bgElevated,
-                                    border = BorderStroke(
-                                        SoundShareThemeTokens.spacing.hairline,
-                                        if (selected) colors.inkPrimary else colors.border,
-                                    ),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .clip(SoundShareCorners.chip)
-                                        .clickable(enabled = selectable, role = Role.RadioButton) {
-                                            actions.onSelectCodecMode(codec)
-                                        },
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.surround_format_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SurroundCodecMode.entries.chunked(2).forEach { rowCodecs ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                rowCodecs.forEach { codec ->
+                                    val selected = state.codecMode == codec
+                                    Surface(
+                                        shape = SoundShareCorners.chip,
+                                        color = if (selected) colors.inkPrimary else colors.toneRaised,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clip(SoundShareCorners.chip)
+                                            .clickable(enabled = selectable, role = Role.RadioButton) {
+                                                if (hapticEnabled) {
+                                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                }
+                                                actions.onSelectCodecMode(codec)
+                                            },
                                     ) {
-                                        Text(
-                                            text = codec.label,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            ),
-                                            color = if (selected) colors.onPrimaryFill else colors.inkPrimary,
-                                        )
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        ) {
+                                            Text(
+                                                text = codec.label,
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                                color = if (selected) colors.onPrimaryFill else colors.inkPrimary,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
                                     }
+                                }
+                                if (rowCodecs.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(16.dp))
                     HairlineDivider()
+                    Spacer(modifier = Modifier.height(12.dp))
                     SettingSwitchRow(
                         title = stringResource(R.string.surround_virtual51),
                         subtitle = stringResource(R.string.surround_virtual51_desc),
                         checked = state.virtual51,
                         enabled = selectable,
                         onCheckedChange = actions.onSetIdleVirtual51,
+                        hapticEnabled = hapticEnabled,
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
                     HairlineDivider()
+                    Spacer(modifier = Modifier.height(12.dp))
                     SettingSwitchRow(
                         title = stringResource(R.string.surround_bass_mgmt),
-                        subtitle = null,
+                        subtitle = stringResource(R.string.compose_surround_bass_mgmt_desc),
                         checked = state.bassManagement,
                         enabled = selectable,
                         onCheckedChange = actions.onSetBassManagement,
+                        hapticEnabled = hapticEnabled,
                     )
                 }
             }
@@ -588,12 +607,10 @@ private fun SurroundHostActiveContent(
 ) {
     val colors = SoundShareThemeTokens.colors
     val activeSlotCount = state.slots.count { it.isActive }
-    val statusLed = when {
-        state.clockFaultRetryAvailable -> LedStatus.ERROR
-        state.isCalibrating -> LedStatus.WARNING
-        state.isStreaming -> LedStatus.LIVE
-        else -> LedStatus.IDLE
-    }
+    val canCalibrate = state.trackName.isNotBlank() &&
+        state.isStreaming &&
+        state.roster.isNotEmpty() &&
+        state.calibrateEnabled
 
     SoundShareSessionFrame(
         title = stringResource(R.string.surround_title),
@@ -601,124 +618,80 @@ private fun SurroundHostActiveContent(
         trailingStatus = stringResource(R.string.compose_surround_active_count, activeSlotCount),
         modifier = modifier,
         readingContent = {
-            // Status + Track + Pairing Code Surface (1 layer, hairline-divided)
-            SurfaceSection {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        LedIndicatorDot(status = statusLed)
-                        Column {
-                            Text(
-                                text = SurroundUi.readout(SurroundUi.statusTitle(state.engineState)),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = colors.inkPeak,
-                            )
-                            Text(
-                                text = if (state.hostIp.isNotBlank()) {
-                                    stringResource(R.string.surround_hosting_on, state.hostIp)
-                                } else {
-                                    stringResource(R.string.surround_no_network_ip)
-                                },
-                                style = SoundShareThemeTokens.tabular.statSm,
-                                color = if (state.hostIp.isNotBlank()) colors.inkSecondary else colors.inkMuted,
-                            )
-                        }
-                    }
-
-                    if (state.formatBadge.isNotBlank()) {
-                        Surface(
-                            shape = SoundShareCorners.chip,
-                            color = colors.bgElevated,
-                            border = BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.border),
-                        ) {
-                            Text(
-                                text = state.formatBadge,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkPeak,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
+            if (state.trackName.isNotBlank()) {
+                val cleanedTrack = remember(state.trackName) {
+                    TrackMetadataFormatter.format(rawTitle = state.trackName)
                 }
-
-                HairlineDivider()
-
-                // Track readout (Truth Rule: NO pause, NO seek)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                val displayTrackTitle = if (cleanedTrack.artist.isNotBlank()) {
+                    "${cleanedTrack.artist} · ${cleanedTrack.title}"
+                } else {
+                    cleanedTrack.title
+                }
+                TonalSurfaceCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AudioFile,
-                            contentDescription = null,
-                            tint = if (state.trackName.isNotBlank()) colors.inkPrimary else colors.inkMuted,
-                            modifier = Modifier.size(18.dp),
+                        Text(
+                            text = displayTrackTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (state.clockFaultRetryAvailable) colors.ledError else colors.inkPeak,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterVertically),
                         )
-                        Column {
-                            Text(
-                                text = state.trackName.ifBlank {
-                                    stringResource(R.string.surround_nothing_playing)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (state.trackName.isNotBlank()) colors.inkPeak else colors.inkSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (state.trackName.isBlank()) {
-                                Text(
-                                    text = stringResource(R.string.surround_nothing_playing_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkMuted,
-                                )
+                        if (state.formatBadge.isNotBlank() || state.elapsedText.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            ) {
+                                if (state.formatBadge.isNotBlank()) {
+                                    Surface(
+                                        shape = SoundShareCorners.pill,
+                                        color = colors.toneHighlight,
+                                    ) {
+                                        Text(
+                                            text = state.formatBadge,
+                                            style = SoundShareThemeTokens.tabular.statSm,
+                                            color = colors.inkPrimary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+                                if (state.elapsedText.isNotBlank()) {
+                                    Text(
+                                        text = state.elapsedText,
+                                        style = SoundShareThemeTokens.tabular.statSm,
+                                        color = colors.inkSecondary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
                         }
                     }
-                    if (state.elapsedText.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = state.elapsedText,
-                            style = SoundShareThemeTokens.tabular.statMd,
-                            color = colors.inkPeak,
-                        )
-                    }
-                }
-
-                if (state.pairingCode.isNotBlank()) {
-                    HairlineDivider()
-                    PairingCodeStrip(
-                        code6 = state.pairingCode,
-                        hostIp = state.hostIp,
-                        modeSlug = "surround",
-                        hostName = stringResource(R.string.surround_title),
-                        onRotateCode = actions.onRotateCode,
-                        hapticEnabled = hapticEnabled,
-                    )
                 }
             }
 
-            // Permanent Host no-local-audio info notice (D7)
-            InlineBanner(
-                banner = InlineBannerModel(
-                    message = SurroundUi.HOST_NO_LOCAL_AUDIO,
-                    tone = BannerTone.INFO,
-                ),
+            // Collapsible Invite card (auto-collapses once speakers connect)
+            SessionInviteCard(
+                hostIp = state.hostIp,
+                connectedCount = state.roster.size,
+                modeSlug = "surround",
+                hostName = stringResource(R.string.surround_title),
+                pairingCode = state.pairingCode,
+                statusSubtitle = if (state.hostIp.isBlank()) {
+                    stringResource(R.string.surround_no_network_ip)
+                } else {
+                    null
+                },
+                onRotateCode = actions.onRotateCode,
+                hapticEnabled = hapticEnabled,
+                testTagPrefix = "surround_invite",
             )
 
             // Active host banners (max 2 visible to respect banner density)
@@ -740,26 +713,105 @@ private fun SurroundHostActiveContent(
                 )
             }
 
-            // 5.1 Surround Room Map (FL always front-left, never mirrored)
+            // 5.1 Surround Room Map (FL always front-left, never mirrored) with inline Calibrate trigger
+            val showCalFooter = state.isCalibrating ||
+                state.calibrationStatus.isNotBlank() ||
+                state.calibrationResults.isNotEmpty()
             SurroundRoomMap(
                 slots = state.slots,
                 onSlotClick = actions.onHostSlotClick,
                 interactive = true,
+                headerAction = {
+                    HostRoomCalibrateHeaderPill(
+                        enabled = canCalibrate,
+                        busy = state.isCalibrating,
+                        onClick = actions.onHostCalibrate,
+                        hapticEnabled = hapticEnabled,
+                    )
+                },
+                footerContent = if (showCalFooter) {
+                    {
+                        HairlineDivider()
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = state.calibrationStatus.ifBlank {
+                                stringResource(R.string.surround_cal_section_title)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (state.isCalibrating) colors.ledWarning else colors.inkPeak,
+                        )
+                        if (state.calibrationResults.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                state.calibrationResults.forEach { line ->
+                                    Surface(
+                                        shape = SoundShareCorners.inset,
+                                        color = colors.toneHighlight,
+                                    ) {
+                                        Text(
+                                            text = line,
+                                            style = SoundShareThemeTokens.tabular.statSm,
+                                            color = colors.inkPeak,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    null
+                },
             )
 
             // Roster chips
-            SurfaceSection(contentPadding = PaddingValues(14.dp)) {
-                Text(
-                    text = stringResource(R.string.surround_roster),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.inkPeak,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+            TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.surround_roster),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.inkPeak,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = SoundShareCorners.pill,
+                        color = colors.toneHighlight,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Speaker,
+                                contentDescription = null,
+                                tint = if (state.roster.isNotEmpty()) colors.inkPrimary else colors.inkMuted,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = state.roster.size.toString(),
+                                style = SoundShareThemeTokens.tabular.statSm,
+                                color = if (state.roster.isNotEmpty()) colors.inkPeak else colors.inkMuted,
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 if (state.roster.isEmpty()) {
                     Text(
                         text = stringResource(R.string.surround_no_speakers),
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSecondary,
+                        color = colors.inkMuted,
                     )
                 } else {
                     PhoneChipRow(
@@ -767,7 +819,7 @@ private fun SurroundHostActiveContent(
                         onPhoneClick = actions.onHostRosterClick,
                         onRemovePhone = actions.onHostRosterRemove,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.surround_host_map_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -776,50 +828,7 @@ private fun SurroundHostActiveContent(
                 }
             }
 
-            // Calibration status & results list
-            if (state.calibrationStatus.isNotBlank() || state.calibrationResults.isNotEmpty()) {
-                SurfaceSection(contentPadding = PaddingValues(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        LedIndicatorDot(
-                            status = if (state.isCalibrating) LedStatus.WARNING else LedStatus.LIVE,
-                        )
-                        Text(
-                            text = state.calibrationStatus.ifBlank {
-                                stringResource(R.string.surround_cal_section_title)
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.inkPeak,
-                        )
-                    }
-                    if (state.calibrationResults.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HairlineDivider()
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            state.calibrationResults.forEach { line ->
-                                Text(
-                                    text = line,
-                                    style = SoundShareThemeTokens.tabular.statSm,
-                                    color = colors.inkPrimary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.surround_bitperfect_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.inkMuted,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        },
-        thumbContent = {
-            // Virtual 5.1 toggle pill (restarts stream)
+            // Virtual 5.1 toggle card (restarts stream)
             Virtual51ThumbPill(
                 enabled = state.virtual51,
                 interactive = state.phase != SurroundUi.PHASE_STOPPING,
@@ -834,46 +843,26 @@ private fun SurroundHostActiveContent(
                 )
             }
 
-            PrimaryActionButton(
-                label = stringResource(R.string.compose_surround_calibrate_cta),
-                icon = Icons.Rounded.Mic,
-                onClick = actions.onHostCalibrate,
-                enabled = state.calibrateEnabled,
-                busy = state.isCalibrating,
-                disabledReason = state.calibrateDisabledReason,
+            ResamplingDetailsDisclosure(hapticEnabled = hapticEnabled)
+        },
+        thumbContent = {
+            SessionFooterBar(
+                destructiveLabel = stringResource(R.string.surround_stop),
+                onDestructiveConfirmed = actions.onStopSession,
+                connectedCount = state.roster.size,
+                destructiveEnabled = SurroundUi.startStopEnabled(state.phase),
+                destructiveBusy = state.phase == SurroundUi.PHASE_STOPPING,
+                primaryLabel = stringResource(
+                    if (state.trackName.isNotBlank()) {
+                        R.string.surround_change_track
+                    } else {
+                        R.string.surround_pick_file
+                    },
+                ),
+                primaryIcon = Icons.Rounded.LibraryMusic,
+                onPrimaryClick = actions.onChooseMusic,
+                primaryEnabled = state.phase != SurroundUi.PHASE_STOPPING,
                 hapticEnabled = hapticEnabled,
-            )
-
-            MirroredActionRow(
-                secondaryContent = {
-                    HoldToStopButton(
-                        label = stringResource(R.string.surround_stop),
-                        connectedCount = state.roster.size,
-                        onStopConfirmed = actions.onStopSession,
-                        enabled = SurroundUi.startStopEnabled(state.phase),
-                        busy = state.phase == SurroundUi.PHASE_STOPPING,
-                        hapticEnabled = hapticEnabled,
-                        modifier = Modifier.weight(1f),
-                    )
-                },
-                primaryContent = {
-                    SecondaryActionButton(
-                        label = stringResource(
-                            if (state.trackName.isNotBlank()) {
-                                R.string.surround_change_track
-                            } else {
-                                R.string.surround_pick_file
-                            },
-                        ),
-                        icon = Icons.Rounded.LibraryMusic,
-                        onClick = actions.onChooseMusic,
-                        enabled = state.phase != SurroundUi.PHASE_STOPPING,
-                        hapticEnabled = hapticEnabled,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = SoundShareThemeTokens.spacing.primaryButtonHeight),
-                    )
-                },
             )
         },
     )
@@ -914,6 +903,7 @@ private fun SurroundPeerActiveContent(
                         state = state,
                         validationError = validationError,
                         actions = actions,
+                        hapticEnabled = hapticEnabled,
                     )
                 } else {
                     PeerAuthenticatedReadingZone(
@@ -929,39 +919,26 @@ private fun SurroundPeerActiveContent(
                 if (!state.isAuthenticated) {
                     val isSessionConnecting = state.engineState == SurroundProtocol.STATE_CONNECTING ||
                         state.engineState == SurroundProtocol.STATE_AUTHENTICATING
-                    PrimaryActionButton(
-                        label = stringResource(
+                    SecondaryActionButton(
+                        label = stringResource(R.string.surround_scan),
+                        icon = Icons.Rounded.Search,
+                        onClick = actions.onStartDiscovery,
+                        enabled = !state.isScanning && !isSessionConnecting,
+                        hapticEnabled = hapticEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SessionFooterBar(
+                        destructiveLabel = stringResource(R.string.surround_stop),
+                        onDestructiveConfirmed = actions.onStopSession,
+                        connectedCount = 0,
+                        destructiveEnabled = SurroundUi.startStopEnabled(state.phase),
+                        destructiveBusy = state.phase == SurroundUi.PHASE_STOPPING,
+                        primaryLabel = stringResource(
                             if (isSessionConnecting) R.string.surround_disconnect else R.string.surround_connect,
                         ),
-                        onClick = actions.onConnectOrDisconnect,
-                        enabled = state.phase != SurroundUi.PHASE_STOPPING,
-                        busy = false,
+                        onPrimaryClick = actions.onConnectOrDisconnect,
+                        primaryEnabled = state.phase != SurroundUi.PHASE_STOPPING,
                         hapticEnabled = hapticEnabled,
-                    )
-                    MirroredActionRow(
-                        secondaryContent = {
-                            HoldToStopButton(
-                                label = stringResource(R.string.surround_stop),
-                                connectedCount = 0,
-                                onStopConfirmed = actions.onStopSession,
-                                enabled = SurroundUi.startStopEnabled(state.phase),
-                                busy = state.phase == SurroundUi.PHASE_STOPPING,
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        },
-                        primaryContent = {
-                            SecondaryActionButton(
-                                label = stringResource(R.string.surround_scan),
-                                icon = Icons.Rounded.Search,
-                                onClick = actions.onStartDiscovery,
-                                enabled = !state.isScanning && !isSessionConnecting,
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = SoundShareThemeTokens.spacing.primaryButtonHeight),
-                            )
-                        },
                     )
                 } else {
                     if (state.telemetry != null) {
@@ -970,29 +947,18 @@ private fun SurroundPeerActiveContent(
                             initiallyExpanded = telemetryInitiallyExpanded,
                         )
                     }
-                    MirroredActionRow(
-                        secondaryContent = {
-                            HoldToStopButton(
-                                label = stringResource(R.string.compose_surround_leave),
-                                connectedCount = 1,
-                                onStopConfirmed = actions.onStopSession,
-                                enabled = SurroundUi.startStopEnabled(state.phase),
-                                busy = state.phase == SurroundUi.PHASE_STOPPING,
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        },
-                        primaryContent = {
-                            PrimaryActionButton(
-                                label = stringResource(R.string.compose_surround_calibrate_cta),
-                                icon = Icons.Rounded.Mic,
-                                onClick = actions.onPeerCalibrate,
-                                enabled = !state.isCalibrating,
-                                busy = state.isCalibrating,
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        },
+                    SessionFooterBar(
+                        destructiveLabel = stringResource(R.string.compose_surround_leave),
+                        onDestructiveConfirmed = actions.onStopSession,
+                        connectedCount = 1,
+                        destructiveEnabled = SurroundUi.startStopEnabled(state.phase),
+                        destructiveBusy = state.phase == SurroundUi.PHASE_STOPPING,
+                        primaryLabel = stringResource(R.string.compose_surround_calibrate_cta),
+                        primaryIcon = Icons.Rounded.Mic,
+                        onPrimaryClick = actions.onPeerCalibrate,
+                        primaryEnabled = !state.isCalibrating,
+                        primaryBusy = state.isCalibrating,
+                        hapticEnabled = hapticEnabled,
                     )
                 }
             },
@@ -1024,8 +990,10 @@ private fun PeerUnauthenticatedReadingZone(
     state: SurroundUiState.PeerActive,
     validationError: SurroundValidationError?,
     actions: SurroundScreenActions,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
     val statusLed = when (state.engineState) {
         SurroundProtocol.STATE_CONNECTING,
         SurroundProtocol.STATE_AUTHENTICATING,
@@ -1037,18 +1005,12 @@ private fun PeerUnauthenticatedReadingZone(
         else -> LedStatus.IDLE
     }
 
-    SurfaceSection(contentPadding = PaddingValues(16.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            LedIndicatorDot(status = statusLed)
-            Text(
-                text = SurroundUi.readout(SurroundUi.statusTitle(state.engineState)),
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.inkPeak,
-            )
-        }
+    TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+        Text(
+            text = SurroundUi.readout(SurroundUi.statusTitle(state.engineState)),
+            style = MaterialTheme.typography.titleLarge,
+            color = if (statusLed == LedStatus.ERROR) colors.ledError else colors.inkPeak,
+        )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = stringResource(R.string.surround_find_pair_title),
@@ -1078,57 +1040,62 @@ private fun PeerUnauthenticatedReadingZone(
     }
 
     if (state.discoveredHosts.isNotEmpty()) {
-        SurfaceSection {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
-                    text = stringResource(R.string.compose_surround_discovered_hosts),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.inkPeak,
-                )
-            }
-            state.discoveredHosts.forEach { host ->
-                HairlineDivider()
-                val compatible = host.incompatibility == null && host.pairing
-                val selected = state.hostIpInput.trim() == host.replyIp
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(enabled = compatible, role = Role.Button) {
-                            actions.onSelectDiscoveredHost(host)
-                        }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = host.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (compatible) colors.inkPeak else colors.inkMuted,
-                        )
-                        Text(
-                            text = buildString {
-                                append(host.replyIp)
-                                if (host.incompatibility != null) {
-                                    append(" · ")
-                                    append(host.incompatibility)
-                                } else if (!host.pairing) {
-                                    append(" · ")
-                                    append(stringResource(R.string.compose_surround_host_not_accepting))
+        TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+            Text(
+                text = stringResource(R.string.compose_surround_discovered_hosts),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.inkPeak,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.discoveredHosts.forEach { host ->
+                    val compatible = host.incompatibility == null && host.pairing
+                    val selected = state.hostIpInput.trim() == host.replyIp
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(SoundShareCorners.inset)
+                            .background(if (selected) colors.toneHighlight else colors.toneRaised)
+                            .clickable(enabled = compatible, role = Role.Button) {
+                                if (hapticEnabled) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 }
-                            },
-                            style = SoundShareThemeTokens.tabular.statSm,
-                            color = if (compatible) colors.inkSecondary else colors.inkMuted,
-                        )
-                    }
-                    if (selected) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = colors.ledSuccess,
-                            modifier = Modifier.size(20.dp),
-                        )
+                                actions.onSelectDiscoveredHost(host)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = host.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (compatible) colors.inkPeak else colors.inkMuted,
+                            )
+                            Text(
+                                text = buildString {
+                                    append(host.replyIp)
+                                    if (host.incompatibility != null) {
+                                        append(" · ")
+                                        append(host.incompatibility)
+                                    } else if (!host.pairing) {
+                                        append(" · ")
+                                        append(stringResource(R.string.compose_surround_host_not_accepting))
+                                    }
+                                },
+                                style = SoundShareThemeTokens.tabular.statSm,
+                                color = if (compatible) colors.inkSecondary else colors.inkMuted,
+                            )
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = colors.ledSuccess,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1142,19 +1109,18 @@ private fun PeerUnauthenticatedReadingZone(
     }
 
     // Manual IPv4 + 6-digit pairing code
-    SurfaceSection(contentPadding = PaddingValues(16.dp)) {
+    TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
         Text(
             text = stringResource(R.string.compose_surround_host_ip_label),
             style = MaterialTheme.typography.labelMedium,
             color = colors.inkSecondary,
         )
         Spacer(modifier = Modifier.height(6.dp))
-        InsetWell {
+        TonalInsetPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .heightIn(min = 24.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (state.hostIpInput.isEmpty()) {
@@ -1210,43 +1176,32 @@ private fun PeerAuthenticatedReadingZone(
     }
 
     // Status + Role header
-    SurfaceSection(contentPadding = PaddingValues(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LedIndicatorDot(status = statusLed)
-                Column {
-                    Text(
-                        text = SurroundUi.readout(SurroundUi.statusTitle(state.engineState)),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.inkPeak,
-                    )
-                    Text(
-                        text = if (state.hostIpInput.isNotBlank()) {
-                            stringResource(R.string.surround_connected_host_ip, state.hostIpInput)
-                        } else {
-                            stringResource(R.string.surround_connected_host_summary)
-                        },
-                        style = SoundShareThemeTokens.tabular.statSm,
-                        color = colors.inkSecondary,
-                    )
-                }
-            }
+    TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = SurroundUi.readout(SurroundUi.statusTitle(state.engineState)),
+                style = MaterialTheme.typography.titleLarge,
+                color = if (statusLed == LedStatus.ERROR) colors.ledError else colors.inkPeak,
+            )
+            Text(
+                text = if (state.hostIpInput.isNotBlank()) {
+                    stringResource(R.string.surround_connected_host_ip, state.hostIpInput)
+                } else {
+                    stringResource(R.string.surround_connected_host_summary)
+                },
+                style = SoundShareThemeTokens.tabular.statSm,
+                color = colors.inkSecondary,
+            )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+
+        Spacer(modifier = Modifier.height(14.dp))
         HairlineDivider()
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(14.dp))
+
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column {
                 Text(
@@ -1254,11 +1209,36 @@ private fun PeerAuthenticatedReadingZone(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.inkSecondary,
                 )
-                Text(
-                    text = SurroundUi.roleBadgeText(state.currentRole.index),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.inkPeak,
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (state.currentRole != SurroundRole.STANDBY) {
+                        Surface(
+                            shape = SoundShareCorners.inset,
+                            color = colors.inkPrimary,
+                        ) {
+                            Text(
+                                text = state.currentRole.code,
+                                style = SoundShareThemeTokens.tabular.statSm.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = colors.onPrimaryFill,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (state.currentRole != SurroundRole.STANDBY) {
+                            SurroundUi.roleLabel(state.currentRole.index)
+                        } else {
+                            SurroundUi.speakerSheetRoleLabel(state.currentRole.index)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.inkPeak,
+                    )
+                }
             }
             SecondaryActionButton(
                 label = stringResource(R.string.compose_surround_choose_position),
@@ -1274,7 +1254,12 @@ private fun PeerAuthenticatedReadingZone(
         InlineBanner(banner = state.errorBanner)
     }
     if (state.diagnosisBanner != null) {
-        InlineBanner(banner = state.diagnosisBanner)
+        val banner = if (state.telemetry != null && state.diagnosisBanner.tone != BannerTone.ERROR) {
+            state.diagnosisBanner.copy(detail = null)
+        } else {
+            state.diagnosisBanner
+        }
+        InlineBanner(banner = banner)
     }
     if (state.silentHintBanner != null) {
         InlineBanner(
@@ -1299,179 +1284,319 @@ private fun PeerAuthenticatedReadingZone(
     )
 
     // Fine-tune -1 ms / +1 ms stepper + Reset + Device delay (0-200 ms)
-    SurfaceSection {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.surround_nudge_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.inkPeak,
+    TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+        Text(
+            text = stringResource(R.string.surround_nudge_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.inkPeak,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.surround_nudge_label),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkSecondary,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SecondaryActionButton(
+                label = stringResource(R.string.surround_nudge_minus),
+                icon = Icons.Rounded.Remove,
+                onClick = { actions.onNudgeStep(-1) },
+                hapticEnabled = hapticEnabled,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.surround_nudge_label),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.inkSecondary,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            TonalInsetPanel(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
             ) {
-                SecondaryActionButton(
-                    label = stringResource(R.string.surround_nudge_minus),
-                    icon = Icons.Rounded.Remove,
-                    onClick = { actions.onNudgeStep(-1) },
-                    hapticEnabled = hapticEnabled,
-                    modifier = Modifier.weight(1f),
-                )
-
-                InsetWell(modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = SurroundProtocol.formatOffsetMs(state.nudgeUs),
-                            style = SoundShareThemeTokens.tabular.statMd,
-                            color = colors.inkPeak,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-
-                SecondaryActionButton(
-                    label = stringResource(R.string.surround_nudge_plus),
-                    icon = Icons.Rounded.Add,
-                    onClick = { actions.onNudgeStep(+1) },
-                    hapticEnabled = hapticEnabled,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.surround_nudge_limit_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = {
-                        if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        actions.onResetNudge()
-                    },
-                    enabled = state.nudgeUs != 0,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 24.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
-                        contentDescription = null,
-                        tint = if (state.nudgeUs != 0) colors.inkPrimary else colors.inkMuted,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = stringResource(R.string.compose_surround_reset_nudge),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (state.nudgeUs != 0) colors.inkPrimary else colors.inkMuted,
+                        text = SurroundProtocol.formatOffsetMs(state.nudgeUs),
+                        style = SoundShareThemeTokens.tabular.statMd,
+                        color = colors.inkPeak,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
 
-            if (!state.nudgeError.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                InlineBanner(
-                    banner = InlineBannerModel(
-                        message = state.nudgeError,
-                        tone = BannerTone.ERROR,
-                    ),
+            SecondaryActionButton(
+                label = stringResource(R.string.surround_nudge_plus),
+                icon = Icons.Rounded.Add,
+                onClick = { actions.onNudgeStep(+1) },
+                hapticEnabled = hapticEnabled,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.surround_nudge_limit_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = {
+                    if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    actions.onResetNudge()
+                },
+                enabled = state.nudgeUs != 0,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.RestartAlt,
+                    contentDescription = null,
+                    tint = if (state.nudgeUs != 0) colors.inkPrimary else colors.inkMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.compose_surround_reset_nudge),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (state.nudgeUs != 0) colors.inkPrimary else colors.inkMuted,
                 )
             }
         }
 
-        HairlineDivider()
-
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.surround_latency_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.inkSecondary,
-            )
+        if (!state.nudgeError.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(8.dp))
+            InlineBanner(
+                banner = InlineBannerModel(
+                    message = state.nudgeError,
+                    tone = BannerTone.ERROR,
+                ),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        HairlineDivider()
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = stringResource(R.string.surround_latency_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.inkSecondary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(SoundShareCorners.inset)
+                    .background(colors.toneRaised)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                InsetWell(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (deviceLatencyInput.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.surround_latency_hint),
-                                    style = SoundShareThemeTokens.tabular.statMd,
-                                    color = colors.inkMuted,
-                                )
-                            }
-                            BasicTextField(
-                                value = deviceLatencyInput,
-                                onValueChange = actions.onDeviceLatencyInputChange,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                textStyle = SoundShareThemeTokens.tabular.statMd.copy(color = colors.inkPeak),
-                                cursorBrush = SolidColor(colors.inkPeak),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (deviceLatencyInput.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.compose_surround_delay_unit_ms),
-                            style = SoundShareThemeTokens.tabular.statSm,
+                            text = stringResource(R.string.surround_latency_hint),
+                            style = SoundShareThemeTokens.tabular.statMd,
                             color = colors.inkMuted,
                         )
                     }
+                    BasicTextField(
+                        value = deviceLatencyInput,
+                        onValueChange = actions.onDeviceLatencyInputChange,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = SoundShareThemeTokens.tabular.statMd.copy(color = colors.inkPeak),
+                        cursorBrush = SolidColor(colors.inkPeak),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                SecondaryActionButton(
-                    label = stringResource(R.string.surround_save),
-                    onClick = actions.onSaveDeviceLatency,
-                    hapticEnabled = hapticEnabled,
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.compose_surround_delay_unit_ms),
+                    style = SoundShareThemeTokens.tabular.statSm,
+                    color = colors.inkMuted,
                 )
             }
+            SecondaryActionButton(
+                label = stringResource(R.string.surround_save),
+                onClick = actions.onSaveDeviceLatency,
+                hapticEnabled = hapticEnabled,
+            )
+        }
 
-            if (validationError == SurroundValidationError.INVALID_LATENCY) {
-                Spacer(modifier = Modifier.height(8.dp))
-                InlineBanner(
-                    banner = InlineBannerModel(
-                        message = stringResource(R.string.compose_surround_err_invalid_latency),
-                        tone = BannerTone.ERROR,
-                    ),
+        if (validationError == SurroundValidationError.INVALID_LATENCY) {
+            Spacer(modifier = Modifier.height(8.dp))
+            InlineBanner(
+                banner = InlineBannerModel(
+                    message = stringResource(R.string.compose_surround_err_invalid_latency),
+                    tone = BannerTone.ERROR,
+                ),
+            )
+        }
+    }
+
+    ResamplingDetailsDisclosure(hapticEnabled = hapticEnabled)
+}
+
+@Composable
+private fun HostRoomCalibrateHeaderPill(
+    enabled: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+    hapticEnabled: Boolean,
+) {
+    val colors = SoundShareThemeTokens.colors
+    val context = LocalContext.current
+    val view = LocalView.current
+
+    val containerColor = when {
+        busy || enabled -> colors.toneHighlight
+        else -> colors.toneRaised
+    }
+    val contentColor = when {
+        busy -> colors.ledWarning
+        enabled -> colors.inkPeak
+        else -> colors.inkMuted
+    }
+    val border = when {
+        busy -> BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.ledWarning.copy(alpha = 0.45f))
+        enabled -> BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.inkPrimary.copy(alpha = 0.25f))
+        else -> null
+    }
+
+    Surface(
+        shape = SoundShareCorners.pill,
+        color = containerColor,
+        border = border,
+        modifier = Modifier
+            .padding(start = 8.dp)
+            .heightIn(min = 36.dp)
+            .clip(SoundShareCorners.pill)
+            .clickable(enabled = !busy, role = Role.Button) {
+                if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                if (enabled) {
+                    onClick()
+                } else {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.compose_surround_calibrate_unavailable_toast),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            .semantics {
+                if (!enabled) disabled()
+            }
+            .testTag("surround_room_calibrate"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 1.75.dp,
+                    color = colors.ledWarning,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = null,
+                    tint = if (enabled) colors.inkPrimary else colors.inkMuted,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.compose_surround_calibrate_cta),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResamplingDetailsDisclosure(
+    hapticEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SoundShareThemeTokens.colors
+    val reducedMotion = SoundShareThemeTokens.reducedMotion
+    val view = LocalView.current
+    val audioNoteCd = stringResource(R.string.compose_surround_cd_audio_note)
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(SoundShareCorners.pill)
+                .clickable(role = Role.Button) {
+                    if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    expanded = !expanded
+                }
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = audioNoteCd,
+                tint = colors.inkMuted,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(
+                    if (expanded) R.string.compose_surround_hide_details else R.string.compose_surround_details,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.inkSecondary,
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = colors.inkMuted,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+            exit = if (reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically(),
+        ) {
+            TonalInsetPanel(
+                contentPadding = PaddingValues(16.dp),
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.surround_bitperfect_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSecondary,
                 )
             }
         }
     }
-
-    Text(
-        text = stringResource(R.string.surround_bitperfect_note),
-        style = MaterialTheme.typography.bodySmall,
-        color = colors.inkMuted,
-        modifier = Modifier.padding(horizontal = 4.dp),
-    )
 }
 
 @Composable
@@ -1483,31 +1608,36 @@ private fun Virtual51ThumbPill(
 ) {
     val colors = SoundShareThemeTokens.colors
     val view = LocalView.current
+    val toggleCd = stringResource(R.string.compose_surround_cd_virtual51_toggle)
 
     Surface(
-        shape = SoundShareCorners.inset,
-        color = colors.bgSurface,
-        border = BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.border),
+        shape = SoundShareCorners.surface,
+        color = colors.toneBase,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(SoundShareCorners.inset)
-            .clickable(enabled = interactive, role = Role.Switch) {
-                if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onClick()
-            },
+            .clip(SoundShareCorners.surface)
+            .toggleable(
+                value = enabled,
+                enabled = interactive,
+                role = Role.Switch,
+                onValueChange = {
+                    if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onClick()
+                },
+            ),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.compose_surround_virtual51_short),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = colors.inkPeak,
                 )
                 Text(
@@ -1517,23 +1647,24 @@ private fun Virtual51ThumbPill(
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Surface(
-                shape = SoundShareCorners.pill,
-                color = if (enabled) colors.inkPrimary else colors.bgElevated,
-                border = BorderStroke(
-                    SoundShareThemeTokens.spacing.hairline,
-                    if (enabled) colors.inkPrimary else colors.border,
+            Switch(
+                checked = enabled,
+                onCheckedChange = null,
+                enabled = interactive,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = colors.onPrimaryFill,
+                    checkedTrackColor = colors.inkPrimary,
+                    uncheckedThumbColor = colors.inkSecondary,
+                    uncheckedTrackColor = colors.toneHighlight,
+                    uncheckedBorderColor = colors.border,
+                    disabledCheckedThumbColor = colors.onPrimaryFill.copy(alpha = 0.6f),
+                    disabledCheckedTrackColor = colors.inkMuted,
+                    disabledUncheckedThumbColor = colors.inkMuted,
+                    disabledUncheckedTrackColor = colors.toneRaised,
+                    disabledUncheckedBorderColor = colors.border.copy(alpha = 0.5f),
                 ),
-            ) {
-                Text(
-                    text = stringResource(
-                        if (enabled) R.string.surround_virtual51_on else R.string.surround_virtual51_off,
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (enabled) colors.onPrimaryFill else colors.inkSecondary,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
+                modifier = Modifier.semantics { contentDescription = toggleCd },
+            )
         }
     }
 }
@@ -1545,14 +1676,23 @@ private fun SettingSwitchRow(
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = { next ->
+                    if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onCheckedChange(next)
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -1574,13 +1714,13 @@ private fun SettingSwitchRow(
         Spacer(modifier = Modifier.width(12.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.onPrimaryFill,
                 checkedTrackColor = colors.inkPrimary,
                 uncheckedThumbColor = colors.inkSecondary,
-                uncheckedTrackColor = colors.bgRecessed,
+                uncheckedTrackColor = colors.toneHighlight,
                 uncheckedBorderColor = colors.border,
             ),
         )
@@ -1598,6 +1738,7 @@ fun HostSpeakerSheetContent(
     hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
     val roles = listOf(
         SurroundRole.FL,
         SurroundRole.FR,
@@ -1639,7 +1780,7 @@ fun HostSpeakerSheetContent(
         }
 
         // Read-only position indicator (Host cannot assign roles per Truth Rule)
-        SurfaceSection(contentPadding = PaddingValues(12.dp)) {
+        TonalInsetPanel(contentPadding = PaddingValues(16.dp)) {
             Text(
                 text = stringResource(R.string.surround_sheet_roles_title),
                 style = MaterialTheme.typography.labelMedium,
@@ -1654,11 +1795,7 @@ fun HostSpeakerSheetContent(
                     val active = r == speaker.role
                     Surface(
                         shape = SoundShareCorners.inset,
-                        color = if (active) colors.inkPrimary else colors.bgElevated,
-                        border = BorderStroke(
-                            SoundShareThemeTokens.spacing.hairline,
-                            if (active) colors.inkPrimary else colors.border,
-                        ),
+                        color = if (active) colors.inkPrimary else colors.toneHighlight,
                     ) {
                         Text(
                             text = r.code,
@@ -1700,13 +1837,18 @@ fun HostSpeakerSheetContent(
             secondaryContent = {
                 Surface(
                     shape = SoundShareCorners.pill,
-                    color = colors.bgElevated,
+                    color = colors.toneRaised,
                     border = BorderStroke(1.dp, colors.ledError.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = SoundShareThemeTokens.spacing.minTouchTarget)
                         .clip(SoundShareCorners.pill)
-                        .clickable(role = Role.Button, onClick = onKickSpeaker),
+                        .clickable(role = Role.Button) {
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            }
+                            onKickSpeaker()
+                        },
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -1746,6 +1888,7 @@ fun ChoosePositionSheetContent(
     hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
     val slotByRole = slots.associateBy { it.role }
     val roles = listOf(
         SurroundRole.FL,
@@ -1777,104 +1920,108 @@ fun ChoosePositionSheetContent(
             )
         }
 
-        SurfaceSection {
-            roles.forEachIndexed { index, role ->
-                if (index > 0) HairlineDivider()
-                val slot = slotByRole[role]
-                val isSelf = currentRole == role || slot?.isSelf == true
-                val holder = slot?.deviceName?.takeIf { it.isNotBlank() }
-                val holderText = when {
-                    isSelf -> stringResource(R.string.compose_surround_spot_this_phone)
-                    holder != null -> stringResource(R.string.compose_surround_spot_held_by, holder)
-                    else -> stringResource(R.string.compose_surround_spot_free)
+        TonalInsetPanel(contentPadding = PaddingValues(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                roles.forEach { role ->
+                    val slot = slotByRole[role]
+                    val isSelf = currentRole == role || slot?.isSelf == true
+                    val holder = slot?.deviceName?.takeIf { it.isNotBlank() }
+                    val holderText = when {
+                        isSelf -> stringResource(R.string.compose_surround_spot_this_phone)
+                        holder != null -> stringResource(R.string.compose_surround_spot_held_by, holder)
+                        else -> stringResource(R.string.compose_surround_spot_free)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(SoundShareCorners.inset)
+                            .background(if (isSelf) colors.toneHighlight else Color.Transparent)
+                            .clickable(enabled = enabled, role = Role.Button) {
+                                if (hapticEnabled) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                }
+                                onSelectRole(role.index)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Surface(
+                            shape = SoundShareCorners.inset,
+                            color = if (isSelf) colors.inkPrimary else colors.toneHighlight,
+                        ) {
+                            Text(
+                                text = role.code,
+                                style = SoundShareThemeTokens.tabular.statSm.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isSelf) colors.onPrimaryFill else colors.inkPeak,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = SurroundUi.roleLabel(role.index),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.inkPeak,
+                            )
+                            Text(
+                                text = holderText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelf) colors.ledSuccess else colors.inkSecondary,
+                            )
+                        }
+                        if (isSelf) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = colors.ledSuccess,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
+                        .clip(SoundShareCorners.inset)
                         .clickable(enabled = enabled, role = Role.Button) {
-                            onSelectRole(role.index)
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                            onSelectRole(SurroundProtocol.ROLE_ANY)
                         }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Surface(
                         shape = SoundShareCorners.inset,
-                        color = if (isSelf) colors.inkPrimary else colors.bgElevated,
-                        border = BorderStroke(
-                            SoundShareThemeTokens.spacing.hairline,
-                            if (isSelf) colors.inkPrimary else colors.border,
-                        ),
+                        color = colors.toneHighlight,
                     ) {
-                        Text(
-                            text = role.code,
-                            style = SoundShareThemeTokens.tabular.statSm.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (isSelf) colors.onPrimaryFill else colors.inkPeak,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        Icon(
+                            imageVector = Icons.Rounded.SurroundSound,
+                            contentDescription = null,
+                            tint = colors.inkPrimary,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .size(16.dp),
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = SurroundUi.roleLabel(role.index),
+                            text = stringResource(R.string.surround_any_role),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.inkPeak,
                         )
                         Text(
-                            text = holderText,
+                            text = stringResource(R.string.compose_surround_any_free_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isSelf) colors.ledSuccess else colors.inkSecondary,
+                            color = colors.inkSecondary,
                         )
                     }
-                    if (isSelf) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = colors.ledSuccess,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-
-            HairlineDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable(enabled = enabled, role = Role.Button) {
-                        onSelectRole(SurroundProtocol.ROLE_ANY)
-                    }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = SoundShareCorners.inset,
-                    color = colors.bgElevated,
-                    border = BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.border),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SurroundSound,
-                        contentDescription = null,
-                        tint = colors.inkPrimary,
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .size(16.dp),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.surround_any_role),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.inkPeak,
-                    )
-                    Text(
-                        text = stringResource(R.string.compose_surround_any_free_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSecondary,
-                    )
                 }
             }
         }

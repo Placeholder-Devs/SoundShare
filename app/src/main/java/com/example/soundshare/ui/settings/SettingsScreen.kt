@@ -67,7 +67,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.soundshare.R
 import com.example.soundshare.ui.components.HairlineDivider
-import com.example.soundshare.ui.components.LedIndicatorDot
 import com.example.soundshare.ui.components.SecondaryActionButton
 import com.example.soundshare.ui.components.SessionBar
 import com.example.soundshare.ui.components.SoundShareTopBar
@@ -403,19 +402,11 @@ private fun BasicsSection(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LedIndicatorDot(
-                    status = if (settings.batteryExempt) LedStatus.LIVE else LedStatus.WARNING,
-                )
-                Text(
-                    text = stringResource(R.string.settings_battery_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.inkPeak,
-                )
-            }
+            Text(
+                text = stringResource(R.string.settings_battery_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.inkPeak,
+            )
             Text(
                 text = if (settings.batteryExempt) {
                     stringResource(R.string.settings_battery_unrestricted)

@@ -1923,9 +1923,11 @@ public class MainActivity extends AppCompatActivity
                     ? receivedMetaArtist : (config.sampleRateString() + " · " + config.channelString());
             final String t = title, s = subtitle;
             final Bitmap art = receivedAlbumArt;
+            final int durInt = (int) Math.max(0L, receivedDurationMs);
+            final int posInt = (int) Math.max(0L, receivedPositionMs);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || composeHost == null) return;
-                composeHost.onReceiveNowPlaying(t, s, art != null);
+                composeHost.onReceiveNowPlaying(t, s, art, durInt, posInt, art != null);
             });
         }
     }
@@ -1946,9 +1948,11 @@ public class MainActivity extends AppCompatActivity
 
         final String t = title, s = subtitle;
         final Bitmap art = media.albumArt;
+        final int durInt = (int) Math.max(0L, media.durationMs);
+        final int posInt = (int) Math.max(0L, media.positionMs);
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed() || composeHost == null) return;
-            composeHost.onStreamNowPlaying(t, s, art != null);
+            composeHost.onStreamNowPlaying(t, s, art, durInt, posInt, art != null);
         });
 
         // Also broadcast metadata to connected clients
@@ -2340,10 +2344,12 @@ public class MainActivity extends AppCompatActivity
                         receivedPositionMs = posMs;
                         final String t = title, s = receivedMetaArtist;
                         final Bitmap finalArt = art;
+                        final int durInt = (int) Math.max(0L, durMs);
+                        final int posInt = (int) Math.max(0L, posMs);
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             if (composeHost != null) {
-                                composeHost.onReceiveNowPlaying(t, s, finalArt != null);
+                                composeHost.onReceiveNowPlaying(t, s, finalArt, durInt, posInt, finalArt != null);
                             }
                             updateReceiverNotification();
                         });
@@ -4060,7 +4066,8 @@ public class MainActivity extends AppCompatActivity
                                         dur, fSr, pingStr, fCh);
                                 composeHost.onDuplexConnectionStatus(
                                         "Connected — Full Duplex", true);
-                                composeHost.onDuplexNowPlaying(fT, fS, fA != null);
+                                composeHost.onDuplexNowPlaying(
+                                        fT, fS, fA, (int) Math.max(0L, fD), (int) Math.max(0L, fP), fA != null);
                                 composeHost.onDuplexElapsed(dur);
                             }
                             AudioCaptureService.updateNotification(
@@ -4161,9 +4168,10 @@ public class MainActivity extends AppCompatActivity
 
         final String fT = title, fS = subtitle;
         final Bitmap fA = art;
+        final int fD = (int) Math.max(0L, durMs), fP = (int) Math.max(0L, posMs);
         runOnUiThread(() -> {
             if (composeHost != null) {
-                composeHost.onDuplexNowPlaying(fT, fS, fA != null);
+                composeHost.onDuplexNowPlaying(fT, fS, fA, fD, fP, fA != null);
             }
         });
     }
@@ -4327,9 +4335,10 @@ public class MainActivity extends AppCompatActivity
                         final String fT = metaTitle;
                         final String fS = duplexRemoteArtist;
                         final Bitmap fA = art;
+                        final int fD = (int) Math.max(0L, durMs), fP = (int) Math.max(0L, posMs);
                         mainHandler.post(() -> {
                             if (composeHost != null) {
-                                composeHost.onDuplexNowPlaying(fT, fS, fA != null);
+                                composeHost.onDuplexNowPlaying(fT, fS, fA, fD, fP, fA != null);
                             }
                             AudioCaptureService.updateNotification(
                                     MainActivity.this, fT, fS, fA,

@@ -1,25 +1,12 @@
 package com.example.soundshare.ui.direct
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Podcasts
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,16 +14,13 @@ import androidx.compose.ui.unit.dp
 import com.example.soundshare.R
 import com.example.soundshare.ui.components.CollapsibleTelemetryStrip
 import com.example.soundshare.ui.components.DiscoveryStateView
-import com.example.soundshare.ui.components.HairlineDivider
-import com.example.soundshare.ui.components.HoldToStopButton
 import com.example.soundshare.ui.components.InlineBanner
-import com.example.soundshare.ui.components.LedIndicatorDot
 import com.example.soundshare.ui.components.MirroredActionRow
 import com.example.soundshare.ui.components.PrimaryActionButton
 import com.example.soundshare.ui.components.SecondaryActionButton
+import com.example.soundshare.ui.components.SessionInviteCard
 import com.example.soundshare.ui.components.SoundShareSessionFrame
-import com.example.soundshare.ui.components.SurfaceSection
-import com.example.soundshare.ui.components.TransportCluster
+import com.example.soundshare.ui.components.TonalSurfaceCard
 import com.example.soundshare.ui.state.DirectDuplexUiState
 import com.example.soundshare.ui.state.DirectNowPlaying
 import com.example.soundshare.ui.state.LedStatus
@@ -66,7 +50,12 @@ fun DirectDuplexScreen(
     onDismissErrorBanner: () -> Unit = {},
     hapticEnabled: Boolean = true,
 ) {
-    var showChatSheet by remember { mutableStateOf(false) }
+    @Suppress("UNUSED_PARAMETER")
+    val unusedToggle = onTogglePlayPause
+    @Suppress("UNUSED_PARAMETER")
+    val unusedPrev = onSkipPrev
+    @Suppress("UNUSED_PARAMETER")
+    val unusedNext = onSkipNext
 
     SoundShareSessionFrame(
         title = stringResource(R.string.direct_duplex_title),
@@ -78,14 +67,12 @@ fun DirectDuplexScreen(
 
             when (state) {
                 is DirectDuplexUiState.Idle -> {
-                    SurfaceSection {
+                    TonalSurfaceCard(contentPadding = PaddingValues(0.dp)) {
                         DirectIpCopyRow(
                             label = stringResource(R.string.direct_device_ip_label),
                             ip = state.deviceIp,
                             hapticEnabled = hapticEnabled,
                         )
-                        HairlineDivider()
-                        FixedFormatRow()
                     }
 
                     DirectIpEntrySection(
@@ -118,91 +105,92 @@ fun DirectDuplexScreen(
                 }
 
                 is DirectDuplexUiState.Live -> {
-                    val colors = SoundShareThemeTokens.colors
-                    SurfaceSection {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                LedIndicatorDot(
-                                    status = if (state.isConnected) {
-                                        LedStatus.LIVE
-                                    } else {
-                                        LedStatus.CONNECTING
-                                    },
-                                )
-                                Text(
-                                    text = state.connectionStatus,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.inkPeak,
-                                )
-                            }
-                            Text(
-                                text = stringResource(
-                                    if (state.isHost) {
-                                        R.string.direct_duplex_host_role
-                                    } else {
-                                        R.string.direct_duplex_join_role
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary,
-                            )
+                    val waitingPeerTitle = stringResource(R.string.direct_waiting_peer_title)
+                    val liveStreamingLabel = stringResource(R.string.direct_live_streaming_label)
+                    val duplexTitle = stringResource(R.string.direct_duplex_title)
+                    val cleanStatus = sanitizeDirectStatus(
+                        rawStatus = state.connectionStatus,
+                        fallbackStatus = if (state.isConnected) liveStreamingLabel else waitingPeerTitle,
+                    )
+                    val elapsed = state.nowPlaying?.elapsedText.orEmpty()
+                    val trackMeta = remember(state.nowPlaying) {
+                        resolveHeroTrackMetadata(state.nowPlaying)
+                    }
+
+                    if (state.isHost) {
+                        SessionInviteCard(
+                            hostIp = state.peerIp,
+                            connectedCount = if (state.isConnected) 1 else 0,
+                            modeSlug = "direct_duplex",
+                            hostName = duplexTitle,
+                            title = stringResource(R.string.direct_invite_title),
+                            ipLabel = stringResource(R.string.direct_listening_ip_label),
+                            hapticEnabled = hapticEnabled,
+                            testTagPrefix = "direct_duplex_invite",
+                        )
+
+                        val hostHeroBody = when {
+                            !state.isConnected -> stringResource(R.string.direct_waiting_peer_body)
+                            cleanStatus.contains("two-way", ignoreCase = true) -> ""
+                            else -> duplexTitle
                         }
-                        HairlineDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lan,
-                                contentDescription = null,
-                                tint = colors.inkPrimary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.direct_peer_ip_label),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.inkSecondary,
-                                )
-                                Text(
-                                    text = state.peerIp.ifBlank {
-                                        stringResource(R.string.direct_waiting_peer)
-                                    },
-                                    style = SoundShareThemeTokens.tabular.statMd,
-                                    color = if (state.peerIp.isNotBlank()) {
-                                        colors.inkPeak
-                                    } else {
-                                        colors.inkSecondary
-                                    },
-                                )
-                            }
+
+                        DirectLiveHeroCard(
+                            isActive = state.isConnected,
+                            isPaused = state.nowPlaying?.isPaused == true,
+                            statusTitle = cleanStatus,
+                            heroHeadline = "",
+                            heroBody = hostHeroBody,
+                            heroIcon = Icons.Rounded.SwapHoriz,
+                            elapsedText = elapsed,
+                            trackMetadata = if (state.isConnected) trackMeta else null,
+                            testTag = "direct_duplex_hero_card",
+                        )
+                    } else {
+                        DirectPeerStatusCard(
+                            isConnected = state.isConnected,
+                            statusText = cleanStatus,
+                            ipLabel = stringResource(
+                                if (state.isConnected && state.peerIp.isNotBlank()) {
+                                    R.string.direct_peer_ip_label
+                                } else {
+                                    R.string.direct_host_ip_label
+                                },
+                            ),
+                            ipValue = state.peerIp.ifBlank {
+                                stringResource(R.string.direct_ip_unavailable)
+                            },
+                            elapsedText = elapsed,
+                            testTag = "direct_duplex_peer_card",
+                        )
+
+                        val peerHeroHeadline = when {
+                            state.isConnected -> duplexTitle
+                            cleanStatus.equals(waitingPeerTitle, ignoreCase = true) -> ""
+                            else -> waitingPeerTitle
                         }
-                        HairlineDivider()
-                        FixedFormatRow()
+                        val peerHeroBody = when {
+                            state.isConnected -> ""
+                            cleanStatus.contains("connect", ignoreCase = true) -> ""
+                            else -> stringResource(R.string.direct_connecting_short)
+                        }
+
+                        DirectLiveHeroCard(
+                            isActive = state.isConnected,
+                            isPaused = state.nowPlaying?.isPaused == true,
+                            statusTitle = null,
+                            heroHeadline = peerHeroHeadline,
+                            heroBody = peerHeroBody,
+                            heroIcon = Icons.Rounded.SwapHoriz,
+                            trackMetadata = if (state.isConnected) trackMeta else null,
+                            testTag = "direct_duplex_hero_card",
+                        )
                     }
 
                     state.errorBanner?.let { banner ->
                         InlineBanner(
                             banner = banner,
                             onDismiss = if (banner.dismissible) onDismissErrorBanner else null,
-                        )
-                    }
-
-                    state.nowPlaying?.let { np ->
-                        DirectNowPlayingCard(
-                            nowPlaying = np,
-                            statusPrefix = stringResource(R.string.direct_now_playing_peer),
                         )
                     }
 
@@ -241,79 +229,26 @@ fun DirectDuplexScreen(
                 }
 
                 is DirectDuplexUiState.Live -> {
-                    TransportCluster(
-                        isPlaying = !(state.nowPlaying?.isPaused ?: false),
-                        onPlayPause = onTogglePlayPause,
-                        onPrev = onSkipPrev,
-                        onNext = onSkipNext,
-                        enabled = state.isConnected,
+                    DirectLiveFooterBar(
+                        destructiveLabel = stringResource(
+                            if (state.isHost) {
+                                R.string.direct_stop_session
+                            } else {
+                                R.string.direct_leave
+                            },
+                        ),
+                        connectedCount = if (state.isConnected) 1 else 0,
+                        unreadChatCount = state.unreadChatCount,
+                        chatMessages = state.chatMessages,
+                        onDestructiveConfirmed = onLeave,
+                        onOpenChat = onOpenChat,
+                        onSendChatMessage = onSendChatMessage,
                         hapticEnabled = hapticEnabled,
-                    )
-
-                    MirroredActionRow(
-                        secondaryContent = {
-                            HoldToStopButton(
-                                label = stringResource(R.string.direct_leave),
-                                connectedCount = if (state.isConnected) 1 else 0,
-                                onStopConfirmed = onLeave,
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        },
-                        primaryContent = {
-                            DirectChatTriggerButton(
-                                unreadCount = state.unreadChatCount,
-                                onClick = {
-                                    onOpenChat()
-                                    showChatSheet = true
-                                },
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        },
-                    )
-
-                    RoomChatSheet(
-                        visible = showChatSheet,
-                        messages = state.chatMessages,
-                        onSendMessage = onSendChatMessage,
-                        onDismiss = { showChatSheet = false },
                     )
                 }
             }
         },
     )
-}
-
-@Composable
-private fun FixedFormatRow() {
-    val colors = SoundShareThemeTokens.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.GraphicEq,
-            contentDescription = null,
-            tint = colors.inkPrimary,
-            modifier = Modifier.size(20.dp),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.direct_duplex_format_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.inkSecondary,
-            )
-            Text(
-                text = stringResource(R.string.direct_duplex_format_value),
-                style = SoundShareThemeTokens.tabular.statMd,
-                color = colors.inkPeak,
-            )
-        }
-    }
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)

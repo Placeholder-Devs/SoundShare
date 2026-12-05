@@ -3,7 +3,6 @@ package com.example.soundshare.ui.party
 import android.graphics.Bitmap
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -76,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -176,11 +176,7 @@ fun PartyLyricsGlassCard(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = if (lyrics.source.isNotBlank()) {
-                            stringResource(R.string.party_lyrics_source_fmt, lyrics.source)
-                        } else {
-                            stringResource(R.string.party_lyrics_button)
-                        },
+                        text = stringResource(R.string.party_lyrics_button),
                         style = MaterialTheme.typography.labelMedium,
                         color = fgMuted,
                         maxLines = 1,
@@ -456,11 +452,7 @@ fun FullScreenGlassLyricsContent(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = if (lyrics.source.isNotBlank()) {
-                                        stringResource(R.string.party_lyrics_source_fmt, lyrics.source)
-                                    } else {
-                                        stringResource(R.string.party_lyrics_button)
-                                    },
+                                    text = stringResource(R.string.party_lyrics_button),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = fgMuted,
                                 )
@@ -617,13 +609,8 @@ fun FullScreenGlassLyricsContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            val subLine = if (lyrics.source.isNotBlank()) {
-                                "$resolvedSubtitle · ${lyrics.source}"
-                            } else {
-                                resolvedSubtitle
-                            }
                             Text(
-                                text = subLine,
+                                text = resolvedSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = fgMuted,
                                 maxLines = 1,
@@ -924,11 +911,12 @@ fun LyricsLockToggleButton(
 }
 
 /**
- * Scrollable synced/plain lyrics viewport shared by the Lyrics Card and Full-Screen modal:
+ * Scrollable synced/plain lyrics viewport shared by the Thumbnail Lyrics Overlay and Full-Screen modal:
  * - Soft top & bottom DstIn alpha-fade masks
  * - Strict active-line pin & scroll block when [isAutoScrollLocked] is true
  * - Free manual scroll, tap-to-seek on any synced line, and Sync re-centering when unlocked
- * - Moving light-text sweep and letter-by-letter shatter on past words
+ * - Box-free Apple Music–style typography highlight (crisp white brightness + subtle scale-up),
+ *   moving light-text sweep, and letter-by-letter shatter on past words
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -945,10 +933,12 @@ fun GlassmorphicLyricsViewport(
     modifier: Modifier = Modifier,
     hapticEnabled: Boolean = true,
     allowTapToSeek: Boolean = true,
+    overlayOverArtwork: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val plainScrollState = rememberScrollState()
     val view = LocalView.current
+    val reducedMotion = SoundShareThemeTokens.reducedMotion
     var viewportHeightPx by remember { mutableIntStateOf(0) }
     var isManualBrowsing by remember { mutableStateOf(false) }
     var manualEpoch by remember { mutableIntStateOf(0) }
@@ -971,20 +961,29 @@ fun GlassmorphicLyricsViewport(
     }
 
     val fgActive = if (useDarkForeground) SoundShareThemeTokens.colors.inkPeak else Color.White
-    val fgInactive = if (useDarkForeground) {
-        SoundShareThemeTokens.colors.inkSecondary
-    } else {
-        Color.White.copy(alpha = 0.62f)
+    val fgInactive = when {
+        useDarkForeground -> SoundShareThemeTokens.colors.inkSecondary
+        overlayOverArtwork -> Color.White.copy(alpha = 0.60f)
+        else -> Color.White.copy(alpha = 0.58f)
     }
     val activePillBg = if (useDarkForeground) {
         SoundShareThemeTokens.colors.inkPeak.copy(alpha = 0.11f)
     } else {
-        Color.White.copy(alpha = 0.14f)
+        Color.White.copy(alpha = 0.18f)
     }
     val activePillBorder = if (useDarkForeground) {
         SoundShareThemeTokens.colors.border
     } else {
-        Color.White.copy(alpha = 0.24f)
+        Color.White.copy(alpha = 0.28f)
+    }
+    val textShadow = if (overlayOverArtwork || !useDarkForeground) {
+        Shadow(
+            color = Color.Black.copy(alpha = if (overlayOverArtwork) 0.78f else 0.45f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = if (overlayOverArtwork) 9f else 5f,
+        )
+    } else {
+        null
     }
 
     LaunchedEffect(isAutoScrollLocked) {
@@ -1107,28 +1106,22 @@ fun GlassmorphicLyricsViewport(
                         val lineTimestampMs = remember(lyrics, idx, durationMs) {
                             resolveLineTimestampMs(lyrics = lyrics, lineIndex = idx, durationMs = durationMs)
                         }
-                        val linePillBg by animateColorAsState(
-                            targetValue = if (isActive) {
-                                activePillBg.copy(alpha = activePillBg.alpha * 0.78f)
-                            } else {
-                                Color.Transparent
-                            },
-                            label = "lyric_line_pill_bg",
+                        val lineScale by animateFloatAsState(
+                            targetValue = if (isActive && !reducedMotion) 1.04f else 1f,
+                            animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220),
+                            label = "lyric_line_scale",
                         )
                         val lineClickable = !isAutoScrollLocked && allowTapToSeek
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(linePillBg)
-                                .then(
-                                    if (isActive) {
-                                        Modifier.border(1.dp, activePillBorder, RoundedCornerShape(14.dp))
-                                    } else {
-                                        Modifier
-                                    },
-                                )
+                                .testTag(if (isActive) "lyric_line_active" else "lyric_line_inactive")
+                                .graphicsLayer {
+                                    scaleX = lineScale
+                                    scaleY = lineScale
+                                    transformOrigin = TransformOrigin(0f, 0.5f)
+                                }
                                 .then(
                                     if (lineClickable) {
                                         Modifier.clickable(role = Role.Button) {
@@ -1143,8 +1136,8 @@ fun GlassmorphicLyricsViewport(
                                 )
                                 .semantics { contentDescription = line }
                                 .padding(
-                                    horizontal = if (isFullscreen) 14.dp else 12.dp,
-                                    vertical = if (isFullscreen) 10.dp else 8.dp,
+                                    horizontal = if (isFullscreen) 10.dp else 8.dp,
+                                    vertical = if (isFullscreen) 8.dp else 6.dp,
                                 ),
                         ) {
                             FlowRow(
@@ -1168,6 +1161,7 @@ fun GlassmorphicLyricsViewport(
                                         useDarkForeground = useDarkForeground,
                                         fgActive = fgActive,
                                         fgInactive = fgInactive,
+                                        baseShadow = textShadow,
                                     )
                                 }
                             }
@@ -1189,11 +1183,11 @@ fun GlassmorphicLyricsViewport(
                 ) {
                     Text(
                         text = lyrics.plainText,
-                        style = if (isFullscreen) {
+                        style = (if (isFullscreen) {
                             MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                         } else {
                             MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                        },
+                        }).copy(shadow = textShadow),
                         textAlign = TextAlign.Start,
                         color = fgActive,
                     )
@@ -1294,6 +1288,7 @@ private fun AnimatedShatterLyricWord(
     useDarkForeground: Boolean,
     fgActive: Color,
     fgInactive: Color,
+    baseShadow: Shadow? = null,
 ) {
     val reducedMotion = SoundShareThemeTokens.reducedMotion
     val spanMs = (word.endMs - word.startMs).coerceAtLeast(1L)
@@ -1327,7 +1322,10 @@ private fun AnimatedShatterLyricWord(
             MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
         else ->
             MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-    }.copy(textAlign = TextAlign.Start)
+    }.copy(
+        textAlign = TextAlign.Start,
+        shadow = baseShadow,
+    )
 
     val stateTag = when {
         shouldShatter -> "lyric_word_dissolved"

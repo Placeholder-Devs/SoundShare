@@ -128,4 +128,24 @@ class TrackMetadataFormatterTest {
         assertEquals("-4:15", TrackMetadataFormatter.formatRemainingDuration(134_000, 389_000))
         assertEquals("-0:00", TrackMetadataFormatter.formatRemainingDuration(400_000, 389_000))
     }
+
+    @Test
+    fun sanitizeTechnicalSubtitleAndAlbum_stripFormatAndCodecLabels() {
+        assertEquals("", TrackMetadataFormatter.sanitizeAlbum("Unknown Album"))
+        assertEquals("Singularity", TrackMetadataFormatter.sanitizeAlbum("  Singularity  "))
+        assertEquals("", TrackMetadataFormatter.sanitizeTechnicalSubtitle("48.0 kHz · Stereo · 16-bit"))
+        assertEquals("", TrackMetadataFormatter.sanitizeTechnicalSubtitle("192.0 kHz · Stereo · 24-bit Hi-Res FLAC Lossless"))
+        assertEquals("", TrackMetadataFormatter.sanitizeTechnicalSubtitle("48.0 kHz · Stereo · 16-bit Uncompressed PCM"))
+        assertEquals("", TrackMetadataFormatter.sanitizeTechnicalSubtitle("FLAC Lossless · Audio Stream"))
+        assertEquals("", TrackMetadataFormatter.sanitizeTechnicalSubtitle("MP3 Audio"))
+        assertEquals("", TrackMetadataFormatter.sanitizeTechnicalSubtitle("AAC / M4A Audio"))
+        assertEquals(
+            "Jon Hopkins · Singularity",
+            TrackMetadataFormatter.sanitizeTechnicalSubtitle("Jon Hopkins · Singularity"),
+        )
+        assertEquals(
+            "Bonobo",
+            TrackMetadataFormatter.sanitizeTechnicalSubtitle("Bonobo · 48.0 kHz · Stereo"),
+        )
+    }
 }

@@ -51,6 +51,22 @@ data class GlobalMediaBarModel(
     val isHost: Boolean = true,
     val isSynced: Boolean = true,
     val isMuted: Boolean = false,
+    val mode: ActiveMode = ActiveMode.PARTY,
+    val artist: String = "",
+    val album: String = "",
+    val elapsedText: String = "",
+    val localVolume: Float = 1f,
+    val canPlayPause: Boolean = true,
+    val canPrev: Boolean = true,
+    val canNext: Boolean = true,
+    val canSeek: Boolean = true,
+    val canSave: Boolean = false,
+    val channelBadge: String? = null,
+    val lyrics: PartyLyricsUi = PartyLyricsUi(),
+    val connectedCount: Int = 0,
+    val activeSessionSummary: String = "",
+    val hasQueue: Boolean = false,
+    val isLiveStream: Boolean = false,
 )
 
 data class ModeConflictDialogModel(

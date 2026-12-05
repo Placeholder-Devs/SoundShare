@@ -1,6 +1,13 @@
 package com.example.soundshare.ui.shell
 
-import androidx.compose.foundation.BorderStroke
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,20 +30,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -51,9 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,12 +68,14 @@ import androidx.compose.ui.window.Dialog
 import com.example.soundshare.R
 import com.example.soundshare.surround.SurroundProtocol
 import com.example.soundshare.ui.components.HairlineDivider
-import com.example.soundshare.ui.components.MirroredActionRow
 import com.example.soundshare.ui.components.PrimaryActionButton
 import com.example.soundshare.ui.components.SecondaryActionButton
 import com.example.soundshare.ui.components.SegmentedOptionRow
+import com.example.soundshare.ui.components.SessionSecurityBadge
+import com.example.soundshare.ui.components.SessionSecurityIcons
 import com.example.soundshare.ui.components.SixDigitCodeInput
 import com.example.soundshare.ui.components.SurfaceSection
+import com.example.soundshare.ui.components.TonalInsetPanel
 import com.example.soundshare.ui.state.ActiveMode
 import com.example.soundshare.ui.state.ModeConflictDialogModel
 import com.example.soundshare.ui.theme.SoundShareCorners
@@ -78,12 +86,14 @@ fun HandednessPromptDialog(
     onChooseRight: () -> Unit,
     onChooseLeft: () -> Unit,
     onSkip: () -> Unit,
+    hapticEnabled: Boolean = true,
 ) {
     Dialog(onDismissRequest = onSkip) {
         HandednessPromptCard(
             onChooseRight = onChooseRight,
             onChooseLeft = onChooseLeft,
             onSkip = onSkip,
+            hapticEnabled = hapticEnabled,
         )
     }
 }
@@ -94,9 +104,11 @@ fun HandednessPromptCard(
     onChooseLeft: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
+    val view = LocalView.current
 
     SurfaceSection(
         modifier = modifier,
@@ -123,10 +135,12 @@ fun HandednessPromptCard(
             PrimaryActionButton(
                 label = stringResource(R.string.handedness_right),
                 onClick = onChooseRight,
+                hapticEnabled = hapticEnabled,
             )
             SecondaryActionButton(
                 label = stringResource(R.string.handedness_left),
                 onClick = onChooseLeft,
+                hapticEnabled = hapticEnabled,
                 modifier = Modifier.fillMaxWidth(),
             )
             Box(
@@ -134,7 +148,12 @@ fun HandednessPromptCard(
                 contentAlignment = Alignment.Center,
             ) {
                 TextButton(
-                    onClick = onSkip,
+                    onClick = {
+                        if (hapticEnabled) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                        onSkip()
+                    },
                     modifier = Modifier.heightIn(min = spacing.minTouchTarget),
                 ) {
                     Text(
@@ -153,12 +172,14 @@ fun ModeConflictDialog(
     model: ModeConflictDialogModel,
     onConfirmStopAndStart: () -> Unit,
     onCancel: () -> Unit,
+    hapticEnabled: Boolean = true,
 ) {
     Dialog(onDismissRequest = { if (!model.isStopping) onCancel() }) {
         ModeConflictCard(
             model = model,
             onConfirmStopAndStart = onConfirmStopAndStart,
             onCancel = onCancel,
+            hapticEnabled = hapticEnabled,
         )
     }
 }
@@ -169,6 +190,7 @@ fun ModeConflictCard(
     onConfirmStopAndStart: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
@@ -206,11 +228,13 @@ fun ModeConflictCard(
                 onClick = onConfirmStopAndStart,
                 enabled = !model.isStopping,
                 busy = model.isStopping,
+                hapticEnabled = hapticEnabled,
             )
             SecondaryActionButton(
                 label = stringResource(R.string.mode_conflict_cancel),
                 onClick = onCancel,
                 enabled = !model.isStopping,
+                hapticEnabled = hapticEnabled,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -225,6 +249,7 @@ fun HostModeBottomSheet(
     onStartSurround: () -> Unit,
     onStartDirectSend: () -> Unit,
     onStartDirectDuplex: () -> Unit,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -233,7 +258,7 @@ fun HostModeBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = SoundShareCorners.sheet,
-        containerColor = colors.bgSurface,
+        containerColor = colors.toneBase,
         contentColor = colors.inkPrimary,
         scrimColor = colors.scrim,
         dragHandle = { BottomSheetDefaults.DragHandle(color = colors.border) },
@@ -243,6 +268,7 @@ fun HostModeBottomSheet(
             onStartSurround = onStartSurround,
             onStartDirectSend = onStartDirectSend,
             onStartDirectDuplex = onStartDirectDuplex,
+            hapticEnabled = hapticEnabled,
         )
     }
 }
@@ -254,6 +280,7 @@ fun HostModeSheetContent(
     onStartDirectSend: () -> Unit,
     onStartDirectDuplex: () -> Unit,
     modifier: Modifier = Modifier,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
@@ -280,8 +307,9 @@ fun HostModeSheetContent(
             subtitle = stringResource(R.string.host_sheet_party_subtitle),
             isEncrypted = true,
             onClick = onStartParty,
+            hapticEnabled = hapticEnabled,
         )
-        HairlineDivider()
+        SheetRowDivider()
 
         HostModeRow(
             icon = Icons.Rounded.SurroundSound,
@@ -289,14 +317,40 @@ fun HostModeSheetContent(
             subtitle = stringResource(R.string.host_sheet_surround_subtitle),
             isEncrypted = true,
             onClick = onStartSurround,
+            hapticEnabled = hapticEnabled,
         )
-        HairlineDivider()
+        SheetRowDivider()
 
-        CastPhoneHostRow(
-            onStartDirectSend = onStartDirectSend,
-            onStartDirectDuplex = onStartDirectDuplex,
+        HostModeRow(
+            icon = Icons.Rounded.Cast,
+            title = stringResource(R.string.host_sheet_cast_send_title),
+            subtitle = stringResource(R.string.host_sheet_cast_send_subtitle),
+            isEncrypted = false,
+            onClick = onStartDirectSend,
+            hapticEnabled = hapticEnabled,
+        )
+        SheetRowDivider()
+
+        HostModeRow(
+            icon = Icons.Rounded.SwapHoriz,
+            title = stringResource(R.string.host_sheet_two_way_title),
+            subtitle = stringResource(R.string.host_sheet_two_way_subtitle),
+            isEncrypted = false,
+            onClick = onStartDirectDuplex,
+            hapticEnabled = hapticEnabled,
         )
     }
+}
+
+@Composable
+private fun SheetRowDivider() {
+    val colors = SoundShareThemeTokens.colors
+    val spacing = SoundShareThemeTokens.spacing
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = spacing.pageMargin),
+        thickness = spacing.hairline,
+        color = colors.border.copy(alpha = if (colors.isDark) 0.5f else 0.65f),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -307,24 +361,32 @@ private fun HostModeRow(
     subtitle: String,
     isEncrypted: Boolean,
     onClick: () -> Unit,
+    hapticEnabled: Boolean,
 ) {
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
+    val view = LocalView.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = spacing.pageMargin, vertical = 14.dp),
+            .semantics(mergeDescendants = true) {}
+            .clickable(role = Role.Button) {
+                if (hapticEnabled) {
+                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                }
+                onClick()
+            }
+            .padding(horizontal = spacing.pageMargin, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.gap),
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(42.dp)
                 .clip(SoundShareCorners.inset)
-                .background(colors.bgRecessed),
+                .background(colors.toneRaised),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -340,20 +402,25 @@ private fun HostModeRow(
         ) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.inkPeak,
+                    modifier = Modifier.align(Alignment.CenterVertically),
                 )
-                if (isEncrypted) {
-                    SecurityBadge(
-                        icon = Icons.Rounded.Lock,
-                        label = stringResource(R.string.host_sheet_encrypted_badge),
-                        isWarning = false,
-                    )
-                }
+                SessionSecurityBadge(
+                    isEncrypted = isEncrypted,
+                    label = stringResource(
+                        if (isEncrypted) {
+                            R.string.host_sheet_encrypted_badge
+                        } else {
+                            R.string.host_sheet_unencrypted_badge
+                        },
+                    ),
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
             }
             Text(
                 text = subtitle,
@@ -370,122 +437,6 @@ private fun HostModeRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CastPhoneHostRow(
-    onStartDirectSend: () -> Unit,
-    onStartDirectDuplex: () -> Unit,
-) {
-    val colors = SoundShareThemeTokens.colors
-    val spacing = SoundShareThemeTokens.spacing
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.pageMargin, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing.gap),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(spacing.gap),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(SoundShareCorners.inset)
-                    .background(colors.bgRecessed),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Cast,
-                    contentDescription = null,
-                    tint = colors.inkPeak,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.host_sheet_cast_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.inkPeak,
-                    )
-                    SecurityBadge(
-                        icon = Icons.Rounded.LockOpen,
-                        label = stringResource(R.string.host_sheet_unencrypted_badge),
-                        isWarning = true,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.host_sheet_cast_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkSecondary,
-                )
-            }
-        }
-
-        MirroredActionRow(
-            secondaryContent = {
-                SecondaryActionButton(
-                    label = stringResource(R.string.host_sheet_cast_two_way),
-                    icon = Icons.Rounded.SwapHoriz,
-                    onClick = onStartDirectDuplex,
-                    modifier = Modifier.weight(1f),
-                )
-            },
-            primaryContent = {
-                SecondaryActionButton(
-                    label = stringResource(R.string.host_sheet_cast_send),
-                    icon = Icons.Rounded.Headphones,
-                    onClick = onStartDirectSend,
-                    modifier = Modifier.weight(1f),
-                )
-            },
-        )
-    }
-}
-
-@Composable
-private fun SecurityBadge(
-    icon: ImageVector,
-    label: String,
-    isWarning: Boolean,
-) {
-    val colors = SoundShareThemeTokens.colors
-    val tint = if (isWarning) colors.ledWarning else colors.ledSuccess
-
-    Surface(
-        shape = SoundShareCorners.chip,
-        color = colors.bgRecessed,
-        border = BorderStroke(SoundShareThemeTokens.spacing.hairline, tint.copy(alpha = 0.5f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(12.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = tint,
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnterCodeSheet(
@@ -496,6 +447,7 @@ fun EnterCodeSheet(
     onJoinSurround: (ip: String, code6: String) -> Unit,
     onJoinDirectReceive: (ip: String) -> Unit,
     onJoinDirectDuplex: (ip: String) -> Unit,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -504,7 +456,7 @@ fun EnterCodeSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = SoundShareCorners.sheet,
-        containerColor = colors.bgSurface,
+        containerColor = colors.toneBase,
         contentColor = colors.inkPrimary,
         scrimColor = colors.scrim,
         dragHandle = { BottomSheetDefaults.DragHandle(color = colors.border) },
@@ -516,6 +468,7 @@ fun EnterCodeSheet(
             onJoinSurround = onJoinSurround,
             onJoinDirectReceive = onJoinDirectReceive,
             onJoinDirectDuplex = onJoinDirectDuplex,
+            hapticEnabled = hapticEnabled,
         )
     }
 }
@@ -529,9 +482,12 @@ fun EnterCodeSheetContent(
     onJoinDirectReceive: (ip: String) -> Unit,
     onJoinDirectDuplex: (ip: String) -> Unit,
     modifier: Modifier = Modifier,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
+    val reducedMotion = SoundShareThemeTokens.reducedMotion
+    val view = LocalView.current
 
     val modes = remember {
         listOf(
@@ -566,8 +522,16 @@ fun EnterCodeSheetContent(
         val codeValid = !requiresCode || SurroundProtocol.isValidCode6(cleanCode)
         showIpError = !ipValid
         showCodeError = !codeValid
-        if (!ipValid || !codeValid) return
+        if (!ipValid || !codeValid) {
+            if (hapticEnabled) {
+                view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+            }
+            return
+        }
 
+        if (hapticEnabled) {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        }
         when (selectedMode) {
             ActiveMode.PARTY -> onJoinParty(cleanIp, cleanCode)
             ActiveMode.SURROUND -> onJoinSurround(cleanIp, cleanCode)
@@ -601,6 +565,7 @@ fun EnterCodeSheetContent(
                 selectedIndex = index
                 showCodeError = false
             },
+            hapticEnabled = hapticEnabled,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -634,9 +599,9 @@ fun EnterCodeSheetContent(
                 ),
                 shape = SoundShareCorners.inset,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = colors.bgRecessed,
-                    unfocusedContainerColor = colors.bgRecessed,
-                    errorContainerColor = colors.bgRecessed,
+                    focusedContainerColor = colors.toneRaised,
+                    unfocusedContainerColor = colors.toneRaised,
+                    errorContainerColor = colors.toneRaised,
                     focusedBorderColor = colors.inkPrimary,
                     unfocusedBorderColor = colors.border,
                     errorBorderColor = colors.ledError,
@@ -651,54 +616,68 @@ fun EnterCodeSheetContent(
                     text = stringResource(R.string.enter_code_ip_error),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.ledError,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
 
-        if (requiresCode) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.enter_code_digits_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.inkPrimary,
-                )
-                SixDigitCodeInput(
-                    value = codeText,
-                    onValueChange = {
-                        codeText = it
-                        if (showCodeError) showCodeError = false
-                    },
-                    isError = showCodeError,
-                )
-                if (showCodeError) {
-                    Text(
-                        text = stringResource(R.string.enter_code_digits_error),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.ledError,
-                    )
+        AnimatedContent(
+            targetState = requiresCode,
+            transitionSpec = {
+                if (reducedMotion) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140))
                 }
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(SoundShareCorners.inset)
-                    .background(colors.bgRecessed)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.LockOpen,
-                    contentDescription = null,
-                    tint = colors.ledWarning,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(R.string.enter_code_unencrypted_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkSecondary,
-                )
+            },
+            label = "enter_code_mode_body",
+        ) { needsCode ->
+            if (needsCode) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.enter_code_digits_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.inkPrimary,
+                    )
+                    SixDigitCodeInput(
+                        value = codeText,
+                        onValueChange = {
+                            codeText = it
+                            if (showCodeError) showCodeError = false
+                        },
+                        isError = showCodeError,
+                    )
+                    if (showCodeError) {
+                        Text(
+                            text = stringResource(R.string.enter_code_digits_error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.ledError,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
+            } else {
+                TonalInsetPanel(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = SessionSecurityIcons.Unencrypted,
+                            contentDescription = null,
+                            tint = colors.ledWarning,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.enter_code_unencrypted_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                        )
+                    }
+                }
             }
         }
 
@@ -707,6 +686,7 @@ fun EnterCodeSheetContent(
         PrimaryActionButton(
             label = stringResource(R.string.enter_code_join),
             onClick = { submitJoin() },
+            hapticEnabled = false,
         )
     }
 }

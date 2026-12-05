@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Party Mode (File Share) Compose UI Strings (Sentence case, plain language) -->
-    <string name="party_title">File share</string>
+    <!-- Party Mode Compose UI Strings (Sentence case, plain language) -->
+    <string name="party_title">Party</string>
     <string name="party_join_title">Join party</string>
 
     <!-- Host IP & Pairing -->
@@ -10,6 +10,11 @@
     <string name="party_copied">Copied</string>
     <string name="party_host_ip_unknown">--</string>
     <string name="party_qr_empty_hint">Others on the same Wi-Fi can scan this code or enter the pairing code.</string>
+    <string name="party_invite_title">Invite</string>
+    <string name="party_status_waiting">Waiting</string>
+    <string name="party_status_zero_joined">0 joined</string>
+    <string name="party_cd_expand_invite">Show invite details</string>
+    <string name="party_cd_collapse_invite">Hide invite details</string>
 
     <!-- Peers & Transfer -->
     <string name="party_phones_count_one">1 phone connected</string>
@@ -47,6 +52,26 @@
     <string name="party_lyrics_locked_badge">Locked</string>
     <string name="party_lyrics_unlocked_badge">Unlocked</string>
     <string name="party_player_label">Player</string>
+    <string name="shared_player_collapse">Collapse player</string>
+    <string name="shared_player_live_badge">LIVE</string>
+    <string name="shared_player_open_active_mode_fmt">%1$s ↗</string>
+    <string name="shared_player_active_session_shortcut">Active session ↗</string>
+    <string name="shared_player_queue_button">Queue</string>
+    <string name="shared_player_fullscreen_lyrics">Full-screen lyrics</string>
+    <string name="shared_player_exit_fullscreen_lyrics">Exit full-screen lyrics</string>
+    <string name="party_invite_share_title">Invite &amp; share</string>
+    <string name="party_invite_show_details">Show</string>
+    <string name="party_invite_hide_details">Hide</string>
+    <string name="party_connected_devices_title">Connected devices</string>
+    <string name="party_no_listeners">No listeners yet</string>
+    <string name="party_no_devices_connected">No listeners yet</string>
+    <string name="party_this_phone_output">This phone output</string>
+    <string name="party_up_next_title">Up next</string>
+    <string name="party_up_next_empty">No more songs queued</string>
+    <string name="party_stop_confirm_title">Stop party?</string>
+    <string name="party_stop_confirm_message">%1$d connected phone(s) will be disconnected immediately.</string>
+    <string name="party_stop_confirm_action">Stop party</string>
+    <string name="party_stop_confirm_cancel">Keep playing</string>
     <string name="party_receiver_synced_badge">Receiver · Synced</string>
     <string name="party_receiver_syncing_badge">Receiver · Syncing</string>
     <string name="party_receiver_mute">Mute local playback</string>

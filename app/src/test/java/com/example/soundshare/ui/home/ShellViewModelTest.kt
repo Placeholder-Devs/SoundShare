@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.example.soundshare.ui.shell.QrCodeScannerHelper
 import com.example.soundshare.ui.shell.ShellBridge
 import com.example.soundshare.ui.shell.ShellViewModel
 import com.example.soundshare.ui.state.ActiveMode
@@ -167,6 +168,37 @@ class ShellViewModelTest {
         )
         assertEquals(AppDestination.DIRECT_RECEIVE, vm.activeDestination.value)
         assertEquals("192.168.1.55", bridge.lastDirectReceiveIp)
+    }
+
+    @Test
+    fun filterNearbyHosts_excludesOwnIpsNonRoutableAndDeduplicates() {
+        val vm = ShellViewModel(prefs, bridge)
+        val filtered = vm.filterNearbyHosts(
+            hosts = listOf(
+                NearbyHostItem(ActiveMode.PARTY, "Party", "192.168.1.42", isEncrypted = true),
+                NearbyHostItem(ActiveMode.PARTY, "Party", "192.168.1.50", isEncrypted = true),
+                NearbyHostItem(ActiveMode.PARTY, "Living Room", "192.168.1.50", isEncrypted = true),
+                NearbyHostItem(ActiveMode.PARTY, "Party", "192.0.0.4", isEncrypted = true),
+                NearbyHostItem(ActiveMode.SURROUND, "Loopback", "127.0.0.1", isEncrypted = true),
+                NearbyHostItem(ActiveMode.DIRECT_SEND, "LinkLocal", "169.254.1.9", isEncrypted = false),
+                NearbyHostItem(ActiveMode.DIRECT_SEND, "Zero", "0.0.0.0", isEncrypted = false),
+            ),
+            ownIps = setOf("192.168.1.42"),
+        )
+        assertEquals(1, filtered.size)
+        assertEquals("192.168.1.50", filtered.first().ip)
+        assertEquals("Living Room", filtered.first().name)
+    }
+
+    @Test
+    fun qrCodeScannerHelper_reportsUnavailableWithoutPlayServices() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertFalse(QrCodeScannerHelper.isBasicEnvironmentSupported(context))
+        var callbackValue: Boolean? = null
+        QrCodeScannerHelper.checkAvailability(context) { available ->
+            callbackValue = available
+        }
+        assertEquals(false, callbackValue)
     }
 
     private class FakeShellBridge : ShellBridge {

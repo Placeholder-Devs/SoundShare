@@ -2,19 +2,32 @@ package com.example.soundshare.ui.party
 
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,13 +50,11 @@ import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BrokenImage
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -82,11 +94,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.soundshare.R
 import com.example.soundshare.fileshare.FsProtocol
-import com.example.soundshare.ui.components.LedIndicatorDot
+import com.example.soundshare.ui.state.ActiveMode
 import com.example.soundshare.ui.state.GlobalMediaBarModel
-import com.example.soundshare.ui.state.LedStatus
 import com.example.soundshare.ui.theme.SoundShareCorners
 import com.example.soundshare.ui.theme.SoundShareThemeTokens
+import kotlin.math.abs
 
 val ARTWORK_ERROR_SURFACE_COLOR = Color(0xFFD32F2F)
 
@@ -167,25 +179,30 @@ fun ElevatedGlassCard(
 
 /**
  * Prominent 1:1 square album artwork frame with Apple Music–inspired subtle spring scale
- * animation between playing and paused states.
+ * animation between playing and paused states, optional transparent overlay (e.g. lyrics),
+ * and no format/codec badge clutter.
  * Artwork decode errors render deterministically as a solid `#D32F2F` red surface.
  */
 @Composable
 fun PartyAlbumArtworkFrame(
     trackTitle: String,
-    formatDesc: String,
     albumArt: Bitmap?,
     isAlbumArtError: Boolean,
     modifier: Modifier = Modifier,
+    formatDesc: String = "",
     isPlaying: Boolean = true,
     maxFrameWidth: Dp = 440.dp,
+    artworkBoxModifier: Modifier = Modifier,
+    overlayContent: (@Composable BoxScope.() -> Unit)? = null,
 ) {
+    @Suppress("UNUSED_VARIABLE")
+    val ignoredFormat = formatDesc
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
     val reducedMotion = SoundShareThemeTokens.reducedMotion
     val hasError = isArtworkErrored(albumArt, isAlbumArtError)
     val artScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.92f,
+        targetValue = if (isPlaying || overlayContent != null) 1.0f else 0.92f,
         animationSpec = if (reducedMotion) {
             snap()
         } else {
@@ -201,7 +218,7 @@ fun PartyAlbumArtworkFrame(
     ) {
         val frameSize = maxWidth.coerceAtMost(maxFrameWidth)
         Box(
-            modifier = Modifier
+            modifier = artworkBoxModifier
                 .width(frameSize)
                 .aspectRatio(1f)
                 .graphicsLayer {
@@ -280,34 +297,8 @@ fun PartyAlbumArtworkFrame(
                 }
             }
 
-            if (formatDesc.isNotBlank()) {
-                Surface(
-                    shape = SoundShareCorners.pill,
-                    color = colors.bgCanvas.copy(alpha = 0.78f),
-                    border = BorderStroke(spacing.hairline, colors.border),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = null,
-                            tint = colors.inkPrimary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = formatDesc,
-                            style = SoundShareThemeTokens.tabular.statSm,
-                            color = colors.inkPeak,
-                            maxLines = 1,
-                        )
-                    }
-                }
+            if (overlayContent != null) {
+                overlayContent()
             }
         }
     }
@@ -315,7 +306,8 @@ fun PartyAlbumArtworkFrame(
 
 /**
  * Slim rounded scrubber displaying tabular elapsed time on the left and remaining countdown
- * (`-m:ss`) on the right. Supports scrubbing for Host and read-only display for Receiver.
+ * (`-m:ss`) on the right. Supports scrubbing for Host, read-only display for Receiver, and
+ * a pulsing live-stream status bar when [isLiveStream] is true.
  */
 @Composable
 fun AppleMusicPlayerScrubber(
@@ -324,13 +316,28 @@ fun AppleMusicPlayerScrubber(
     interactive: Boolean,
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    isLiveStream: Boolean = false,
+    isLiveActive: Boolean = true,
+    liveElapsedText: String = "",
 ) {
     val colors = SoundShareThemeTokens.colors
+    val reducedMotion = SoundShareThemeTokens.reducedMotion
     val maxMs = durationMs.coerceAtLeast(1)
     val fraction = (positionMs.toFloat() / maxMs.toFloat()).coerceIn(0f, 1f)
     val elapsedText = FsProtocol.formatDuration(positionMs)
     val remainingText = TrackMetadataFormatter.formatRemainingDuration(positionMs, durationMs)
-    val canScrub = interactive && durationMs > 0
+    val cleanLiveElapsed = liveElapsedText.trim()
+    val hasNonZeroLiveElapsed = cleanLiveElapsed.isNotBlank() &&
+        cleanLiveElapsed != "0:00" &&
+        cleanLiveElapsed != "00:00" &&
+        cleanLiveElapsed != "0:00:00" &&
+        cleanLiveElapsed != "00:00:00"
+    val resolvedLiveElapsed = when {
+        positionMs > 0 -> elapsedText
+        hasNonZeroLiveElapsed -> cleanLiveElapsed
+        else -> ""
+    }
+    val canScrub = interactive && !isLiveStream && durationMs > 0
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier = modifier.fillMaxWidth()) {
@@ -349,7 +356,7 @@ fun AppleMusicPlayerScrubber(
                                     }
                                 }
                                 .pointerInput(maxMs) {
-                                    detectDragGestures { change, _ ->
+                                    detectHorizontalDragGestures { change, _ ->
                                         change.consume()
                                         val f = (change.position.x / size.width.coerceAtLeast(1))
                                             .coerceIn(0f, 1f)
@@ -362,39 +369,170 @@ fun AppleMusicPlayerScrubber(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(SoundShareCorners.pill)
-                        .background(colors.bgRecessed),
-                ) {
+                if (isLiveStream) {
+                    LiveStreamAccentTrack(
+                        isActive = isLiveActive,
+                        reducedMotion = reducedMotion,
+                        trackHeight = 5.dp,
+                        modifier = Modifier.testTag("scrubber_live_bar"),
+                    )
+                } else {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fraction)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(5.dp)
                             .clip(SoundShareCorners.pill)
-                            .background(colors.inkPeak),
-                    )
+                            .background(colors.bgRecessed),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .clip(SoundShareCorners.pill)
+                                .background(colors.inkPeak),
+                        )
+                    }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = elapsedText,
-                    style = SoundShareThemeTokens.tabular.statSm,
-                    color = colors.inkSecondary,
-                )
-                Text(
-                    text = remainingText,
-                    style = SoundShareThemeTokens.tabular.statSm,
-                    color = colors.inkSecondary,
-                )
+            if (isLiveStream) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("scrubber_live_indicator"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (resolvedLiveElapsed.isNotEmpty()) {
+                        Text(
+                            text = resolvedLiveElapsed,
+                            style = SoundShareThemeTokens.tabular.statSm,
+                            color = colors.inkSecondary,
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
+                    Surface(
+                        shape = SoundShareCorners.pill,
+                        color = if (isLiveActive) colors.ledSuccess.copy(alpha = 0.14f) else colors.toneHighlight,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.shared_player_live_badge),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (isLiveActive) colors.ledSuccess else colors.inkSecondary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = elapsedText,
+                        style = SoundShareThemeTokens.tabular.statSm,
+                        color = colors.inkSecondary,
+                    )
+                    Text(
+                        text = remainingText,
+                        style = SoundShareThemeTokens.tabular.statSm,
+                        color = colors.inkSecondary,
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun LiveStreamAccentTrack(
+    isActive: Boolean,
+    reducedMotion: Boolean,
+    trackHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SoundShareThemeTokens.colors
+    val shimmerSweep: Float
+    val breathAlpha: Float
+    if (isActive && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "live_track_shimmer")
+        val animSweep by transition.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "live_track_sweep",
+        )
+        val animBreath by transition.animateFloat(
+            initialValue = 0.42f,
+            targetValue = 0.88f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "live_track_breath",
+        )
+        shimmerSweep = animSweep
+        breathAlpha = animBreath
+    } else {
+        shimmerSweep = 0.5f
+        breathAlpha = if (isActive) 0.58f else 0.28f
+    }
+
+    val trackBaseColor = if (isActive) {
+        colors.ledSuccess.copy(alpha = 0.18f)
+    } else {
+        colors.inkMuted.copy(alpha = 0.16f)
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(trackHeight)
+            .clip(SoundShareCorners.pill)
+            .background(trackBaseColor),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val accentColor = if (isActive) colors.ledSuccess else colors.inkMuted
+        if (isActive && !reducedMotion) {
+            val widthPx = (if (constraints.hasBoundedWidth) constraints.maxWidth else 600)
+                .toFloat()
+                .coerceAtLeast(1f)
+            val spanPx = widthPx * 0.44f
+            val startX = shimmerSweep * widthPx - spanPx * 0.5f
+            val endX = startX + spanPx
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                accentColor.copy(alpha = breathAlpha * 0.72f),
+                                colors.inkPeak.copy(alpha = breathAlpha * 0.45f),
+                                accentColor.copy(alpha = breathAlpha * 0.72f),
+                                Color.Transparent,
+                            ),
+                            startX = startX,
+                            endX = endX,
+                        ),
+                    ),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(if (isActive) 0.42f else 0.22f)
+                    .fillMaxHeight()
+                    .align(Alignment.Center)
+                    .clip(SoundShareCorners.pill)
+                    .background(accentColor.copy(alpha = breathAlpha)),
+            )
         }
     }
 }
@@ -410,10 +548,16 @@ fun HostBorderlessTransport(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    canPlayPause: Boolean = true,
+    canPrev: Boolean = true,
+    canNext: Boolean = true,
     hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val view = LocalView.current
+    val prevEnabled = enabled && canPrev
+    val playEnabled = enabled && canPlayPause
+    val nextEnabled = enabled && canNext
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -427,7 +571,7 @@ fun HostBorderlessTransport(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = enabled, role = Role.Button) {
+                    .clickable(enabled = prevEnabled, role = Role.Button) {
                         if (hapticEnabled) {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                         }
@@ -438,7 +582,7 @@ fun HostBorderlessTransport(
                 Icon(
                     imageVector = Icons.Rounded.SkipPrevious,
                     contentDescription = stringResource(R.string.transport_prev),
-                    tint = if (enabled) colors.inkPeak else colors.inkMuted,
+                    tint = if (prevEnabled) colors.inkPeak else colors.inkMuted,
                     modifier = Modifier.size(30.dp),
                 )
             }
@@ -447,7 +591,7 @@ fun HostBorderlessTransport(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = enabled, role = Role.Button) {
+                    .clickable(enabled = playEnabled, role = Role.Button) {
                         if (hapticEnabled) {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                         }
@@ -460,7 +604,7 @@ fun HostBorderlessTransport(
                     contentDescription = stringResource(
                         if (isPlaying) R.string.transport_pause else R.string.transport_play,
                     ),
-                    tint = if (enabled) colors.inkPeak else colors.inkMuted,
+                    tint = if (playEnabled) colors.inkPeak else colors.inkMuted,
                     modifier = Modifier.size(38.dp),
                 )
             }
@@ -469,7 +613,7 @@ fun HostBorderlessTransport(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = enabled, role = Role.Button) {
+                    .clickable(enabled = nextEnabled, role = Role.Button) {
                         if (hapticEnabled) {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                         }
@@ -480,7 +624,7 @@ fun HostBorderlessTransport(
                 Icon(
                     imageVector = Icons.Rounded.SkipNext,
                     contentDescription = stringResource(R.string.transport_next),
-                    tint = if (enabled) colors.inkPeak else colors.inkMuted,
+                    tint = if (nextEnabled) colors.inkPeak else colors.inkMuted,
                     modifier = Modifier.size(30.dp),
                 )
             }
@@ -489,7 +633,7 @@ fun HostBorderlessTransport(
 }
 
 /**
- * Dedicated Receiver control strip displaying clock-sync status, local Mute/Volume control,
+ * Dedicated Receiver control strip displaying clock-sync / channel status, local Mute/Volume control,
  * Re-sync button, and Leave Session button without exposing host-only Next/Seek actions.
  */
 @Composable
@@ -502,10 +646,15 @@ fun ReceiverControlStrip(
     onResync: () -> Unit,
     onLeaveSession: () -> Unit,
     modifier: Modifier = Modifier,
+    channelBadge: String? = null,
     hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val view = LocalView.current
+    val baseBadge = stringResource(
+        if (isSynced) R.string.party_receiver_synced_badge else R.string.party_receiver_syncing_badge,
+    )
+    val badgeText = if (!channelBadge.isNullOrBlank()) "$baseBadge · $channelBadge" else baseBadge
 
     Column(
         modifier = modifier
@@ -518,33 +667,27 @@ fun ReceiverControlStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Surface(
-                shape = SoundShareCorners.pill,
-                color = colors.bgElevated,
-                border = BorderStroke(1.dp, colors.border),
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .testTag("receiver_synced_badge"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Box(modifier = Modifier.weight(1f)) {
+                Surface(
+                    shape = SoundShareCorners.pill,
+                    color = colors.bgElevated,
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier.testTag("receiver_synced_badge"),
                 ) {
-                    LedIndicatorDot(status = if (isSynced) LedStatus.LIVE else LedStatus.CONNECTING)
-                    Text(
-                        text = stringResource(
-                            if (isSynced) R.string.party_receiver_synced_badge else R.string.party_receiver_syncing_badge,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.inkPeak,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkPeak,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.weight(1f))
 
             Surface(
                 shape = SoundShareCorners.pill,
@@ -672,11 +815,17 @@ fun ReceiverControlStrip(
     }
 }
 
+private class MediaBarSwipeState {
+    var didSwipe: Boolean = false
+}
+
 /**
  * Compact, persistent Apple Music–inspired frosted-glass pill mini-player featuring rounded
  * square album art, cleaned single-line title + muted artist subtitle, minimal high-contrast
- * Host or Receiver controls, and a hairline live progress bar.
+ * Host or Receiver controls, one-handed swipe gestures, and an inset hairline live progress bar.
+ * Participates in [SharedTransitionScope] bounds morphing when expanding into the full-screen player.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun FloatingGlassMediaBar(
     media: GlobalMediaBarModel,
@@ -687,35 +836,229 @@ fun FloatingGlassMediaBar(
     onOpenPlayer: (() -> Unit)? = null,
     onToggleMute: (() -> Unit)? = null,
     onResync: (() -> Unit)? = null,
-    onEndSession: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onEndSession: (() -> Unit)? = null,
     hapticEnabled: Boolean = true,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    onSwipeNext: () -> Unit = onNext,
+    onSwipePrevious: () -> Unit = {},
 ) {
     val colors = SoundShareThemeTokens.colors
+    val reducedMotion = SoundShareThemeTokens.reducedMotion
     val view = LocalView.current
+    val currentMedia by rememberUpdatedState(media)
+    val currentOnOpenPlayer by rememberUpdatedState(onOpenPlayer)
+    val currentOnSwipeNext by rememberUpdatedState(onSwipeNext)
+    val currentOnSwipePrevious by rememberUpdatedState(onSwipePrevious)
+    val currentHapticEnabled by rememberUpdatedState(hapticEnabled)
+    val swipeState = remember { MediaBarSwipeState() }
     val hasError = isArtworkErrored(media.albumArt, media.isAlbumArtError)
-    val cleaned = remember(media.title, media.subtitle) {
-        TrackMetadataFormatter.format(rawTitle = media.title, rawArtist = media.subtitle)
+    val isLiveStream = media.isLiveStream || (media.mode != ActiveMode.PARTY && media.durationMs <= 0)
+    val sanitizedSub = remember(media.subtitle, media.artist, media.album) {
+        val artist = TrackMetadataFormatter.sanitizeArtist(media.artist)
+        val album = TrackMetadataFormatter.sanitizeAlbum(media.album)
+        val joined = listOfNotNull(
+            artist.takeIf { it.isNotBlank() },
+            album.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        joined.ifBlank { TrackMetadataFormatter.sanitizeTechnicalSubtitle(media.subtitle) }
+    }
+    val cleaned = remember(media.title, sanitizedSub) {
+        TrackMetadataFormatter.format(rawTitle = media.title, rawArtist = sanitizedSub)
     }
     val maxMs = media.durationMs.coerceAtLeast(1)
-    val fraction = (media.positionMs.toFloat() / maxMs.toFloat()).coerceIn(0f, 1f)
+    val fraction = when {
+        isLiveStream -> 0f
+        media.durationMs > 0 -> (media.positionMs.toFloat() / maxMs.toFloat()).coerceIn(0f, 1f)
+        media.isPlaying -> 1f
+        else -> 0f
+    }
     val elapsedText = FsProtocol.formatDuration(media.positionMs)
     val durationText = FsProtocol.formatDuration(media.durationMs)
-    val seekEnabled = media.isHost && media.durationMs > 0
+    val cleanElapsed = media.elapsedText.trim()
+    val hasNonZeroElapsed = cleanElapsed.isNotBlank() &&
+        cleanElapsed != "0:00" &&
+        cleanElapsed != "00:00" &&
+        cleanElapsed != "0:00:00" &&
+        cleanElapsed != "00:00:00"
+    val timeLabel = when {
+        isLiveStream -> if (hasNonZeroElapsed) cleanElapsed else ""
+        media.durationMs > 0 -> "$elapsedText / $durationText"
+        hasNonZeroElapsed -> cleanElapsed
+        else -> ""
+    }
+    val seekEnabled = !isLiveStream && media.isHost && media.canSeek && media.durationMs > 0
+    val liveStatusCd = if (isLiveStream) {
+        val liveWord = stringResource(R.string.shared_player_live_badge)
+        val playWord = stringResource(
+            if (media.isPlaying) R.string.direct_now_playing_live else R.string.direct_now_playing_paused,
+        )
+        if (liveWord.equals(playWord, ignoreCase = true)) {
+            "${cleaned.title}, $liveWord"
+        } else {
+            "${cleaned.title}, $liveWord, $playWord"
+        }
+    } else {
+        null
+    }
+
+    val containerSharedMod = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "shared_player_container"),
+                animatedVisibilityScope = animatedVisibilityScope,
+                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            )
+        }
+    } else {
+        Modifier
+    }
+    val artSharedMod = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "shared_player_artwork"),
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        }
+    } else {
+        Modifier
+    }
+    val titleSharedMod = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "shared_player_title"),
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        }
+    } else {
+        Modifier
+    }
+    val subtitleSharedMod = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "shared_player_subtitle"),
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        }
+    } else {
+        Modifier
+    }
+    val controlsSharedMod = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "shared_player_controls"),
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        }
+    } else {
+        Modifier
+    }
 
     ElevatedGlassCard(
         modifier = modifier
             .fillMaxWidth()
+            .then(containerSharedMod)
+            .pointerInput(Unit) {
+                val upThresholdPx = 36.dp.toPx()
+                val horizontalThresholdPx = 44.dp.toPx()
+                val touchSlopPx = viewConfiguration.touchSlop
+                var totalDx = 0f
+                var totalDy = 0f
+                var lockedAxis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
+                var triggered = false
+                var dragStartUptimeMs = 0L
+
+                detectDragGestures(
+                    onDragStart = {
+                        swipeState.didSwipe = true
+                        totalDx = 0f
+                        totalDy = 0f
+                        lockedAxis = 0
+                        triggered = false
+                        dragStartUptimeMs = SystemClock.uptimeMillis()
+                    },
+                    onDragEnd = {
+                        if (!triggered && lockedAxis == 2 && totalDy < -touchSlopPx) {
+                            val elapsedMs = (SystemClock.uptimeMillis() - dragStartUptimeMs).coerceAtLeast(1L)
+                            val velocityUpPxPerMs = -totalDy / elapsedMs.toFloat()
+                            if (elapsedMs < 220L && velocityUpPxPerMs > 0.35f) {
+                                val open = currentOnOpenPlayer
+                                if (open != null) {
+                                    triggered = true
+                                    if (currentHapticEnabled) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    }
+                                    open()
+                                }
+                            }
+                        }
+                        swipeState.didSwipe = false
+                    },
+                    onDragCancel = {
+                        swipeState.didSwipe = false
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDx += dragAmount.x
+                        totalDy += dragAmount.y
+                        if (lockedAxis == 0) {
+                            val absDx = abs(totalDx)
+                            val absDy = abs(totalDy)
+                            if (absDx > touchSlopPx || absDy > touchSlopPx) {
+                                lockedAxis = if (absDy > absDx) 2 else 1
+                            }
+                        }
+                        if (!triggered) {
+                            when (lockedAxis) {
+                                2 -> {
+                                    if (totalDy < -upThresholdPx) {
+                                        val open = currentOnOpenPlayer
+                                        if (open != null) {
+                                            triggered = true
+                                            if (currentHapticEnabled) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            }
+                                            open()
+                                        }
+                                    }
+                                }
+
+                                1 -> {
+                                    val activeMedia = currentMedia
+                                    if (activeMedia.isHost) {
+                                        if (totalDx < -horizontalThresholdPx && activeMedia.hasNext && activeMedia.canNext) {
+                                            triggered = true
+                                            if (currentHapticEnabled) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                            }
+                                            currentOnSwipeNext()
+                                        } else if (totalDx > horizontalThresholdPx && activeMedia.canPrev) {
+                                            triggered = true
+                                            if (currentHapticEnabled) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                            }
+                                            currentOnSwipePrevious()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                )
+            }
             .testTag("floating_media_bar"),
         shape = RoundedCornerShape(22.dp),
-        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 0.dp),
+        contentPadding = PaddingValues(0.dp),
         shadowElevation = 16.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(start = 10.dp, end = 10.dp, top = 8.dp)
                 .then(
                     if (onOpenPlayer != null) {
                         Modifier.clickable(role = Role.Button) {
+                            if (swipeState.didSwipe) return@clickable
                             if (hapticEnabled) {
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             }
@@ -730,7 +1073,7 @@ fun FloatingGlassMediaBar(
         ) {
             // Rounded square album artwork
             Box(
-                modifier = Modifier
+                modifier = artSharedMod
                     .size(42.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (hasError) ARTWORK_ERROR_SURFACE_COLOR else colors.bgRecessed)
@@ -772,103 +1115,150 @@ fun FloatingGlassMediaBar(
                     color = colors.inkPeak,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = titleSharedMod,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val subtitleText = when {
-                        cleaned.artist.isNotBlank() -> cleaned.artist
-                        !media.isHost -> stringResource(
-                            if (media.isSynced) R.string.party_receiver_synced_badge else R.string.party_receiver_syncing_badge,
-                        )
-                        else -> stringResource(R.string.party_synced_playback)
+                val liveBadgeLabel = stringResource(R.string.shared_player_live_badge)
+                val isWaitingLive = isLiveStream && !media.isSynced && media.connectedCount == 0
+                val rawArtist = cleaned.artist.trim()
+                val subtitleText = when {
+                    isLiveStream -> when {
+                        isWaitingLive && (rawArtist.isBlank() || rawArtist.equals(liveBadgeLabel, ignoreCase = true)) ->
+                            when {
+                                media.mode == ActiveMode.DIRECT_DUPLEX ->
+                                    stringResource(R.string.direct_waiting_peer_short)
+                                media.mode == ActiveMode.SURROUND && media.isHost ->
+                                    stringResource(R.string.direct_waiting_speakers_short)
+                                !media.isHost ->
+                                    stringResource(R.string.direct_connecting_short)
+                                else ->
+                                    stringResource(R.string.direct_waiting_listener_short)
+                            }
+                        rawArtist.equals(liveBadgeLabel, ignoreCase = true) -> ""
+                        rawArtist.isNotBlank() -> rawArtist
+                        else -> ""
                     }
-                    Text(
-                        text = subtitleText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                    rawArtist.isNotBlank() -> rawArtist
+                    !media.isHost -> stringResource(
+                        if (media.isSynced) R.string.party_receiver_synced_badge else R.string.party_receiver_syncing_badge,
                     )
-                    Text(
-                        text = "$elapsedText / $durationText",
-                        style = SoundShareThemeTokens.tabular.statSm,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                        modifier = Modifier.testTag("media_bar_time"),
-                    )
+                    else -> stringResource(R.string.party_synced_playback)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (subtitleText.isNotBlank()) {
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .then(subtitleSharedMod),
+                        )
+                    }
+                    if (isLiveStream) {
+                        if (subtitleText.isNotBlank()) {
+                            Text(
+                                text = "·",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.inkMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        Surface(
+                            shape = SoundShareCorners.pill,
+                            color = if (media.isPlaying) colors.ledSuccess.copy(alpha = 0.14f) else colors.toneHighlight,
+                            modifier = Modifier
+                                .then(if (subtitleText.isBlank()) subtitleSharedMod else Modifier)
+                                .testTag("media_bar_live_badge"),
+                        ) {
+                            Text(
+                                text = liveBadgeLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (media.isPlaying) colors.ledSuccess else colors.inkSecondary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    if (timeLabel.isNotBlank()) {
+                        if (subtitleText.isNotBlank() || isLiveStream) {
+                            Text(
+                                text = "·",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.inkMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        Text(
+                            text = timeLabel,
+                            style = SoundShareThemeTokens.tabular.statSm.copy(fontFeatureSettings = "tnum"),
+                            color = colors.inkMuted,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.testTag("media_bar_time"),
+                        )
+                    }
                 }
             }
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(
+                    modifier = controlsSharedMod,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (media.isHost) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable(role = Role.Button) {
-                                    if (hapticEnabled) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                                    }
-                                    onPlayPause()
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = stringResource(
-                                    if (media.isPlaying) R.string.transport_pause else R.string.transport_play,
-                                ),
-                                tint = colors.inkPeak,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable(enabled = media.hasNext, role = Role.Button) {
-                                    if (hapticEnabled) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                                    }
-                                    onNext()
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = stringResource(R.string.transport_next),
-                                tint = if (media.hasNext) colors.inkPeak else colors.inkMuted,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-
-                        if (onEndSession != null) {
+                        if (media.canPlayPause) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(38.dp)
                                     .clip(CircleShape)
                                     .clickable(role = Role.Button) {
                                         if (hapticEnabled) {
                                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                                         }
-                                        onEndSession()
-                                    }
-                                    .testTag("media_bar_stop_button"),
+                                        onPlayPause()
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Stop,
-                                    contentDescription = stringResource(R.string.party_stop_session_short),
-                                    tint = colors.ledError,
-                                    modifier = Modifier.size(20.dp),
+                                    imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(
+                                        if (media.isPlaying) R.string.transport_pause else R.string.transport_play,
+                                    ),
+                                    tint = colors.inkPeak,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+
+                        if (media.canNext) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .clickable(enabled = media.hasNext, role = Role.Button) {
+                                        if (hapticEnabled) {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                        }
+                                        onNext()
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipNext,
+                                    contentDescription = stringResource(R.string.transport_next),
+                                    tint = if (media.hasNext) colors.inkPeak else colors.inkMuted,
+                                    modifier = Modifier.size(24.dp),
                                 )
                             }
                         }
@@ -922,42 +1312,26 @@ fun FloatingGlassMediaBar(
                                 )
                             }
                         }
-
-                        if (onEndSession != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .clickable(role = Role.Button) {
-                                        if (hapticEnabled) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                                        }
-                                        onEndSession()
-                                    }
-                                    .testTag("media_bar_leave_button"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
-                                    contentDescription = stringResource(R.string.party_leave_session),
-                                    tint = colors.ledError,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
                     }
                 }
             }
         }
 
-        // Hairline progress bar pinned cleanly at the bottom edge of the floating pill
+        // Inset hairline progress bar (or animated live-stream hairline) nested inside pill corners
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 2.dp)
+                    .padding(horizontal = 18.dp, vertical = 4.dp)
                     .height(8.dp)
                     .testTag("media_bar_scrubber")
+                    .then(
+                        if (liveStatusCd != null) {
+                            Modifier.semantics { contentDescription = liveStatusCd }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .then(
                         if (seekEnabled) {
                             Modifier
@@ -968,7 +1342,7 @@ fun FloatingGlassMediaBar(
                                     }
                                 }
                                 .pointerInput(maxMs) {
-                                    detectDragGestures { change, _ ->
+                                    detectHorizontalDragGestures { change, _ ->
                                         change.consume()
                                         val f = (change.position.x / size.width.coerceAtLeast(1))
                                             .coerceIn(0f, 1f)
@@ -981,20 +1355,29 @@ fun FloatingGlassMediaBar(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.5.dp)
-                        .clip(SoundShareCorners.pill)
-                        .background(colors.bgRecessed),
-                ) {
+                if (isLiveStream) {
+                    LiveStreamAccentTrack(
+                        isActive = media.isPlaying,
+                        reducedMotion = reducedMotion,
+                        trackHeight = 2.5.dp,
+                        modifier = Modifier.testTag("media_bar_live_bar"),
+                    )
+                } else {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fraction)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(2.5.dp)
                             .clip(SoundShareCorners.pill)
-                            .background(colors.inkPeak),
-                    )
+                            .background(colors.inkPeak.copy(alpha = 0.16f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .clip(SoundShareCorners.pill)
+                                .background(colors.inkPeak),
+                        )
+                    }
                 }
             }
         }

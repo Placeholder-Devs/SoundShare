@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -22,10 +25,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.example.soundshare.fileshare.FsProtocol
+import com.example.soundshare.ui.player.SharedMusicPlayerScreen
 import com.example.soundshare.ui.settings.SettingsCallbacks
 import com.example.soundshare.ui.settings.SettingsScreenContent
 import com.example.soundshare.ui.settings.SettingsScreenUiState
@@ -192,11 +195,18 @@ class PartyRoborazziTest {
         composeRule.onAllNodesWithContentDescription("Next", useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithTag("host_transport_controls").assertCountEquals(0)
         composeRule.onAllNodesWithTag("host_scrubber").assertCountEquals(0)
-        composeRule.onNodeWithTag("receiver_transport_controls").assertExists()
-        composeRule.onNodeWithTag("receiver_progress_track").assertExists()
         composeRule.onNodeWithTag("media_bar_mute_button").assertIsDisplayed()
         composeRule.onNodeWithTag("media_bar_resync_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("media_bar_leave_button").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("media_bar_leave_button").assertCountEquals(0)
+        composeRule.onNode(
+            hasText("Singularity") and hasAnyAncestor(hasTestTag("floating_media_bar")),
+        ).performClick()
+        composeRule.waitForIdle()
+        Thread.sleep(60)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shared_music_player_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("receiver_transport_controls").assertIsDisplayed()
+        composeRule.onNodeWithTag("receiver_progress_track").assertIsDisplayed()
         composeRule.onNode(isRoot()).captureRoboImage("src/test/snapshots/party_active_peer_dark_right_1x.png")
     }
 
@@ -310,9 +320,15 @@ class PartyRoborazziTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("party_open_lyrics_page_btn").performScrollTo().performClick()
+        composeRule.onNode(
+            hasText("Singularity") and hasAnyAncestor(hasTestTag("floating_media_bar")),
+        ).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("party_lyrics_card").performScrollTo()
+        composeRule.onNodeWithTag("shared_music_player_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("thumbnail_transparent_lyrics_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("lyric_line_active", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("FLAC Lossless", substring = true, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("lrclib.net", substring = true, useUnmergedTree = true).assertCountEquals(0)
         Thread.sleep(60)
         composeRule.waitForIdle()
         composeRule.onNode(isRoot()).captureRoboImage("src/test/snapshots/party_active_lyrics_card_dark_right_1x.png")
@@ -320,16 +336,118 @@ class PartyRoborazziTest {
 
     @Test
     fun active_artworkError_solidRed_darkRight1x() {
-        capturePartyScreen(
-            fileName = "party_active_artwork_error_dark_right_1x.png",
-            state = sampleActivePlayingState(lyricsOptIn = false).copy(isAlbumArtError = true),
-            albumArt = null,
-            albumArtError = true,
-            hostName = "Studio Pixel",
-            themeMode = SoundShareThemeMode.DARK,
-            leftHanded = false,
-            fontScale = 1.0f,
-        )
+        composeRule.setContent {
+            TestHost(themeMode = SoundShareThemeMode.DARK, leftHanded = false, fontScale = 1.0f) {
+                PartyScreen(
+                    state = sampleActivePlayingState(lyricsOptIn = false).copy(
+                        isAlbumArtError = true,
+                        lyrics = PartyLyricsUi(visible = false),
+                    ),
+                    albumArt = null,
+                    albumArtError = true,
+                    hostName = "Studio Pixel",
+                )
+            }
+        }
+        composeRule.onNode(
+            hasText("Singularity") and hasAnyAncestor(hasTestTag("floating_media_bar")),
+        ).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("album_art_error_surface").assertIsDisplayed()
+        Thread.sleep(60)
+        composeRule.waitForIdle()
+        composeRule.onNode(isRoot()).captureRoboImage("src/test/snapshots/party_active_artwork_error_dark_right_1x.png")
+    }
+
+    @Test
+    fun sharedPlayer_cleanArtworkNoOverlay_darkRight1x() {
+        composeRule.setContent {
+            TestHost(themeMode = SoundShareThemeMode.DARK, leftHanded = false, fontScale = 1.0f) {
+                SharedMusicPlayerScreen(
+                    player = GlobalMediaBarModel(
+                        trackId = "1",
+                        title = "01 - Singularity.m4a",
+                        subtitle = "Jon Hopkins",
+                        artist = "Jon Hopkins",
+                        album = "Singularity",
+                        isPlaying = true,
+                        positionMs = 134_000,
+                        durationMs = 389_000,
+                        albumArt = createVividArtwork(0xFFC42038.toInt(), 0xFF9C5418.toInt()),
+                        isHost = true,
+                        canSave = true,
+                        lyrics = PartyLyricsUi(visible = false),
+                    ),
+                    onCollapse = {},
+                    onPlayPause = {},
+                    onPrev = {},
+                    onNext = {},
+                    onSeek = {},
+                    onToggleMute = {},
+                    onVolumeChange = {},
+                    onResync = {},
+                    onLeaveSession = {},
+                    onSaveTrack = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        Thread.sleep(60)
+        composeRule.waitForIdle()
+        composeRule.onNode(isRoot()).captureRoboImage("src/test/snapshots/shared_player_host_dark_right_1x.png")
+    }
+
+    @Test
+    fun sharedPlayer_fullScreenLyrics_darkRight1x() {
+        composeRule.setContent {
+            TestHost(themeMode = SoundShareThemeMode.DARK, leftHanded = false, fontScale = 1.0f) {
+                SharedMusicPlayerScreen(
+                    player = GlobalMediaBarModel(
+                        trackId = "1",
+                        title = "Singularity",
+                        subtitle = "Jon Hopkins",
+                        artist = "Jon Hopkins",
+                        album = "Singularity",
+                        isPlaying = true,
+                        positionMs = 134_000,
+                        durationMs = 389_000,
+                        albumArt = createVividArtwork(0xFFC42038.toInt(), 0xFF9C5418.toInt()),
+                        isHost = true,
+                        hasQueue = true,
+                        lyrics = PartyLyricsUi(
+                            visible = true,
+                            isSynced = true,
+                            lines = listOf(
+                                "Instrumental intro",
+                                "Sub-bass pulse builds",
+                                "Main arpeggio enters",
+                                "Harmonic shimmer widens",
+                            ),
+                            activeLineIndex = 1,
+                            activeLineText = "Sub-bass pulse builds",
+                        ),
+                    ),
+                    onCollapse = {},
+                    onPlayPause = {},
+                    onPrev = {},
+                    onNext = {},
+                    onSeek = {},
+                    onToggleMute = {},
+                    onVolumeChange = {},
+                    onResync = {},
+                    onLeaveSession = {},
+                    onOpenActiveMode = {},
+                    onOpenQueue = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("thumbnail_lyrics_fullscreen").performClick()
+        composeRule.waitForIdle()
+        Thread.sleep(60)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shared_player_fullscreen_lyrics").assertIsDisplayed()
+        composeRule.onNode(isRoot()).captureRoboImage("src/test/snapshots/shared_player_fullscreen_lyrics_dark_right_1x.png")
     }
 
     @Test

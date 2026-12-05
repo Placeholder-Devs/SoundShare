@@ -27,7 +27,6 @@ import com.example.soundshare.ui.components.DiscoveryStateView
 import com.example.soundshare.ui.components.HairlineDivider
 import com.example.soundshare.ui.components.HoldToStopButton
 import com.example.soundshare.ui.components.InlineBanner
-import com.example.soundshare.ui.components.LedIndicatorDot
 import com.example.soundshare.ui.components.MirroredActionRow
 import com.example.soundshare.ui.components.PairingCodeStrip
 import com.example.soundshare.ui.components.PhoneChipRow
@@ -112,9 +111,7 @@ class SharedComponentsRoborazziTest {
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            LedIndicatorDot(status = LedStatus.LIVE)
                             Text(
                                 text = "Playing · 5.1 Surround",
                                 style = MaterialTheme.typography.labelLarge,

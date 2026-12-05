@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Tune
@@ -58,12 +57,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -75,8 +78,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.soundshare.R
 import com.example.soundshare.ui.components.HairlineDivider
-import com.example.soundshare.ui.components.LedIndicatorDot
+import com.example.soundshare.ui.components.SessionFooterBar
+import com.example.soundshare.ui.components.SessionSecurityIcons
 import com.example.soundshare.ui.components.SurfaceSection
+import com.example.soundshare.ui.components.TonalSurfaceCard
 import com.example.soundshare.ui.state.DirectChatMessage
 import com.example.soundshare.ui.state.DirectNowPlaying
 import com.example.soundshare.ui.state.DirectQualityPreset
@@ -97,14 +102,14 @@ fun DirectSecurityNotice(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(start = 2.dp, top = 4.dp, end = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            imageVector = Icons.Rounded.LockOpen,
+            imageVector = SessionSecurityIcons.Unencrypted,
             contentDescription = null,
-            tint = colors.inkSecondary,
+            tint = colors.ledWarning,
             modifier = Modifier.size(16.dp),
         )
         Text(
@@ -112,6 +117,82 @@ fun DirectSecurityNotice(
             style = MaterialTheme.typography.bodySmall,
             color = colors.inkSecondary,
         )
+    }
+}
+
+internal fun isNonZeroElapsedText(raw: String): Boolean {
+    val trimmed = raw.trim()
+    return trimmed.isNotBlank() &&
+        trimmed != "0:00" &&
+        trimmed != "00:00" &&
+        trimmed != "0:00:00" &&
+        trimmed != "00:00:00" &&
+        trimmed != "--"
+}
+
+/**
+ * Shared live-session status header wrapping gracefully at large font scales so status copy is
+ * never crushed down to an ellipsis beside role/status pills and elapsed time.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DirectStatusHeaderRow(
+    ledStatus: LedStatus,
+    statusText: String,
+    modifier: Modifier = Modifier,
+    badgeText: String? = null,
+    badgeColor: Color = SoundShareThemeTokens.colors.inkSecondary,
+    elapsedText: String = "",
+) {
+    val colors = SoundShareThemeTokens.colors
+    val showElapsed = isNonZeroElapsedText(elapsedText)
+    FlowRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (ledStatus == LedStatus.ERROR) colors.ledError else colors.inkPeak,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
+        if (!badgeText.isNullOrBlank() || showElapsed) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.align(Alignment.CenterVertically),
+            ) {
+                if (!badgeText.isNullOrBlank()) {
+                    Surface(
+                        shape = SoundShareCorners.pill,
+                        color = colors.toneHighlight,
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = badgeColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                if (showElapsed) {
+                    Text(
+                        text = elapsedText.trim(),
+                        style = SoundShareThemeTokens.tabular.statSm,
+                        color = colors.inkSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -267,11 +348,10 @@ fun DirectNowPlayingCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    LedIndicatorDot(status = statusLed)
                     Text(
                         text = fullStatus,
                         style = MaterialTheme.typography.labelMedium,
-                        color = colors.inkSecondary,
+                        color = if (statusLed == LedStatus.ERROR) colors.ledError else colors.inkSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -328,10 +408,13 @@ fun DirectIpEntrySection(
     val colors = SoundShareThemeTokens.colors
     val spacing = SoundShareThemeTokens.spacing
 
-    SurfaceSection(modifier = modifier) {
+    TonalSurfaceCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(0.dp),
+    ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(R.string.direct_host_ip_label),
@@ -348,9 +431,8 @@ fun DirectIpEntrySection(
                         .weight(1f)
                         .heightIn(min = spacing.minTouchTarget)
                         .clip(SoundShareCorners.inset)
-                        .background(colors.bgRecessed)
-                        .border(spacing.hairline, colors.border, SoundShareCorners.inset)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .background(colors.toneRaised)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Row(
@@ -398,8 +480,7 @@ fun DirectIpEntrySection(
 
                 Surface(
                     shape = SoundShareCorners.pill,
-                    color = colors.bgElevated,
-                    border = BorderStroke(spacing.hairline, colors.border),
+                    color = colors.toneHighlight,
                     modifier = Modifier
                         .heightIn(min = spacing.minTouchTarget)
                         .clip(SoundShareCorners.pill)
@@ -432,7 +513,7 @@ fun DirectIpEntrySection(
         if (recentIps.isNotEmpty()) {
             HairlineDivider()
             Column(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -449,11 +530,12 @@ fun DirectIpEntrySection(
                         val selectedIp = ip == hostIpInput
                         Surface(
                             shape = SoundShareCorners.chip,
-                            color = if (selectedIp) colors.bgElevated else colors.bgRecessed,
-                            border = BorderStroke(
-                                width = if (selectedIp) 1.5.dp else spacing.hairline,
-                                color = if (selectedIp) colors.inkPrimary else colors.border,
-                            ),
+                            color = if (selectedIp) colors.toneHighlight else colors.toneRaised,
+                            border = if (selectedIp) {
+                                BorderStroke(1.5.dp, colors.inkPrimary)
+                            } else {
+                                null
+                            },
                             modifier = Modifier
                                 .heightIn(min = spacing.minTouchTarget)
                                 .clip(SoundShareCorners.chip)
@@ -480,85 +562,115 @@ fun DirectIpEntrySection(
 }
 
 /**
- * Thumb-zone Chat trigger button with unread count pill badge.
+ * Flat single-surface live peer/host status card without nested inset boxes.
  */
 @Composable
-fun DirectChatTriggerButton(
-    unreadCount: Int,
-    onClick: () -> Unit,
+internal fun DirectPeerStatusCard(
+    isConnected: Boolean,
+    statusText: String,
+    ipLabel: String,
+    ipValue: String,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    hapticEnabled: Boolean = true,
+    badgeText: String? = null,
+    badgeColor: Color = SoundShareThemeTokens.colors.inkSecondary,
+    elapsedText: String = "",
+    testTag: String = "direct_peer_status_card",
 ) {
     val colors = SoundShareThemeTokens.colors
-    val spacing = SoundShareThemeTokens.spacing
-    val view = LocalView.current
-    val cd = if (unreadCount > 0) {
-        stringResource(R.string.direct_cd_chat_unread, unreadCount)
+
+    TonalSurfaceCard(
+        modifier = modifier.testTag(testTag),
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        DirectStatusHeaderRow(
+            ledStatus = if (isConnected) LedStatus.LIVE else LedStatus.CONNECTING,
+            statusText = statusText,
+            badgeText = badgeText,
+            badgeColor = badgeColor,
+            elapsedText = elapsedText,
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+        HairlineDivider()
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lan,
+                contentDescription = null,
+                tint = colors.inkSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = ipLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.inkSecondary,
+                )
+                Text(
+                    text = ipValue,
+                    style = SoundShareThemeTokens.tabular.statMd,
+                    color = colors.inkPeak,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Shared side-by-side live Direct session footer placing the destructive Stop/Leave control
+ * beside the secondary-styled Chat action pill and managing the Room Chat modal sheet.
+ */
+@Composable
+internal fun DirectLiveFooterBar(
+    destructiveLabel: String,
+    connectedCount: Int,
+    unreadChatCount: Int,
+    chatMessages: List<DirectChatMessage>,
+    onDestructiveConfirmed: () -> Unit,
+    onOpenChat: () -> Unit,
+    onSendChatMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    listenerCount: Int? = null,
+    hapticEnabled: Boolean = true,
+) {
+    var showChatSheet by remember { mutableStateOf(false) }
+    val chatCd = if (unreadChatCount > 0) {
+        stringResource(R.string.direct_cd_chat_unread, unreadChatCount)
     } else {
         stringResource(R.string.direct_cd_chat)
     }
 
-    Surface(
-        shape = SoundShareCorners.pill,
-        color = if (enabled) colors.bgElevated else colors.bgSurface,
-        border = BorderStroke(
-            spacing.hairline,
-            if (enabled) colors.border else colors.border.copy(alpha = 0.5f),
-        ),
-        modifier = modifier
-            .heightIn(min = spacing.primaryButtonHeight)
-            .clip(SoundShareCorners.pill)
-            .semantics { contentDescription = cd }
-            .clickable(enabled = enabled, role = Role.Button) {
-                if (hapticEnabled) {
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                }
-                onClick()
-            },
-    ) {
-        Row(
-            modifier = Modifier
-                .height(spacing.primaryButtonHeight)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Forum,
-                contentDescription = null,
-                tint = if (enabled) colors.inkPrimary else colors.inkMuted,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.direct_chat),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (enabled) colors.inkPrimary else colors.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (unreadCount > 0) {
-                Spacer(modifier = Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.inkPrimary)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = unreadCount.coerceAtMost(99).toString(),
-                        style = SoundShareThemeTokens.tabular.statSm.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = colors.onPrimaryFill,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
+    SessionFooterBar(
+        destructiveLabel = destructiveLabel,
+        connectedCount = connectedCount,
+        onDestructiveConfirmed = onDestructiveConfirmed,
+        primaryLabel = stringResource(R.string.direct_chat),
+        primaryIcon = Icons.Rounded.Forum,
+        onPrimaryClick = {
+            onOpenChat()
+            showChatSheet = true
+        },
+        primaryBadgeCount = unreadChatCount,
+        primarySecondaryStyle = true,
+        primaryContentDescription = chatCd,
+        hapticEnabled = hapticEnabled,
+        modifier = modifier,
+    )
+
+    RoomChatSheet(
+        visible = showChatSheet,
+        messages = chatMessages,
+        listenerCount = listenerCount,
+        onSendMessage = onSendChatMessage,
+        onDismiss = { showChatSheet = false },
+    )
 }
 
 /**
@@ -571,31 +683,34 @@ fun DirectQualityPresetRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = SoundShareThemeTokens.colors
-    val spacing = SoundShareThemeTokens.spacing
 
-    Surface(
-        shape = SoundShareCorners.surface,
-        color = colors.bgElevated,
-        border = BorderStroke(spacing.hairline, colors.border),
+    TonalSurfaceCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(SoundShareCorners.surface)
             .clickable(role = Role.Button, onClick = onClick),
+        contentPadding = PaddingValues(16.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Tune,
-                contentDescription = null,
-                tint = colors.inkPrimary,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(SoundShareCorners.inset)
+                    .background(colors.toneRaised),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    tint = colors.inkPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "${stringResource(R.string.direct_quality_label)} · ${selectedPreset.name}",
@@ -843,11 +958,25 @@ fun RoomChatSheetContent(
                 .fillMaxWidth()
                 .imePadding(),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 32.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(colors.border),
+                )
+            }
+
             // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -865,6 +994,9 @@ fun RoomChatSheetContent(
                         text = stringResource(R.string.direct_chat_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.inkPeak,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (listenerCount != null && listenerCount > 0) {
                         val listenerSuffix = if (listenerCount == 1) {
@@ -876,6 +1008,8 @@ fun RoomChatSheetContent(
                             text = listenerSuffix,
                             style = SoundShareThemeTokens.tabular.statSm,
                             color = colors.inkSecondary,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }

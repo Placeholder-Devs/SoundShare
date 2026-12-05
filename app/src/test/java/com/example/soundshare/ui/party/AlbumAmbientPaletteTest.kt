@@ -353,14 +353,18 @@ class AlbumAmbientPaletteTest {
         waitForBackdropSettlement()
         assertEquals(defaultDarkBase.toArgb(), sampleTopHeaderBackdropPixel(requireNotNull(capturedView)))
 
-        // Return to Home and tap the unified floating media bar -> navigates cleanly to Party
+        // Return to Home and tap the unified floating media bar -> expands SharedMusicPlayerScreen, then collapses back
         composeRule.runOnIdle { shellVm.onSystemBack() }
         composeRule.waitForIdle()
         composeRule.onNode(
             hasText("Cobalt Drift") and hasAnyAncestor(hasTestTag("floating_media_bar")),
         ).performClick()
         composeRule.waitForIdle()
-        assertEquals(AppDestination.PARTY, shellVm.activeDestination.value)
+        composeRule.onNodeWithTag("shared_music_player_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("shared_player_collapse_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("floating_media_bar").assertIsDisplayed()
+        assertEquals(AppDestination.HOME, shellVm.activeDestination.value)
     }
 
     private fun waitForBackdropSettlement() {

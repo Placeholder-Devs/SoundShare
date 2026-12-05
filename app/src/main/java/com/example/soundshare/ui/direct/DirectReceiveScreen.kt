@@ -1,34 +1,18 @@
 package com.example.soundshare.ui.direct
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.example.soundshare.R
 import com.example.soundshare.ui.components.CollapsibleTelemetryStrip
 import com.example.soundshare.ui.components.DiscoveryStateView
-import com.example.soundshare.ui.components.HoldToStopButton
 import com.example.soundshare.ui.components.InlineBanner
-import com.example.soundshare.ui.components.LedIndicatorDot
-import com.example.soundshare.ui.components.MirroredActionRow
 import com.example.soundshare.ui.components.PrimaryActionButton
 import com.example.soundshare.ui.components.SoundShareSessionFrame
-import com.example.soundshare.ui.components.SurfaceSection
-import com.example.soundshare.ui.components.TransportCluster
-import com.example.soundshare.ui.state.DirectChatMessage
 import com.example.soundshare.ui.state.DirectNowPlaying
 import com.example.soundshare.ui.state.DirectReceiveUiState
 import com.example.soundshare.ui.state.LedStatus
@@ -57,10 +41,15 @@ fun DirectReceiveScreen(
     onDismissErrorBanner: () -> Unit = {},
     hapticEnabled: Boolean = true,
 ) {
-    var showChatSheet by remember { mutableStateOf(false) }
+    @Suppress("UNUSED_PARAMETER")
+    val unusedToggle = onTogglePlayPause
+    @Suppress("UNUSED_PARAMETER")
+    val unusedPrev = onSkipPrev
+    @Suppress("UNUSED_PARAMETER")
+    val unusedNext = onSkipNext
 
     SoundShareSessionFrame(
-        title = stringResource(R.string.direct_receive_title),
+        title = stringResource(R.string.mode_direct_receive),
         modifier = modifier,
         onBack = onBack,
         onOverflowClick = onOverflowClick,
@@ -100,46 +89,61 @@ fun DirectReceiveScreen(
 
                 is DirectReceiveUiState.Live -> {
                     val colors = SoundShareThemeTokens.colors
-                    SurfaceSection(contentPadding = PaddingValues(16.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                LedIndicatorDot(
-                                    status = if (state.isConnected) {
-                                        LedStatus.LIVE
-                                    } else {
-                                        LedStatus.CONNECTING
-                                    },
-                                )
-                                Text(
-                                    text = state.connectionStatus,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.inkPeak,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Text(
-                                text = "${stringResource(R.string.direct_host_ip_label)} · ${state.hostIp}",
-                                style = SoundShareThemeTokens.tabular.statSm,
-                                color = colors.inkSecondary,
-                            )
-                        }
+                    val liveLabel = stringResource(R.string.direct_live_streaming_label)
+                    val waitingHostLabel = stringResource(R.string.direct_waiting_host)
+                    val cleanStatus = sanitizeDirectStatus(
+                        rawStatus = state.connectionStatus,
+                        fallbackStatus = if (state.isConnected) liveLabel else waitingHostLabel,
+                    )
+                    val elapsed = state.nowPlaying?.elapsedText.orEmpty()
+                    val trackMeta = remember(state.nowPlaying) {
+                        resolveHeroTrackMetadata(state.nowPlaying)
                     }
+
+                    DirectPeerStatusCard(
+                        isConnected = state.isConnected,
+                        statusText = cleanStatus,
+                        ipLabel = stringResource(R.string.direct_host_ip_label),
+                        ipValue = state.hostIp.ifBlank {
+                            stringResource(R.string.direct_ip_unavailable)
+                        },
+                        badgeText = if (state.isConnected) {
+                            stringResource(R.string.direct_now_playing_live)
+                        } else {
+                            null
+                        },
+                        badgeColor = colors.ledSuccess,
+                        elapsedText = elapsed,
+                        testTag = "direct_receive_status_card",
+                    )
+
+                    val heroHeadline = when {
+                        state.isConnected ->
+                            if (cleanStatus.equals(liveLabel, ignoreCase = true)) "" else liveLabel
+                        else ->
+                            if (cleanStatus.equals(waitingHostLabel, ignoreCase = true)) "" else waitingHostLabel
+                    }
+                    val heroBody = when {
+                        state.isConnected -> stringResource(R.string.direct_receive_fallback_subtitle)
+                        cleanStatus.contains("connect", ignoreCase = true) -> ""
+                        else -> stringResource(R.string.direct_connecting_short)
+                    }
+
+                    DirectLiveHeroCard(
+                        isActive = state.isConnected,
+                        isPaused = state.nowPlaying?.isPaused == true,
+                        statusTitle = null,
+                        heroHeadline = heroHeadline,
+                        heroBody = heroBody,
+                        heroIcon = Icons.Rounded.Headphones,
+                        trackMetadata = if (state.isConnected) trackMeta else null,
+                        testTag = "direct_receive_hero_card",
+                    )
 
                     state.errorBanner?.let { banner ->
                         InlineBanner(
                             banner = banner,
                             onDismiss = if (banner.dismissible) onDismissErrorBanner else null,
-                        )
-                    }
-
-                    state.nowPlaying?.let { np ->
-                        DirectNowPlayingCard(
-                            nowPlaying = np,
-                            statusPrefix = stringResource(R.string.direct_now_playing_host),
                         )
                     }
 
@@ -155,6 +159,7 @@ fun DirectReceiveScreen(
                     val canConnect = state.hostIpInput.isNotBlank()
                     PrimaryActionButton(
                         label = stringResource(R.string.direct_connect),
+                        icon = Icons.Rounded.Headphones,
                         onClick = onConnect,
                         enabled = canConnect,
                         disabledReason = if (canConnect) {
@@ -167,43 +172,15 @@ fun DirectReceiveScreen(
                 }
 
                 is DirectReceiveUiState.Live -> {
-                    TransportCluster(
-                        isPlaying = !(state.nowPlaying?.isPaused ?: false),
-                        onPlayPause = onTogglePlayPause,
-                        onPrev = onSkipPrev,
-                        onNext = onSkipNext,
-                        enabled = state.isConnected,
+                    DirectLiveFooterBar(
+                        destructiveLabel = stringResource(R.string.direct_leave),
+                        connectedCount = if (state.isConnected) 1 else 0,
+                        unreadChatCount = state.unreadChatCount,
+                        chatMessages = state.chatMessages,
+                        onDestructiveConfirmed = onLeave,
+                        onOpenChat = onOpenChat,
+                        onSendChatMessage = onSendChatMessage,
                         hapticEnabled = hapticEnabled,
-                    )
-
-                    MirroredActionRow(
-                        secondaryContent = {
-                            HoldToStopButton(
-                                label = stringResource(R.string.direct_leave),
-                                connectedCount = if (state.isConnected) 1 else 0,
-                                onStopConfirmed = onLeave,
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        },
-                        primaryContent = {
-                            DirectChatTriggerButton(
-                                unreadCount = state.unreadChatCount,
-                                onClick = {
-                                    onOpenChat()
-                                    showChatSheet = true
-                                },
-                                hapticEnabled = hapticEnabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                        },
-                    )
-
-                    RoomChatSheet(
-                        visible = showChatSheet,
-                        messages = state.chatMessages,
-                        onSendMessage = onSendChatMessage,
-                        onDismiss = { showChatSheet = false },
                     )
                 }
             }

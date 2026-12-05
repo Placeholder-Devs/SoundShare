@@ -1,13 +1,18 @@
 package com.example.soundshare.ui.party
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,17 +25,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,14 +76,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.soundshare.R
 import com.example.soundshare.ui.components.HairlineDivider
-import com.example.soundshare.ui.components.LedIndicatorDot
 import com.example.soundshare.ui.components.SecondaryActionButton
-import com.example.soundshare.ui.state.LedStatus
 import com.example.soundshare.ui.state.PartyTrackUi
 import com.example.soundshare.ui.theme.SoundShareCorners
 import com.example.soundshare.ui.theme.SoundShareTheme
@@ -84,6 +93,7 @@ import com.example.soundshare.ui.theme.SoundShareThemeTokens
 /**
  * Stitch-styled docked bottom bar showing queue count and next track, opening the Queue sheet.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PartyDockedQueueBar(
     queue: List<PartyTrackUi>,
@@ -106,7 +116,7 @@ fun PartyDockedQueueBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = colors.bgSurface,
+        color = colors.toneBase,
     ) {
         Column {
             HairlineDivider()
@@ -125,34 +135,48 @@ fun PartyDockedQueueBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.QueueMusic,
+                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = null,
                         tint = colors.inkPrimary,
                         modifier = Modifier.size(18.dp),
                     )
-                    Text(
-                        text = countText,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.inkPeak,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (nextTrack != null) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Text(
-                            text = stringResource(R.string.party_queue_next_fmt, nextTrack.title),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkSecondary,
+                            text = countText,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.inkPeak,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.align(Alignment.CenterVertically),
                         )
+                        if (nextTrack != null) {
+                            val cleanedNext = remember(nextTrack.id, nextTrack.title, nextTrack.artist, nextTrack.album) {
+                                TrackMetadataFormatter.format(
+                                    rawTitle = nextTrack.title,
+                                    rawArtist = nextTrack.artist,
+                                    rawAlbum = nextTrack.album,
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.party_queue_next_fmt, cleanedNext.title),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
                     imageVector = Icons.Rounded.ExpandLess,
                     contentDescription = null,
-                    tint = colors.inkMuted,
+                    tint = colors.inkSecondary,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -178,6 +202,7 @@ fun PartyQueueModalSheet(
     onUndoRemove: () -> Unit,
     onUndoTimeout: () -> Unit,
     onSaveTrack: (Int) -> Unit,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -188,7 +213,7 @@ fun PartyQueueModalSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = colors.bgSurface,
+        containerColor = colors.toneBase,
         contentColor = colors.inkPrimary,
         shape = SoundShareCorners.sheet,
         dragHandle = null,
@@ -210,6 +235,7 @@ fun PartyQueueModalSheet(
             onUndoTimeout = onUndoTimeout,
             onSaveTrack = onSaveTrack,
             modifier = Modifier.heightIn(max = 580.dp),
+            hapticEnabled = hapticEnabled,
         )
     }
 }
@@ -218,6 +244,7 @@ fun PartyQueueModalSheet(
  * Stateless/reusable Queue sheet surface content (used inside [PartyQueueModalSheet],
  * `@Preview`, and Roborazzi snapshot tests).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PartyQueueSheetContent(
     queue: List<PartyTrackUi>,
@@ -233,11 +260,16 @@ fun PartyQueueSheetContent(
     onUndoTimeout: () -> Unit,
     onSaveTrack: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    hapticEnabled: Boolean = true,
 ) {
     val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
     val snackbarHostState = remember { SnackbarHostState() }
     val undoLabel = stringResource(R.string.party_queue_undo)
-    val removedFormat = stringResource(R.string.party_queue_removed_fmt, undoTrack?.title.orEmpty())
+    val cleanedUndoTitle = undoTrack?.let {
+        TrackMetadataFormatter.format(it.title, it.artist, it.album).title
+    }.orEmpty()
+    val removedFormat = stringResource(R.string.party_queue_removed_fmt, cleanedUndoTitle)
 
     LaunchedEffect(undoTrack?.id) {
         val target = undoTrack ?: return@LaunchedEffect
@@ -263,7 +295,7 @@ fun PartyQueueSheetContent(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = colors.bgSurface,
+        color = colors.toneBase,
         shape = SoundShareCorners.sheet,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -284,21 +316,23 @@ fun PartyQueueSheetContent(
                     )
                 }
 
-                // Header
-                Row(
+                // Header (FlowRow keeps title and controls non-truncating at 2x font scale)
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(end = 8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.QueueMusic,
+                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = null,
                             tint = colors.inkPrimary,
                             modifier = Modifier.size(20.dp),
@@ -307,40 +341,48 @@ fun PartyQueueSheetContent(
                             text = titleText,
                             style = MaterialTheme.typography.titleLarge,
                             color = colors.inkPeak,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     ) {
-                        Surface(
-                            shape = SoundShareCorners.pill,
-                            color = colors.bgElevated,
-                            border = BorderStroke(SoundShareThemeTokens.spacing.hairline, colors.border),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(SoundShareCorners.pill)
-                                .clickable(role = Role.Button, onClick = onAddSongs),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        if (queue.isNotEmpty()) {
+                            Surface(
+                                shape = SoundShareCorners.pill,
+                                color = colors.toneHighlight,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(SoundShareCorners.pill)
+                                    .clickable(role = Role.Button) {
+                                        if (hapticEnabled) {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        }
+                                        onAddSongs()
+                                    },
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    tint = colors.inkPrimary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.party_add_songs),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.inkPrimary,
-                                    maxLines = 1,
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        tint = colors.inkPeak,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.party_add_songs),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.inkPeak,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                         IconButton(
@@ -362,25 +404,50 @@ fun PartyQueueSheetContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 32.dp),
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp, vertical = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(SoundShareCorners.inset)
+                                .background(colors.toneHighlight),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                                contentDescription = null,
+                                tint = colors.inkPeak,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.party_queue_empty_host_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.inkPeak,
+                            textAlign = TextAlign.Center,
                         )
+                        Text(
+                            text = stringResource(R.string.party_queue_empty_host_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
                         SecondaryActionButton(
                             label = stringResource(R.string.party_add_songs),
                             icon = Icons.Rounded.Add,
                             onClick = onAddSongs,
+                            hapticEnabled = hapticEnabled,
                         )
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(bottom = 24.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(
                             items = queue,
@@ -392,6 +459,7 @@ fun PartyQueueSheetContent(
                                 totalCount = queue.size,
                                 isCurrent = index == currentTrackIndex,
                                 isPlaying = isPlaying && index == currentTrackIndex,
+                                hapticEnabled = hapticEnabled,
                                 onSelect = { onSelectTrack(index) },
                                 onMoveUp = { if (index > 0) onMoveTrack(index, index - 1) },
                                 onMoveDown = { if (index < queue.lastIndex) onMoveTrack(index, index + 1) },
@@ -399,9 +467,6 @@ fun PartyQueueSheetContent(
                                 onRemove = { onRemoveTrack(index) },
                                 onSave = { onSaveTrack(index) },
                             )
-                            if (index < queue.lastIndex) {
-                                HairlineDivider()
-                            }
                         }
                     }
                 }
@@ -414,7 +479,7 @@ fun PartyQueueSheetContent(
                     .padding(12.dp),
             ) { data ->
                 Snackbar(
-                    containerColor = colors.bgElevated,
+                    containerColor = colors.toneHighlight,
                     contentColor = colors.inkPeak,
                     actionContentColor = colors.inkPrimary,
                     shape = SoundShareCorners.inset,
@@ -440,6 +505,7 @@ fun PartyQueueSheetContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PartyQueueRow(
     track: PartyTrackUi,
@@ -447,6 +513,7 @@ private fun PartyQueueRow(
     totalCount: Int,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    hapticEnabled: Boolean,
     onSelect: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -460,14 +527,35 @@ private fun PartyQueueRow(
 
     val currentIndexState = rememberUpdatedState(index)
     val totalCountState = rememberUpdatedState(totalCount)
-    var rowHeightPx by remember { mutableStateOf(160f) }
+    val cleanedTrack = remember(track.id, track.title, track.artist, track.album) {
+        TrackMetadataFormatter.format(
+            rawTitle = track.title,
+            rawArtist = track.artist,
+            rawAlbum = track.album,
+        )
+    }
+    var rowHeightPx by remember { mutableFloatStateOf(160f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
+
+    val rowBackground by animateColorAsState(
+        targetValue = when {
+            isDragging || isCurrent -> colors.toneHighlight
+            else -> colors.toneRaised
+        },
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180),
+        label = "queue_row_bg",
+    )
+    val badgeScale by animateFloatAsState(
+        targetValue = if (isCurrent && isPlaying && !reducedMotion) 1.05f else 1f,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 180),
+        label = "queue_badge_scale",
+    )
 
     val dismissState = rememberSwipeToDismissBoxState()
     LaunchedEffect(dismissState.currentValue) {
         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
             onRemove()
             dismissState.snapTo(SwipeToDismissBoxValue.Settled)
         }
@@ -477,17 +565,19 @@ private fun PartyQueueRow(
         state = dismissState,
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
+        modifier = Modifier.clip(SoundShareCorners.inset),
         backgroundContent = {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(colors.bgRecessed)
+                    .background(colors.toneRaised)
+                    .background(colors.ledError.copy(alpha = 0.14f))
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = stringResource(R.string.party_queue_remove, track.title),
+                    contentDescription = stringResource(R.string.party_queue_remove, cleanedTrack.title),
                     tint = colors.ledError,
                     modifier = Modifier.size(22.dp),
                 )
@@ -505,28 +595,28 @@ private fun PartyQueueRow(
                         translationY = dragOffsetY.coerceIn(-rowHeightPx * 0.45f, rowHeightPx * 0.45f)
                     }
                 }
-                .background(
-                    when {
-                        isDragging -> colors.bgElevated
-                        isCurrent -> colors.bgElevated.copy(alpha = 0.72f)
-                        else -> colors.bgSurface
-                    },
-                )
-                .clickable(role = Role.Button, onClick = onSelect)
-                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .background(rowBackground)
+                .clickable(role = Role.Button) {
+                    if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onSelect()
+                }
+                .padding(horizontal = 6.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // Drag handle (vertical drag reorder)
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .width(30.dp)
+                    .heightIn(min = 44.dp)
                     .pointerInput(track.id) {
                         detectVerticalDragGestures(
                             onDragStart = {
                                 isDragging = true
                                 dragOffsetY = 0f
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                if (hapticEnabled) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                }
                             },
                             onDragEnd = {
                                 isDragging = false
@@ -545,11 +635,15 @@ private fun PartyQueueRow(
                                 if (dragOffsetY > step * 0.65f && idx < max) {
                                     onDragSwap(idx, idx + 1)
                                     dragOffsetY -= step
-                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    if (hapticEnabled) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    }
                                 } else if (dragOffsetY < -step * 0.65f && idx > 0) {
                                     onDragSwap(idx, idx - 1)
                                     dragOffsetY += step
-                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    if (hapticEnabled) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    }
                                 }
                             },
                         )
@@ -564,18 +658,36 @@ private fun PartyQueueRow(
                 )
             }
 
-            // Artwork placeholder
+            // Artwork / playing state badge
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
+                    .graphicsLayer {
+                        scaleX = badgeScale
+                        scaleY = badgeScale
+                    }
                     .clip(SoundShareCorners.inset)
-                    .background(colors.bgRecessed),
+                    .background(
+                        when {
+                            isCurrent && isPlaying -> colors.inkPrimary
+                            isCurrent -> colors.toneBase
+                            else -> colors.toneHighlight
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MusicNote,
+                    imageVector = when {
+                        isCurrent && isPlaying -> Icons.Rounded.GraphicEq
+                        isCurrent -> Icons.Rounded.Pause
+                        else -> Icons.Rounded.MusicNote
+                    },
                     contentDescription = null,
-                    tint = if (isCurrent) colors.inkPeak else colors.inkMuted,
+                    tint = when {
+                        isCurrent && isPlaying -> colors.onPrimaryFill
+                        isCurrent -> colors.inkPeak
+                        else -> colors.inkMuted
+                    },
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -586,7 +698,7 @@ private fun PartyQueueRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = track.title,
+                    text = cleanedTrack.title,
                     style = MaterialTheme.typography.labelLarge,
                     color = if (isCurrent) colors.inkPeak else colors.inkPrimary,
                     maxLines = 1,
@@ -602,45 +714,52 @@ private fun PartyQueueRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    val statusLed = when {
-                        isCurrent && isPlaying -> LedStatus.LIVE
-                        isCurrent -> LedStatus.IDLE
-                        track.ready -> LedStatus.LIVE
-                        else -> LedStatus.WARNING
-                    }
                     val statusLabel = when {
                         isCurrent -> stringResource(R.string.party_queue_status_playing)
                         track.ready -> stringResource(R.string.party_queue_status_ready)
                         else -> stringResource(R.string.party_queue_status_copying)
                     }
-                    LedIndicatorDot(status = statusLed)
                     Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (isCurrent) colors.inkPeak else colors.inkSecondary,
+                        color = when {
+                            isCurrent -> colors.inkPeak
+                            track.ready -> colors.inkSecondary
+                            else -> colors.ledWarning
+                        },
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
-                    Text(
-                        text = track.durationText,
-                        style = SoundShareThemeTokens.tabular.statSm,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                    )
+                    if (track.durationText.isNotBlank()) {
+                        Text(
+                            text = track.durationText,
+                            style = SoundShareThemeTokens.tabular.statSm,
+                            color = colors.inkSecondary,
+                            maxLines = 1,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                    }
                 }
             }
 
             // Accessible Up/Down reorder + Save controls
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (track.canSave && track.ready) {
-                    val saveCd = stringResource(R.string.party_queue_save_track, track.title)
+                    val saveCd = stringResource(R.string.party_queue_save_track, cleanedTrack.title)
                     IconButton(
-                        onClick = onSave,
+                        onClick = {
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            }
+                            onSave()
+                        },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .semantics { contentDescription = saveCd },
                     ) {
                         Icon(
@@ -653,25 +772,35 @@ private fun PartyQueueRow(
                 }
                 if (totalCount > 1) {
                     IconButton(
-                        onClick = onMoveUp,
+                        onClick = {
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                            onMoveUp()
+                        },
                         enabled = index > 0,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(34.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowUp,
-                            contentDescription = stringResource(R.string.party_queue_move_up, track.title),
+                            contentDescription = stringResource(R.string.party_queue_move_up, cleanedTrack.title),
                             tint = if (index > 0) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.4f),
                             modifier = Modifier.size(20.dp),
                         )
                     }
                     IconButton(
-                        onClick = onMoveDown,
+                        onClick = {
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                            onMoveDown()
+                        },
                         enabled = index < totalCount - 1,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(34.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.party_queue_move_down, track.title),
+                            contentDescription = stringResource(R.string.party_queue_move_down, cleanedTrack.title),
                             tint = if (index < totalCount - 1) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.4f),
                             modifier = Modifier.size(20.dp),
                         )
@@ -683,13 +812,16 @@ private fun PartyQueueRow(
 }
 
 private fun buildTrackSubtitle(track: PartyTrackUi): String {
-    val cleanArtist = track.artist.takeIf {
-        it.isNotBlank() && !it.equals("Unknown Artist", ignoreCase = true)
+    val cleaned = TrackMetadataFormatter.format(
+        rawTitle = track.title,
+        rawArtist = track.artist,
+        rawAlbum = track.album,
+    )
+    val cleanArtist = cleaned.artist.takeIf { it.isNotBlank() }
+    val cleanAlbum = TrackMetadataFormatter.sanitizeAlbum(track.album).takeIf {
+        it.isNotBlank() && !it.equals(cleanArtist, ignoreCase = true)
     }
-    return listOfNotNull(
-        cleanArtist,
-        track.formatDesc.takeIf { it.isNotBlank() },
-    ).joinToString(" · ")
+    return listOfNotNull(cleanArtist, cleanAlbum).joinToString(" · ")
 }
 
 @Preview(showBackground = true)

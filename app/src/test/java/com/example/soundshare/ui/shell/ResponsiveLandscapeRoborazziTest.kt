@@ -15,7 +15,9 @@ import com.example.soundshare.surround.SurroundUi
 import com.example.soundshare.ui.home.HomeScreen
 import com.example.soundshare.ui.party.FullScreenGlassLyricsContent
 import com.example.soundshare.ui.party.PartyScreen
+import com.example.soundshare.ui.player.SharedMusicPlayerScreen
 import com.example.soundshare.ui.state.ActiveMode
+import com.example.soundshare.ui.state.GlobalMediaBarModel
 import com.example.soundshare.ui.state.HomeUiState
 import com.example.soundshare.ui.state.LedStatus
 import com.example.soundshare.ui.state.NearbyHostItem
@@ -193,6 +195,48 @@ class ResponsiveLandscapeRoborazziTest {
                 onNext = {},
                 onSeek = {},
                 onDismiss = {},
+            )
+        }
+    }
+
+    @Test
+    fun sharedPlayer_landscape_darkRight() {
+        captureLandscape("landscape_shared_player_dark_right.png", leftHanded = false) {
+            SharedMusicPlayerScreen(
+                player = GlobalMediaBarModel(
+                    trackId = "1",
+                    title = "Singularity",
+                    subtitle = "Jon Hopkins · Singularity",
+                    artist = "Jon Hopkins",
+                    album = "Singularity",
+                    isPlaying = true,
+                    positionMs = 134_000,
+                    durationMs = 389_000,
+                    albumArt = sampleArt(),
+                    isHost = true,
+                    lyrics = PartyLyricsUi(
+                        visible = true,
+                        isSynced = true,
+                        source = "lrclib.net",
+                        lines = listOf(
+                            "Instrumental intro",
+                            "Sub-bass pulse builds",
+                            "Main arpeggio enters",
+                            "Harmonic shimmer widens",
+                        ),
+                        activeLineIndex = 1,
+                        activeLineText = "Sub-bass pulse builds",
+                    ),
+                ),
+                onCollapse = {},
+                onPlayPause = {},
+                onPrev = {},
+                onNext = {},
+                onSeek = {},
+                onToggleMute = {},
+                onVolumeChange = {},
+                onResync = {},
+                onLeaveSession = {},
             )
         }
     }

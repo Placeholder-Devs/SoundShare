@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Main Binaural Spatial Screen -->
+    <string name="binaural_screen_title">Spatial</string>
+    <string name="binaural_home_tile_title">Spatial Audio</string>
+    <string name="binaural_home_tile_subtitle">7.1 &amp; Atmos on headphones</string>
+    <string name="binaural_cd_open_3d_room">Open 3D Room</string>
+    <string name="binaural_cd_open_settings">Spatial settings</string>
+
+    <!-- Engine & Headphone Advisories -->
+    <string name="binaural_engine_unavailable_title">Spatial audio engine is not included in this build</string>
+    <string name="binaural_engine_unavailable_detail">This debug variant was built without native Rust DSP libraries. UI controls remain inspectable.</string>
+    <string name="binaural_headphone_advisory_title">Connect wired or Bluetooth headphones</string>
+    <string name="binaural_headphone_advisory_detail">Binaural HRTF cues require isolated left and right ear playback. Phone speakers collapse crossfeed and spatial depth.</string>
+    <string name="binaural_headphone_recheck">Re-check</string>
+
+    <!-- 2D Spatial Room Card -->
+    <string name="binaural_room_title">Spatial Room</string>
+    <string name="binaural_open_3d_room">Open 3D Room</string>
+    <string name="binaural_room_front">Front</string>
+    <string name="binaural_room_rear">Rear</string>
+    <string name="binaural_room_listener">Listener</string>
+    <string name="binaural_room_speaker_cd">%1$s speaker</string>
+    <string name="binaural_room_object_cd">Active spatial sound object</string>
+    <string name="binaural_status_atmos_oamd">Atmos OAMD · %1$d objects</string>
+    <string name="binaural_status_atmos_cd">Atmos OAMD status. Tap to open Spatial Settings.</string>
+    <string name="binaural_status_decoder_fmt">Decoder: %1$s</string>
+    <string name="binaural_status_decoder_cd">Active decoder %1$s. Tap to open Spatial Settings.</string>
+    <string name="binaural_status_moving_object">Moving Object</string>
+    <string name="binaural_status_spatial_est">Spatial Estimate</string>
+    <string name="binaural_reset_solo_mute">Reset M/S</string>
+
+    <!-- Quick Spatial Control Strip -->
+    <string name="binaural_presets_label">HRIR Profile</string>
+    <string name="binaural_presets_empty">Loading profiles…</string>
+    <string name="binaural_preset_atmos_short">Dolby Atmos</string>
+    <string name="binaural_preset_dts_short">DTS Spacious Earbuds</string>
+    <string name="binaural_preset_oal_short">OpenAL Soft</string>
+    <string name="binaural_wet_dry_wet">Wet · Spatial</string>
+    <string name="binaural_wet_dry_dry">Dry · Bypass</string>
+    <string name="binaural_wet_dry_cd">Toggle instant Wet and Dry comparison</string>
+    <string name="binaural_mute_bed_label">Mute Bed</string>
+    <string name="binaural_mute_bed_active">Bed Muted</string>
+    <string name="binaural_mute_bed_atmos_only">Atmos only</string>
+    <string name="binaural_mute_bed_cd">Mute static 7.1 bed channels to solo moving Atmos objects</string>
+    <string name="binaural_pick_song_cta">Pick Audio / Atmos Song</string>
+    <string name="binaural_loading_song">Loading audio…</string>
+
+    <!-- Spatial Settings Sheet -->
+    <string name="binaural_settings_title">Spatial Settings</string>
+    <string name="binaural_settings_done">Done</string>
+
+    <!-- 7.1 Channel Mixer -->
+    <string name="binaural_mixer_title">7.1 Channel Mixer</string>
+    <string name="binaural_mixer_summary_flat">Flat</string>
+    <string name="binaural_mixer_summary_solo_fmt">Solo %1$s</string>
+    <string name="binaural_mixer_summary_muted_fmt">%1$d muted</string>
+    <string name="binaural_mixer_preset_flat">Flat</string>
+    <string name="binaural_mixer_preset_surrounds_plus6">Surrounds +6</string>
+    <string name="binaural_mixer_preset_fronts">Fronts</string>
+    <string name="binaural_mixer_preset_rears">Rears</string>
+    <string name="binaural_mixer_preset_unmute_all">Unmute All</string>
+    <string name="binaural_mixer_mute_short">M</string>
+    <string name="binaural_mixer_solo_short">S</string>
+    <string name="binaural_mixer_gain_cd">%1$s channel gain</string>
+    <string name="binaural_mixer_mute_cd">Mute %1$s</string>
+    <string name="binaural_mixer_solo_cd">Solo %1$s</string>
+    <string name="binaural_mixer_ping_cd">Ping %1$s</string>
+    <string name="binaural_db_value_fmt">%1$+.1f dB</string>
+
+    <!-- Audio & Mapping -->
+    <string name="binaural_audio_mapping_title">Audio &amp; Mapping</string>
+    <string name="binaural_spatial_mode_label">Spatial Mode</string>
+    <string name="binaural_mode_bypass">Bypass</string>
+    <string name="binaural_mode_virtual_stereo">Virtual 2.0</string>
+    <string name="binaural_mode_upmix_71">Upmix 7.1</string>
+    <string name="binaural_mode_native_71">Native 7.1</string>
+    <string name="binaural_headroom_label">Headroom</string>
+    <string name="binaural_lfe_trim_label">LFE Trim</string>
+    <string name="binaural_mapping_51_label">5.1 Surround Mapping</string>
+    <string name="binaural_mapping_spread">Spread</string>
+    <string name="binaural_mapping_side">Side</string>
+    <string name="binaural_mapping_back">Back</string>
+    <string name="binaural_atmos_decoder_label">Atmos Decoder</string>
+    <string name="binaural_atmos_decoder_phone_dolby">Phone Dolby</string>
+    <string name="binaural_atmos_decoder_open_joc">OpenJOC</string>
+    <string name="binaural_atmos_decoder_desc_phone_dolby">Uses device Dolby decoder first, with automatic fallback</string>
+    <string name="binaural_atmos_decoder_desc_open_joc">Uses built-in OpenJOC 7.1 decoder directly</string>
+    <string name="binaural_atmos_decoder_active_fmt">Active: %1$s</string>
+    <string name="binaural_atmos_decoder_active_idle">Idle</string>
+    <string name="binaural_audio_tracks_label">Audio Track</string>
+    <string name="binaural_track_item_fmt">#%1$d · %2$s · %3$s</string>
+    <string name="binaural_loop_label">Loop playback</string>
+    <string name="binaural_clear_song">Clear Loaded Audio</string>
+
+    <!-- HRIR Profiles & Upload -->
+    <string name="binaural_hrir_library_title">HRIR Profiles</string>
+    <string name="binaural_import_hrir_wav">Import HRIR WAV</string>
+    <string name="binaural_preset_bundled">Bundled</string>
+    <string name="binaural_preset_custom">Custom</string>
+    <string name="binaural_preset_meta_fmt">%1$s · %2$d Hz · %3$d taps</string>
+    <string name="binaural_layout_14ch">14-ch 7.1</string>
+    <string name="binaural_layout_7ch">7-ch Symmetric</string>
+    <string name="binaural_layout_2ch">2-ch Stereo</string>
+    <string name="binaural_delete_preset_cd">Delete custom HRIR preset %1$s</string>
+    <string name="binaural_self_check_title">HRIR Self-Check</string>
+    <string name="binaural_self_check_pass">Pass</string>
+    <string name="binaural_self_check_warn">Warn</string>
+    <string name="binaural_self_check_pending">Pending</string>
+    <string name="binaural_self_check_rerun">Re-run</string>
+    <string name="binaural_check_fl_l">FL ILD %1$+.1f dB</string>
+    <string name="binaural_check_fr_r">FR ILD %1$+.1f dB</string>
+    <string name="binaural_check_front_rear">Front/Rear %1$.1f dB</string>
+    <string name="binaural_check_center_fmt">FC Δ %1$.1f dB</string>
+
+    <!-- Test & Calibration Signals -->
+    <string name="binaural_test_signals_title">Test &amp; Calibration Signals</string>
+    <string name="binaural_pattern_walk">7.1 Walk</string>
+    <string name="binaural_pattern_orbit">360° Orbit</string>
+    <string name="binaural_pattern_stereo">Stereo Pad</string>
+    <string name="binaural_pattern_ping">Tap-to-Ping</string>
+    <string name="binaural_pattern_moving_object">Moving Object</string>
+    <string name="binaural_tap_mode_label">Speaker Tap Mode</string>
+    <string name="binaural_tap_mode_ping">Tap: Ping</string>
+    <string name="binaural_tap_mode_solo_mute">Tap: Solo/Mute</string>
+    <string name="binaural_trajectory_label">Trajectory</string>
+    <string name="binaural_trajectory_drag">Manual Drag</string>
+    <string name="binaural_trajectory_orbit">360° Orbit</string>
+    <string name="binaural_trajectory_figure_8">Figure-8</string>
+    <string name="binaural_trajectory_front_back">Front↔Back</string>
+    <string name="binaural_trajectory_diagonal">Diagonal</string>
+    <string name="binaural_object_speed_label">Object Speed</string>
+    <string name="binaural_object_speed_fmt">%1$.2f× Hz</string>
+    <string name="binaural_object_tone_label">Object Tone</string>
+    <string name="binaural_object_tone_pink">Pink Noise</string>
+    <string name="binaural_object_tone_click">Pulse</string>
+    <string name="binaural_object_tone_synth">Synth</string>
+    <string name="binaural_test_play">Start Test Signal</string>
+    <string name="binaural_test_stop">Stop Test Signal</string>
+
+    <!-- 3D Room & Engine Info -->
+    <string name="binaural_room_engine_title">3D Room &amp; Engine Info</string>
+    <string name="binaural_camera_preset_label">Default Camera Preset</string>
+    <string name="binaural_cam_theater">Theater</string>
+    <string name="binaural_cam_top">Top</string>
+    <string name="binaural_cam_side">Side</string>
+    <string name="binaural_cam_hero">Hero</string>
+    <string name="binaural_hud_trails_toggle">Motion Comet Trails</string>
+    <string name="binaural_hud_labels_toggle">Speaker Label Overlays</string>
+    <string name="binaural_hud_stems_toggle">Object Height Stems</string>
+    <string name="binaural_room_view_label">Room Tracking View</string>
+    <string name="binaural_view_multi_object">Objects</string>
+    <string name="binaural_view_surround_focus">Surround</string>
+    <string name="binaural_view_centroid">Centroid</string>
+    <string name="binaural_view_manual_drag">Manual Drag</string>
+    <string name="binaural_telemetry_lr_label">L / R Output</string>
+    <string name="binaural_telemetry_lr_fmt">%1$.1f / %2$.1f dBFS</string>
+    <string name="binaural_telemetry_ild_label">Ear ILD</string>
+    <string name="binaural_telemetry_ild_fmt">%1$+.1f dB</string>
+    <string name="binaural_telemetry_channels_label">Active Channels</string>
+    <string name="binaural_telemetry_channels_fmt">%1$d ch</string>
+    <string name="binaural_telemetry_latency_label">Latency / Underruns</string>
+    <string name="binaural_telemetry_latency_fmt">%1$.1f ms · %2$d</string>
+    <string name="binaural_telemetry_codec_label">Source / Decoder</string>
+    <string name="binaural_telemetry_codec_none">Built-in test generator</string>
+
+    <!-- Full-Screen 3D Room Overlay -->
+    <string name="binaural_3d_preset_fallback">HRIR</string>
+    <string name="binaural_3d_preset_cycle_cd">Cycle active HRIR preset</string>
+    <string name="binaural_3d_wet_label">Wet</string>
+    <string name="binaural_3d_dry_label">Dry</string>
+    <string name="binaural_3d_mute_bed">Mute Bed</string>
+    <string name="binaural_3d_hud_btn">HUD</string>
+    <string name="binaural_3d_hud_cd">Toggle HUD and camera settings</string>
+    <string name="binaural_3d_exit">Exit</string>
+    <string name="binaural_3d_exit_cd">Exit 3D Room</string>
+    <string name="binaural_3d_steer_short">Steer</string>
+    <string name="binaural_3d_orbit_short">Orbit</string>
+    <string name="binaural_3d_mode_toggle_cd">Toggle between camera orbit and object steering</string>
+    <string name="binaural_3d_camera_section">Camera</string>
+    <string name="binaural_3d_reset_view">Reset View</string>
+    <string name="binaural_3d_hud_section">Room Overlays</string>
+    <string name="binaural_3d_headroom_cd">Toggle headroom and output controls</string>
+    <string name="binaural_3d_headroom_fmt">%1$+.0f dB</string>
+    <string name="binaural_3d_play_cd">Play</string>
+    <string name="binaural_3d_pause_cd">Pause</string>
+    <string name="binaural_3d_stop_label">Stop</string>
+    <string name="binaural_3d_seek_cd">Seek playback position</string>
+    <string name="binaural_3d_time_fmt">%1$d:%2$02d</string>
+    <string name="binaural_3d_time_unknown">--:--</string>
+    <string name="binaural_3d_untitled_song">Spatial Audio</string>
+</resources>

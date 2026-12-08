@@ -937,6 +937,7 @@ public class MainActivity extends AppCompatActivity
         if (!"Duplex".equals(self) && isDuplexActive.get()) return "Duplex";
         if (!"File Share".equals(self) && isFileShareActive.get()) return "File Share";
         if (!"Surround".equals(self) && com.example.soundshare.surround.SurroundService.isActive()) return "Surround";
+        if (!"Spatial".equals(self) && com.example.soundshare.binaural.BinauralService.isActive()) return "Spatial";
         return null;
     }
 

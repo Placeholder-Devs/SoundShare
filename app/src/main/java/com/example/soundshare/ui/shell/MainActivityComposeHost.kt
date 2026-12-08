@@ -23,10 +23,14 @@ import com.example.soundshare.LyricsHelper
 import com.example.soundshare.MainActivity
 import com.example.soundshare.R
 import com.example.soundshare.SettingsFragment
+import com.example.soundshare.binaural.BinauralController
+import com.example.soundshare.binaural.BinauralService
 import com.example.soundshare.fileshare.FsProtocol
 import com.example.soundshare.surround.SurroundProtocol
 import com.example.soundshare.surround.SurroundService
 import com.example.soundshare.surround.SurroundUi
+import com.example.soundshare.ui.binaural.BinauralScreen
+import com.example.soundshare.ui.binaural.BinauralUiCallbacks
 import com.example.soundshare.ui.direct.DirectBridge
 import com.example.soundshare.ui.direct.DirectChatMode
 import com.example.soundshare.ui.direct.DirectDuplexScreen
@@ -171,6 +175,7 @@ class MainActivityComposeHost(
 
     val surroundBridge = ServiceSurroundBridge(appContext)
     val surroundViewModel = SurroundViewModel(surroundBridge)
+    val binauralController = BinauralController(appContext)
 
     private val _activeSession = MutableStateFlow<SessionBarModel?>(null)
     private val _partyState = MutableStateFlow<PartyUiState>(
@@ -311,6 +316,12 @@ class MainActivityComposeHost(
             } else {
                 surroundViewModel.startSession()
             }
+            recomputeActiveSession()
+        }
+
+        override fun openBinaural() {
+            binauralController.initialize()
+            binauralController.refreshHeadphoneState()
             recomputeActiveSession()
         }
 
@@ -713,6 +724,13 @@ class MainActivityComposeHost(
                 resolveStopWaitersIfIdle()
             }
         }
+
+        scope.launch {
+            binauralController.uiState.collect {
+                recomputeActiveSession()
+                resolveStopWaitersIfIdle()
+            }
+        }
     }
 
     fun setSettingsChangedListener(listener: SettingsFragment.OnSettingsChangedListener?) {
@@ -724,6 +742,7 @@ class MainActivityComposeHost(
         fileShareBridge.setAttached(false)
         fileShareBridge.setPartyStateSink(null)
         surroundBridge.unbind()
+        binauralController.release()
         settingsRepository.release()
         SettingsFragment.setOnSettingsChangedListener(null)
         scope.cancel()
@@ -740,6 +759,10 @@ class MainActivityComposeHost(
         when (tab) {
             "party" -> shellViewModel.navigateTo(AppDestination.PARTY)
             "surround" -> shellViewModel.navigateTo(AppDestination.SURROUND)
+            "spatial", "binaural" -> {
+                binauralController.initialize()
+                shellViewModel.navigateTo(AppDestination.BINAURAL)
+            }
             "settings" -> shellViewModel.navigateTo(AppDestination.SETTINGS)
             "direct", "stream" -> {
                 val dest = when {
@@ -767,6 +790,7 @@ class MainActivityComposeHost(
         val partyArt by partyViewModel.albumArt.collectAsStateWithLifecycle()
         val partyArtError by partyViewModel.albumArtError.collectAsStateWithLifecycle()
         val surroundState by surroundViewModel.uiState.collectAsStateWithLifecycle()
+        val binauralState by binauralController.uiState.collectAsStateWithLifecycle()
         val receiverMuted by _receiverMuted.collectAsStateWithLifecycle()
         val receiverVolume by _receiverVolume.collectAsStateWithLifecycle()
         val partyUndoTrack by partyViewModel.undoCandidate.collectAsStateWithLifecycle()
@@ -780,6 +804,7 @@ class MainActivityComposeHost(
             receiveState,
             duplexState,
             surroundState,
+            binauralState,
             receiverMuted,
             receiverVolume,
         ) {
@@ -1043,6 +1068,48 @@ class MainActivityComposeHost(
                         null
                     }
                 }
+                binauralState.isFileSourceActive &&
+                    (binauralState.loadedSong != null || binauralState.sharedMedia.title.isNotBlank()) &&
+                    (binauralState.isPlaying || binauralState.isPaused || BinauralService.isActive() || binauralState.durationMs > 0L) -> {
+                    val song = binauralState.loadedSong
+                    val media = binauralState.sharedMedia
+                    val title = media.title.ifBlank { song?.title ?: appContext.getString(R.string.binaural_screen_title) }
+                    val subtitle = media.subtitle.ifBlank {
+                        listOfNotNull(
+                            media.artist.takeIf { it.isNotBlank() },
+                            media.album.takeIf { it.isNotBlank() && !it.equals(media.artist, ignoreCase = true) },
+                        ).joinToString(" · ")
+                    }
+                    GlobalMediaBarModel(
+                        trackId = media.trackId.ifBlank { song?.uriString ?: "binaural-$title" },
+                        title = title,
+                        subtitle = subtitle,
+                        isPlaying = binauralState.isPlaying,
+                        positionMs = binauralState.positionMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                        durationMs = binauralState.durationMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                        albumArt = media.albumArt,
+                        isAlbumArtError = media.isAlbumArtError,
+                        hasNext = false,
+                        isHost = true,
+                        isSynced = true,
+                        isMuted = false,
+                        mode = ActiveMode.BINAURAL,
+                        artist = media.artist,
+                        album = media.album,
+                        canPlayPause = true,
+                        canPrev = false,
+                        canNext = false,
+                        canSeek = binauralState.durationMs > 0L,
+                        channelBadge = if (binauralState.isAtmosStream) "Atmos" else "7.1",
+                        lyrics = media.lyrics,
+                        connectedCount = 0,
+                        activeSessionSummary = binauralState.activePresetName.ifBlank {
+                            appContext.getString(R.string.binaural_screen_title)
+                        },
+                        hasQueue = false,
+                        isLiveStream = false,
+                    )
+                }
                 else -> null
             }
         }
@@ -1062,6 +1129,7 @@ class MainActivityComposeHost(
                     when (globalMediaBar?.mode) {
                         ActiveMode.PARTY -> partyViewModel.playPause()
                         ActiveMode.SURROUND -> surroundViewModel.toggleHostPause()
+                        ActiveMode.BINAURAL -> binauralController.togglePlayPause()
                         ActiveMode.DIRECT_SEND -> directViewModel.toggleSendPlayPause()
                         ActiveMode.DIRECT_RECEIVE -> directViewModel.toggleReceivePlayPause()
                         ActiveMode.DIRECT_DUPLEX -> directViewModel.toggleDuplexPlayPause()
@@ -1086,8 +1154,10 @@ class MainActivityComposeHost(
                     }
                 },
                 onMediaSeek = { pos ->
-                    if (globalMediaBar?.mode == ActiveMode.PARTY) {
-                        partyViewModel.seek(pos)
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.seek(pos)
+                        ActiveMode.BINAURAL -> binauralController.seekToMs(pos.toLong())
+                        else -> Unit
                     }
                 },
                 onMediaToggleMute = { partyViewModel.toggleMute() },
@@ -1101,6 +1171,7 @@ class MainActivityComposeHost(
                     when (globalMediaBar?.mode) {
                         ActiveMode.PARTY -> partyViewModel.stopParty()
                         ActiveMode.SURROUND -> surroundViewModel.stopSession()
+                        ActiveMode.BINAURAL -> binauralController.stopPlayback()
                         ActiveMode.DIRECT_SEND -> directViewModel.stopCasting()
                         ActiveMode.DIRECT_RECEIVE -> directViewModel.stopReceiving()
                         ActiveMode.DIRECT_DUPLEX -> directViewModel.stopDuplex()
@@ -1108,8 +1179,10 @@ class MainActivityComposeHost(
                     }
                 },
                 onMediaEnableOnlineLyrics = {
-                    if (globalMediaBar?.mode == ActiveMode.PARTY) {
-                        partyViewModel.enableOnlineLyricsAndRetry()
+                    when (globalMediaBar?.mode) {
+                        ActiveMode.PARTY -> partyViewModel.enableOnlineLyricsAndRetry()
+                        ActiveMode.BINAURAL -> binauralController.retryOnlineLyrics()
+                        else -> Unit
                     }
                 },
                 onMediaSaveTrack = if (globalMediaBar?.mode == ActiveMode.PARTY && globalMediaBar.canSave) {
@@ -1149,6 +1222,85 @@ class MainActivityComposeHost(
                         viewModel = surroundViewModel,
                         onBack = onBack,
                         hapticEnabled = hapticEnabled,
+                    )
+                },
+                binauralContent = { onBack ->
+                    val binauralCallbacks = remember(binauralController, onBack) {
+                        BinauralUiCallbacks(
+                            onBack = onBack,
+                            onOpen3DRoom = binauralController::open3DRoom,
+                            onClose3DRoom = binauralController::close3DRoom,
+                            onOpenSettings = binauralController::openSettings,
+                            onCloseSettings = binauralController::closeSettings,
+                            onRefreshHeadphoneStatus = binauralController::refreshHeadphoneState,
+                            onDismissError = binauralController::clearError,
+                            onSelectPreset = binauralController::selectPreset,
+                            onCyclePreset = binauralController::cyclePreset,
+                            onToggleDryWet = binauralController::toggleWetDry,
+                            onToggleMuteBed = binauralController::toggleMuteBed,
+                            onPickAudioFile = { uri, name -> binauralController.openSongUri(uri, name) },
+                            onClearAudioFile = binauralController::clearLocalAudio,
+                            onSpeakerTap = binauralController::onSpeakerTap,
+                            onSpeakerLongPress = binauralController::onSpeakerLongPress,
+                            onResetSoloMute = binauralController::resetSoloMute,
+                            onManualObjectPositionChange = binauralController::setManualObjectPosition,
+                            onChannelGainChange = binauralController::setChannelGainDb,
+                            onToggleSpeakerMute = binauralController::toggleSpeakerMute,
+                            onToggleSpeakerSolo = binauralController::toggleSpeakerSolo,
+                            onTriggerSpeakerPing = binauralController::triggerPing,
+                            onApplyMixerPreset = binauralController::applyMixerPreset,
+                            onSelectSpatialMode = binauralController::setSpatialMode,
+                            onHeadroomChange = binauralController::setHeadroomDb,
+                            onLfeGainChange = binauralController::setLfeGainDb,
+                            onSetSurround51Mapping = binauralController::setSurround51Mapping,
+                            onSelectAtmosDecoderPreference = binauralController::setAtmosDecoderPreference,
+                            onSelectAudioTrack = binauralController::selectAudioTrack,
+                            onToggleLooping = binauralController::toggleLooping,
+                            onImportHrirWav = { uri, name -> binauralController.importHrirWav(uri, name) },
+                            onDeletePreset = binauralController::deleteCustomPreset,
+                            onRunSelfCheck = {
+                                binauralController.uiState.value.selectedPresetId?.let {
+                                    binauralController.selectPreset(it)
+                                }
+                            },
+                            onSelectPattern = binauralController::selectTestPattern,
+                            onSelectObjectTrajectory = { traj ->
+                                val s = binauralController.uiState.value
+                                binauralController.setMovingObjectConfig(
+                                    traj,
+                                    s.movingObjectSpeed,
+                                    s.movingObjectToneIndex,
+                                )
+                            },
+                            onObjectSpeedChange = { speed ->
+                                val s = binauralController.uiState.value
+                                binauralController.setMovingObjectConfig(
+                                    s.movingObjectTrajectory,
+                                    speed,
+                                    s.movingObjectToneIndex,
+                                )
+                            },
+                            onSelectObjectTone = { tone ->
+                                val s = binauralController.uiState.value
+                                binauralController.setMovingObjectConfig(
+                                    s.movingObjectTrajectory,
+                                    s.movingObjectSpeed,
+                                    tone,
+                                )
+                            },
+                            onToggleTapMode = binauralController::toggleTapMode,
+                            onTogglePlayStop = binauralController::togglePlayStop,
+                            onTogglePlayPause = binauralController::togglePlayPause,
+                            onSeekToMs = binauralController::seekToMs,
+                            onSelectRoomViewMode = binauralController::setRoomViewMode,
+                            onSelectCameraPreset = binauralController::setRoom3DCameraPreset,
+                            onResetCamera = binauralController::resetRoom3DCamera,
+                            onUpdateHudOptions = binauralController::updateRoom3DHudOptions,
+                        )
+                    }
+                    BinauralScreen(
+                        state = binauralState,
+                        callbacks = binauralCallbacks,
                     )
                 },
                 directSendContent = { onBack ->
@@ -2344,7 +2496,9 @@ class MainActivityComposeHost(
             actions.isStreamActive() ||
             actions.isReceiveActive() ||
             actions.isDuplexActive() ||
-            SurroundService.isActive()
+            SurroundService.isActive() ||
+            BinauralService.isActive() ||
+            binauralController.uiState.value.let { it.isPlaying || it.isFileSourceActive }
 
     private fun stopAllActiveModes() {
         if (actions.isFileShareActive()) actions.stopFileShare()
@@ -2352,6 +2506,11 @@ class MainActivityComposeHost(
         if (actions.isReceiveActive()) actions.stopReceiving()
         if (actions.isDuplexActive()) actions.stopDuplex()
         if (SurroundService.isActive()) surroundViewModel.stopSession()
+        if (BinauralService.isActive() ||
+            binauralController.uiState.value.let { it.isPlaying || it.isFileSourceActive }
+        ) {
+            binauralController.stopPlayback()
+        }
         recomputeActiveSession()
         resolveStopWaitersIfIdle()
     }
@@ -2438,6 +2597,21 @@ class MainActivityComposeHost(
                     ),
                     ledStatus = if (connected) LedStatus.LIVE else LedStatus.CONNECTING,
                     connectedCount = if (connected) 1 else 0,
+                )
+            }
+            BinauralService.isActive() || binauralController.uiState.value.isPlaying -> {
+                val bin = binauralController.uiState.value
+                val trackLabel = bin.sharedMedia.title.ifBlank {
+                    bin.loadedSong?.title ?: bin.activePresetName
+                }.ifBlank {
+                    appContext.getString(R.string.binaural_screen_title)
+                }
+                SessionBarModel(
+                    mode = ActiveMode.BINAURAL,
+                    title = appContext.getString(R.string.binaural_screen_title),
+                    statusLine = trackLabel,
+                    ledStatus = if (bin.isPlaying) LedStatus.LIVE else LedStatus.IDLE,
+                    connectedCount = 0,
                 )
             }
             else -> null

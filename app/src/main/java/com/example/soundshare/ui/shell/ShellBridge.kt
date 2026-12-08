@@ -40,6 +40,7 @@ interface ShellBridge {
 
     fun startSurroundHost()
     fun joinSurround(hostIp: String, code6: String)
+    fun openBinaural() {}
 
     fun startDirectSend()
     fun joinDirectReceive(hostIp: String)
@@ -81,6 +82,7 @@ open class NoOpShellBridge(
 fun modeDisplayNameRes(mode: ActiveMode): Int = when (mode) {
     ActiveMode.PARTY -> R.string.mode_party
     ActiveMode.SURROUND -> R.string.mode_surround
+    ActiveMode.BINAURAL -> R.string.binaural_screen_title
     ActiveMode.DIRECT_SEND -> R.string.mode_direct_send
     ActiveMode.DIRECT_RECEIVE -> R.string.mode_direct_receive
     ActiveMode.DIRECT_DUPLEX -> R.string.mode_direct_duplex
@@ -90,6 +92,7 @@ fun modeDisplayNameRes(mode: ActiveMode): Int = when (mode) {
 fun modeIcon(mode: ActiveMode): ImageVector = when (mode) {
     ActiveMode.PARTY -> Icons.Rounded.MusicNote
     ActiveMode.SURROUND -> Icons.Rounded.SurroundSound
+    ActiveMode.BINAURAL -> Icons.Rounded.Headphones
     ActiveMode.DIRECT_SEND -> Icons.Rounded.Cast
     ActiveMode.DIRECT_RECEIVE -> Icons.Rounded.Headphones
     ActiveMode.DIRECT_DUPLEX -> Icons.Rounded.SwapHoriz
@@ -99,6 +102,7 @@ fun modeIcon(mode: ActiveMode): ImageVector = when (mode) {
 fun ActiveMode.toDestination(): AppDestination = when (this) {
     ActiveMode.PARTY -> AppDestination.PARTY
     ActiveMode.SURROUND -> AppDestination.SURROUND
+    ActiveMode.BINAURAL -> AppDestination.BINAURAL
     ActiveMode.DIRECT_SEND -> AppDestination.DIRECT_SEND
     ActiveMode.DIRECT_RECEIVE -> AppDestination.DIRECT_RECEIVE
     ActiveMode.DIRECT_DUPLEX -> AppDestination.DIRECT_DUPLEX

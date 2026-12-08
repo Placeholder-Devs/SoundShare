@@ -73,6 +73,10 @@
         <service android:name=".surround.SurroundService" android:exported="false"
                  android:foregroundServiceType="mediaPlayback|mediaProjection" />
 
+        <!-- Spatial 7.1 / Atmos Binaural playback -->
+        <service android:name=".binaural.BinauralService" android:exported="false"
+                 android:foregroundServiceType="mediaPlayback" />
+
         <service
             android:name=".MediaMetadataHelper$NLService"
             android:label="SoundShare Media Access"

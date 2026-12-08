@@ -733,6 +733,7 @@ private fun AboutSection(
 private fun modeIconFor(mode: ActiveMode): ImageVector = when (mode) {
     ActiveMode.PARTY -> Icons.Rounded.QueueMusic
     ActiveMode.SURROUND -> Icons.Rounded.SurroundSound
+    ActiveMode.BINAURAL -> Icons.Rounded.Headphones
     ActiveMode.DIRECT_SEND -> Icons.Rounded.Cast
     ActiveMode.DIRECT_RECEIVE -> Icons.Rounded.Headphones
     ActiveMode.DIRECT_DUPLEX -> Icons.Rounded.SwapCalls

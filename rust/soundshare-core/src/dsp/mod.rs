@@ -2,6 +2,7 @@
 //! Virtual 5.1 upmix, TPDF dither and the per-role host chain with the bit-exact fast path.
 
 pub mod bass;
+pub mod binaural;
 pub mod biquad;
 pub mod chain;
 pub mod channels;

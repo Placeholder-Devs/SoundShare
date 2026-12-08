@@ -47,8 +47,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
@@ -130,6 +132,7 @@ fun HomeScreen(
     onOpenActiveSession: () -> Unit,
     onStopActiveSession: () -> Unit,
     modifier: Modifier = Modifier,
+    onSpatialClick: () -> Unit = {},
     discoveryError: String? = null,
     scannerNotice: String? = null,
     onDismissScannerNotice: () -> Unit = {},
@@ -356,6 +359,64 @@ fun HomeScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = spacing.xs),
                             )
+                        }
+
+                        val spatialView = LocalView.current
+                        TonalSurfaceCard(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(SoundShareCorners.surface)
+                                .clickable(role = Role.Button) {
+                                    if (hapticEnabled) {
+                                        spatialView.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    }
+                                    onSpatialClick()
+                                }
+                                .testTag("home_spatial_tile"),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.toneRaised),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Headphones,
+                                        contentDescription = null,
+                                        tint = colors.inkPeak,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.binaural_home_tile_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.inkPeak,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.binaural_home_tile_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = colors.inkSecondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }

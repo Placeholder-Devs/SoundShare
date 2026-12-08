@@ -11,6 +11,7 @@
 )]
 
 pub mod audio_out;
+pub mod binaural;
 pub mod cal_inject;
 pub mod clock;
 pub mod conn;

@@ -170,7 +170,7 @@ class ShellViewModel(
             ActiveMode.DIRECT_DUPLEX,
             -> mode
             ActiveMode.DIRECT_SEND -> ActiveMode.DIRECT_RECEIVE
-            ActiveMode.NONE -> ActiveMode.PARTY
+            ActiveMode.BINAURAL, ActiveMode.NONE -> ActiveMode.PARTY
         }
         _enterCodePrefill.value = EnterCodePrefill(mode = normalizedMode, hostIp = hostIp)
     }
@@ -192,7 +192,7 @@ class ShellViewModel(
             ActiveMode.DIRECT_DUPLEX -> {
                 requestJoinDirectDuplex(host.ip)
             }
-            ActiveMode.NONE -> Unit
+            ActiveMode.BINAURAL, ActiveMode.NONE -> Unit
         }
     }
 
@@ -209,6 +209,14 @@ class ShellViewModel(
         launchOrConfirmConflict(ActiveMode.SURROUND, alwaysConflictOnSameMode = false) {
             bridge.startSurroundHost()
             _activeDestination.value = AppDestination.SURROUND
+        }
+    }
+
+    fun requestOpenBinaural() {
+        dismissHostSheet()
+        launchOrConfirmConflict(ActiveMode.BINAURAL, alwaysConflictOnSameMode = false) {
+            bridge.openBinaural()
+            _activeDestination.value = AppDestination.BINAURAL
         }
     }
 
@@ -515,7 +523,7 @@ private fun isGenericHostName(rawName: String, mode: ActiveMode): Boolean {
         ActiveMode.DIRECT_SEND -> setOf("direct send", "send", "cast", "soundshare", "host")
         ActiveMode.DIRECT_RECEIVE -> setOf("direct receive", "receive", "soundshare", "host")
         ActiveMode.DIRECT_DUPLEX -> setOf("direct two-way", "two-way", "duplex", "soundshare", "host")
-        ActiveMode.NONE -> setOf("soundshare", "host")
+        ActiveMode.BINAURAL, ActiveMode.NONE -> setOf("spatial", "binaural", "soundshare", "host")
     }
     return normalized in genericForMode
 }

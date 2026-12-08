@@ -12,11 +12,16 @@
     native <methods>;
     static boolean isAvailable();
 }
+-keep class com.example.soundshare.binaural.NativeBinauralEngine {
+    native <methods>;
+    static boolean isAvailable();
+}
 
 # Native code calls back into Java with GetMethodID(<runtime class of the callback object>, name, descriptor):
 #   surround: onStateChanged, onDiscovered, onRoleChanged, onRoster, onPairingCode, onPeerEvent,
 #             onCalibrationArm, onCalibrationResult   (rust/soundshare-jni/src/jni_api.rs CB_DESCRIPTORS)
 #   party:    onFsEvent(IIJLjava/lang/String;[B)V     (rust/soundshare-jni/src/fileshare/jni_fs.rs)
+#   binaural: onBinauralEvent(IJJLjava/lang/String;[B)V, onTelemetry([F[B)V
 # Keep the interfaces (no merging into their single implementation) and the implementing methods' names.
 -keep interface com.example.soundshare.surround.NativeSurroundEngine$Callback { *; }
 -keepclassmembers class * implements com.example.soundshare.surround.NativeSurroundEngine$Callback {
@@ -25,6 +30,11 @@
 -keep interface com.example.soundshare.fileshare.NativeFileShareEngine$Callback { *; }
 -keepclassmembers class * implements com.example.soundshare.fileshare.NativeFileShareEngine$Callback {
     public void onFsEvent(int, int, long, java.lang.String, byte[]);
+}
+-keep interface com.example.soundshare.binaural.NativeBinauralEngine$Callback { *; }
+-keepclassmembers class * implements com.example.soundshare.binaural.NativeBinauralEngine$Callback {
+    public void onBinauralEvent(int, long, long, java.lang.String, byte[]);
+    public void onTelemetry(float[], byte[]);
 }
 
 # Descriptor types used by the native methods above (String, ByteBuffer, arrays) are platform classes; the

@@ -758,6 +758,7 @@ fun SharedMusicPlayerScreen(
 private fun activeModeLabel(mode: ActiveMode): String = when (mode) {
     ActiveMode.PARTY -> stringResource(R.string.mode_party)
     ActiveMode.SURROUND -> stringResource(R.string.mode_surround)
+    ActiveMode.BINAURAL -> stringResource(R.string.binaural_screen_title)
     ActiveMode.DIRECT_SEND -> stringResource(R.string.mode_direct_send)
     ActiveMode.DIRECT_RECEIVE -> stringResource(R.string.mode_direct_receive)
     ActiveMode.DIRECT_DUPLEX -> stringResource(R.string.mode_direct_duplex)

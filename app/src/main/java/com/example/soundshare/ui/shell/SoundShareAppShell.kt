@@ -77,6 +77,7 @@ fun SoundShareAppShell(
     reducedMotion: Boolean? = null,
     partyContent: @Composable (onBackToHome: () -> Unit) -> Unit = { _ -> },
     surroundContent: @Composable (onBackToHome: () -> Unit) -> Unit = { _ -> },
+    binauralContent: @Composable (onBackToHome: () -> Unit) -> Unit = { _ -> },
     directSendContent: @Composable (onBackToHome: () -> Unit) -> Unit = { _ -> },
     directReceiveContent: @Composable (onBackToHome: () -> Unit) -> Unit = { _ -> },
     directDuplexContent: @Composable (onBackToHome: () -> Unit) -> Unit = { _ -> },
@@ -226,6 +227,7 @@ fun SoundShareAppShell(
                                             onSettingsClick = viewModel::openSettings,
                                             onOpenActiveSession = viewModel::openActiveSession,
                                             onStopActiveSession = viewModel::stopActiveSessionFromBar,
+                                            onSpatialClick = viewModel::requestOpenBinaural,
                                             discoveryError = discoveryError,
                                             scannerNotice = scannerNotice,
                                             onDismissScannerNotice = viewModel::clearScannerNotice,
@@ -235,6 +237,7 @@ fun SoundShareAppShell(
                                     }
                                     AppDestination.PARTY -> partyContent { viewModel.onSystemBack() }
                                     AppDestination.SURROUND -> surroundContent { viewModel.onSystemBack() }
+                                    AppDestination.BINAURAL -> binauralContent { viewModel.onSystemBack() }
                                     AppDestination.DIRECT_SEND -> directSendContent { viewModel.onSystemBack() }
                                     AppDestination.DIRECT_RECEIVE -> directReceiveContent { viewModel.onSystemBack() }
                                     AppDestination.DIRECT_DUPLEX -> directDuplexContent { viewModel.onSystemBack() }

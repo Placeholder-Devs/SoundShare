@@ -1888,6 +1888,7 @@ fn peer_session(inner: Arc<Inner>, host: Ipv4Addr, code: PairingCode, net: u64, 
             Err(e) => e,
         };
         attempts += 1;
+        log::warn!("File Share: connection to {host} ended (code {err}, attempt {attempts})");
         if !authed || err == ERR_AUTH_FAILED || attempts > 5 {
             let mut st = lock(&inner.st);
             inner.set_state(&mut st, fs_state::DISCONNECTED, err);
@@ -1937,10 +1938,17 @@ fn peer_connection(
     let chan = SecureChannel::from_established(Side::Peer, &est).map_err(|e| e.code())?;
     drop(est);
     let chan = Arc::new(Mutex::new(chan));
+    // Not connect()ed: a host on Wi-Fi and its own hotspot at once answers from its hotspot
+    // address, not the one we dialled, and a connected socket would drop every reply. Replies
+    // are authenticated by `chan`, so the source address adds no security; we only check the
+    // source port.
     let udp = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0)).map_err(|_| ERR_IO)?;
     let _ = crate::sys::bind_fd_to_network(net, udp.as_raw_fd());
-    udp.connect(SocketAddrV4::new(host, ports.clock))
-        .map_err(|_| ERR_IO)?;
+    let clock_dest = SocketAddrV4::new(host, ports.clock);
+    log::info!(
+        "File Share: paired with {host}; clock sync via UDP {clock_dest} from {:?}",
+        udp.local_addr()
+    );
     let (tx, rx) = mpsc::channel::<Out>();
     let closing = Arc::new(AtomicBool::new(false));
     {
@@ -1985,7 +1993,7 @@ fn peer_connection(
     let (i2, c2, cl2) = (inner.clone(), chan.clone(), closing.clone());
     let writer = spawn("fs-write", move || writer_loop(i2, 0, ws, c2, rx, cl2));
     let (i3, c3, cl3) = (inner.clone(), chan.clone(), closing.clone());
-    let clock = spawn("fs-clock", move || peer_clock_loop(i3, udp, c3, cl3));
+    let clock = spawn("fs-clock", move || peer_clock_loop(i3, udp, clock_dest, c3, cl3));
     let res = reader_loop(inner, 0, r, &chan, &closing);
     closing.store(true, Ordering::Release);
     let _ = tx.send(Out::Close);
@@ -2006,46 +2014,87 @@ fn peer_connection(
     }
 }
 
+/// How often the peer clock loop reports its state while not locked.
+const CLOCK_DIAG_INTERVAL_US: u64 = 5_000_000;
+
 fn peer_clock_loop(
     inner: Arc<Inner>,
     sock: UdpSocket,
+    dest: SocketAddrV4,
     chan: Arc<Mutex<SecureChannel>>,
     closing: Arc<AtomicBool>,
 ) {
     let mut client = ClockClient::new(KalmanParams::default(), inner.now());
     let mut buf = [0u8; UDP_RECV_BUF];
+    // Diagnostics: requests sent, valid replies, and datagrams dropped (wrong port / bad tag).
+    let (mut sent, mut replies, mut dropped) = (0u64, 0u64, 0u64);
+    let mut last_src: Option<SocketAddr> = None;
+    let mut was_locked = false;
+    let mut last_diag = inner.now();
     while !inner.stop.load(Ordering::Acquire) && !closing.load(Ordering::Acquire) {
         let now = inner.now();
         if let Some(req) = client.poll(now) {
             if let Ok(d) = lock(&chan).seal(StreamId::Clock, MSG_CLOCK_REQ, &req.encode()) {
-                let _ = sock.send(&d);
+                if sock.send_to(&d, dest).is_ok() {
+                    sent += 1;
+                }
             }
+        }
+        if !was_locked && now.saturating_sub(last_diag) >= CLOCK_DIAG_INTERVAL_US {
+            last_diag = now;
+            log::warn!(
+                "File Share: clock not locked yet: {sent} requests to {dest}, {replies} replies, \
+                 {dropped} dropped (last from {last_src:?})"
+            );
         }
         let wait = client.period_us(now).clamp(5_000, 50_000);
         let _ = sock.set_read_timeout(Some(Duration::from_micros(wait)));
-        match sock.recv(&mut buf) {
-            Ok(n) => {
+        match sock.recv_from(&mut buf) {
+            Ok((n, src)) => {
                 let t4 = inner.now();
-                if n > UDP_MAX_DATAGRAM {
+                if last_src != Some(src) {
+                    if src.ip() != std::net::IpAddr::V4(*dest.ip()) {
+                        log::info!("File Share: clock replies come from {src}, not {dest}");
+                    }
+                    last_src = Some(src);
+                }
+                if src.port() != dest.port() || n > UDP_MAX_DATAGRAM {
+                    dropped += 1;
                     continue;
                 }
                 let Some(d) = buf.get(..n) else { continue };
                 let opened = lock(&chan).open(StreamId::Clock, d);
-                if let Ok(o) = opened {
-                    if o.msg_type == MSG_CLOCK_RESP {
-                        if let Ok(resp) = ClockResp::parse(&o.plaintext) {
-                            if client.on_response(&resp, t4).is_some() {
-                                let f = client.filter();
-                                *lock(&inner.snap) = ClockSnap {
-                                    theta_us: f.offset_us(),
-                                    sigma_us: f.sigma_us(),
-                                    skew_ppm: f.skew_ppm(),
-                                    locked: f.locked(),
-                                    rtt_us: f.last_rtt_us(),
-                                };
-                            }
-                        }
+                let Ok(o) = opened else {
+                    dropped += 1;
+                    continue;
+                };
+                if o.msg_type != MSG_CLOCK_RESP {
+                    continue;
+                }
+                let Ok(resp) = ClockResp::parse(&o.plaintext) else {
+                    continue;
+                };
+                replies += 1;
+                if client.on_response(&resp, t4).is_some() {
+                    let f = client.filter();
+                    let locked = f.locked();
+                    if locked != was_locked {
+                        was_locked = locked;
+                        log::info!(
+                            "File Share: clock {} (offset {:?} us, sigma {:.0} us, rtt {} us)",
+                            if locked { "locked" } else { "lost lock" },
+                            f.offset_us().map(|v| v.round()),
+                            f.sigma_us(),
+                            f.last_rtt_us()
+                        );
                     }
+                    *lock(&inner.snap) = ClockSnap {
+                        theta_us: f.offset_us(),
+                        sigma_us: f.sigma_us(),
+                        skew_ppm: f.skew_ppm(),
+                        locked,
+                        rtt_us: f.last_rtt_us(),
+                    };
                 }
             }
             Err(e) if is_timeout(&e) => {}
@@ -2255,5 +2304,75 @@ mod tests {
         };
         let snap = encode_queue_snapshot(&[(it, true, "/a/b".into())]);
         assert_eq!(&snap[..2], &[0, 1]);
+    }
+
+    /// A host on Wi-Fi and its own hotspot at once answers clock requests from a different
+    /// address than the one the peer dialled. The peer must still accept the (authenticated)
+    /// replies; a connect()ed socket dropped them all and the clock never locked.
+    #[test]
+    fn peer_clock_accepts_replies_from_another_host_address() {
+        use soundshare_core::handshake::{Established, TrafficKeys};
+
+        // The dialled address and the address replies come from: same port, different IPs.
+        let dialled = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = dialled.local_addr().unwrap().port();
+        let Ok(replier) = UdpSocket::bind(("127.0.0.2", port)) else {
+            eprintln!("SKIP: 127.0.0.2 not bindable");
+            return;
+        };
+        dialled
+            .set_read_timeout(Some(Duration::from_millis(100)))
+            .unwrap();
+
+        let est = || Established {
+            session_id: 7,
+            peer_id: 1,
+            keys: TrafficKeys {
+                k_h2p: [3; 32],
+                k_p2h: [4; 32],
+            },
+            remote_caps: 0,
+            remote_name: String::new(),
+            peer_device_kind: None,
+        };
+        let host_chan = SecureChannel::from_established(Side::Host, &est()).unwrap();
+        let peer_chan =
+            Arc::new(Mutex::new(SecureChannel::from_established(Side::Peer, &est()).unwrap()));
+
+        let dir = std::env::temp_dir().join(format!("fs-clock-src-{}", std::process::id()));
+        let peer = FsEngine::new(false, "Peer", dir, Arc::new(RecordingFsSink::default()));
+        let inner = peer.inner.clone();
+        let closing = Arc::new(AtomicBool::new(false));
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let dest = SocketAddrV4::new(Ipv4Addr::LOCALHOST, port);
+        let (i2, cl2) = (inner.clone(), closing.clone());
+        let t = std::thread::spawn(move || peer_clock_loop(i2, sock, dest, peer_chan, cl2));
+
+        // Fake host: requests arrive on `dialled`, replies leave from `replier`.
+        let mut responder = ClockResponder::default();
+        let mut host_chan = host_chan;
+        let mut buf = [0u8; 2048];
+        let t0 = Instant::now();
+        let mut got_offset = false;
+        while t0.elapsed() < Duration::from_secs(5) && !got_offset {
+            if let Ok((n, src)) = dialled.recv_from(&mut buf) {
+                let t2 = inner.now();
+                let o = host_chan.open(StreamId::Clock, &buf[..n]).unwrap();
+                assert_eq!(o.msg_type, MSG_CLOCK_REQ);
+                let req = ClockReq::parse(&o.plaintext).unwrap();
+                if let Some((t1, t2)) = responder.accept(&req, t2) {
+                    let resp = ClockResponder::respond(t1, t2, inner.now());
+                    let out = host_chan
+                        .seal(StreamId::Clock, MSG_CLOCK_RESP, &resp.encode())
+                        .unwrap();
+                    replier.send_to(&out, src).unwrap();
+                }
+            }
+            got_offset = lock(&inner.snap).theta_us.is_some();
+        }
+        closing.store(true, Ordering::Release);
+        t.join().unwrap();
+        peer.stop();
+        assert!(got_offset, "peer accepted clock replies from another host address");
     }
 }

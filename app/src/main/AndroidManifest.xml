@@ -60,6 +60,13 @@
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
 
+        <!-- Developer workspace (devenv/ at the project root; opened by tapping the Settings
+             title 5 times). The class lives in devenv/ and must keep this name. -->
+        <activity android:name="com.example.soundshare.devenv.DevEnvironmentActivity"
+                  android:exported="false"
+                  android:label="Dev workspace"
+                  android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
         <!-- 5.1 Surround (SPEC §17.1) -->
         <activity android:name=".surround.SurroundActivity" android:exported="false"
                   android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />

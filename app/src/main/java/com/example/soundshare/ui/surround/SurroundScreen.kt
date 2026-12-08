@@ -39,6 +39,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -57,6 +60,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -139,6 +146,9 @@ data class SurroundScreenActions(
     val onSelectCodecMode: (SurroundCodecMode) -> Unit = {},
     val onSetBassManagement: (Boolean) -> Unit = {},
     val onSetIdleVirtual51: (Boolean) -> Unit = {},
+    val onSetAtmos: (Boolean) -> Unit = {},
+    val onToggleHostPause: () -> Unit = {},
+    val onRestartHostTrack: () -> Unit = {},
     val onStartSession: () -> Unit = {},
     val onStopSession: () -> Unit = {},
     val onRotateCode: () -> Unit = {},
@@ -228,6 +238,9 @@ fun SurroundScreen(
             onSelectCodecMode = viewModel::selectCodecMode,
             onSetBassManagement = viewModel::setBassManagement,
             onSetIdleVirtual51 = viewModel::setIdleVirtual51,
+            onSetAtmos = viewModel::setAtmos,
+            onToggleHostPause = viewModel::toggleHostPause,
+            onRestartHostTrack = viewModel::restartHostTrack,
             onStartSession = viewModel::startSession,
             onStopSession = viewModel::stopSession,
             onRotateCode = viewModel::hostRotateCode,
@@ -558,6 +571,16 @@ private fun SurroundIdleContent(
                     Spacer(modifier = Modifier.height(16.dp))
                     HairlineDivider()
                     Spacer(modifier = Modifier.height(12.dp))
+                    SurroundModeSelector(
+                        atmos = state.atmos,
+                        enabled = selectable,
+                        onSetAtmos = actions.onSetAtmos,
+                        hapticEnabled = hapticEnabled,
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HairlineDivider()
+                    Spacer(modifier = Modifier.height(12.dp))
                     SettingSwitchRow(
                         title = stringResource(R.string.surround_virtual51),
                         subtitle = stringResource(R.string.surround_virtual51_desc),
@@ -673,6 +696,17 @@ private fun SurroundHostActiveContent(
                                 }
                             }
                         }
+                    }
+                    if (state.hasFile) {
+                        HostTrackControls(
+                            isPaused = state.isPaused,
+                            positionMs = state.positionMs,
+                            durationMs = state.durationMs,
+                            enabled = state.phase != SurroundUi.PHASE_STOPPING,
+                            onTogglePause = actions.onToggleHostPause,
+                            onRestart = actions.onRestartHostTrack,
+                            hapticEnabled = hapticEnabled,
+                        )
                     }
                 }
             }
@@ -826,6 +860,17 @@ private fun SurroundHostActiveContent(
                         color = colors.inkMuted,
                     )
                 }
+            }
+
+            // 5.1 / Dolby Atmos mode (reopens the current Dolby track)
+            TonalSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+                SurroundModeSelector(
+                    atmos = state.atmos,
+                    enabled = state.phase != SurroundUi.PHASE_STOPPING,
+                    onSetAtmos = actions.onSetAtmos,
+                    hapticEnabled = hapticEnabled,
+                    switchNote = stringResource(R.string.surround_mode_switch_note),
+                )
             }
 
             // Virtual 5.1 toggle card (restarts stream)
@@ -1599,6 +1644,86 @@ private fun ResamplingDetailsDisclosure(
     }
 }
 
+/** Host file controls: progress (when the length is known), Restart and Play/Pause. */
+@Composable
+private fun HostTrackControls(
+    isPaused: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    enabled: Boolean,
+    onTogglePause: () -> Unit,
+    onRestart: () -> Unit,
+    hapticEnabled: Boolean,
+) {
+    val colors = SoundShareThemeTokens.colors
+    val view = LocalView.current
+    if (durationMs > 0) {
+        Spacer(modifier = Modifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = { (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(SoundShareCorners.pill),
+            color = colors.inkPrimary,
+            trackColor = colors.toneHighlight,
+        )
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = {
+                if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                onRestart()
+            },
+            enabled = enabled,
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("surround_host_restart"),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SkipPrevious,
+                contentDescription = stringResource(R.string.surround_restart_track),
+                tint = colors.inkPrimary,
+            )
+        }
+        FilledIconButton(
+            onClick = {
+                if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                onTogglePause()
+            },
+            enabled = enabled,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = colors.inkPrimary,
+                contentColor = colors.onPrimaryFill,
+            ),
+            modifier = Modifier
+                .size(56.dp)
+                .testTag("surround_host_play_pause"),
+        ) {
+            Icon(
+                imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                contentDescription = stringResource(
+                    if (isPaused) R.string.surround_resume else R.string.surround_pause,
+                ),
+            )
+        }
+    }
+    if (isPaused) {
+        Text(
+            text = stringResource(R.string.surround_paused_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
 @Composable
 private fun Virtual51ThumbPill(
     enabled: Boolean,
@@ -1666,6 +1791,50 @@ private fun Virtual51ThumbPill(
                 modifier = Modifier.semantics { contentDescription = toggleCd },
             )
         }
+    }
+}
+
+/** The 5.1 (default) / Dolby Atmos switch, with a line describing the selected mode. */
+@Composable
+private fun SurroundModeSelector(
+    atmos: Boolean,
+    enabled: Boolean,
+    onSetAtmos: (Boolean) -> Unit,
+    hapticEnabled: Boolean,
+    switchNote: String? = null,
+) {
+    val colors = SoundShareThemeTokens.colors
+    Text(
+        text = stringResource(R.string.surround_mode_label),
+        style = MaterialTheme.typography.labelMedium,
+        color = colors.inkSecondary,
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    SegmentedOptionRow(
+        options = listOf(
+            stringResource(R.string.surround_mode_51),
+            stringResource(R.string.surround_mode_atmos),
+        ),
+        selectedIndex = if (atmos) 1 else 0,
+        onSelect = { idx -> onSetAtmos(idx == 1) },
+        enabled = enabled,
+        hapticEnabled = hapticEnabled,
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(
+        text = stringResource(
+            if (atmos) R.string.surround_mode_atmos_desc else R.string.surround_mode_51_desc,
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.inkSecondary,
+    )
+    if (!switchNote.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = switchNote,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkMuted,
+        )
     }
 }
 

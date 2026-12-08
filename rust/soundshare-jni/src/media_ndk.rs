@@ -2,9 +2,14 @@
 //! AC-3 and AC-4 tracks in any container Android's `MediaExtractor` reads (MP4/M4A, MKV, raw),
 //! decoded by the phone's own `MediaCodec` decoder through the NDK (`libmediandk`).
 //!
-//! When the phone has no decoder for an E-AC-3 / E-AC-3 JOC track, the same thread feeds the
-//! extractor's raw samples to the open-source OpenJOC decoder instead (`openjoc_dec`, D24b;
-//! Atmos only). `debug.soundshare.force_openjoc=1` forces that path for testing.
+//! Surround has two modes, chosen by the host's `atmos` flag:
+//! - **5.1** (default): an Atmos (E-AC-3 JOC) track is decoded by the plain E-AC-3 decoder,
+//!   which plays its backward-compatible 5.1 core mix and skips object rendering.
+//! - **Atmos**: the JOC decoder renders the objects and heights into 5.1, and when the phone
+//!   has no Dolby decoder, the open-source OpenJOC renderer does it instead (`openjoc_dec`,
+//!   D24b). `debug.soundshare.force_openjoc=1` forces that path for testing.
+//!
+//! In either mode OpenJOC is the last resort for an E-AC-3 track no platform decoder starts.
 //!
 //! The decoder runs on its own thread (`ss51-dec`) and decodes ahead into a bounded channel, so
 //! the host pump never waits on `MediaCodec`. Output is lossy and never bit-perfect (§12.2).
@@ -25,15 +30,17 @@ pub const DOLBY_MIMES: [&str; 4] = ["audio/eac3-joc", "audio/eac3", "audio/ac3",
 /// platform renders Atmos objects and heights into the bed itself.
 pub const REQUESTED_CHANNELS: i32 = 6;
 
-/// Decoders to try for a track MIME, best first. An Atmos track falls back to the plain
-/// E-AC-3 decoder (its 5.1/7.1 bed, without objects) when no JOC decoder exists.
-pub fn decoder_mimes(track_mime: &str) -> &'static [&'static str] {
+/// Decoders to try for a track MIME, best first. In Atmos mode an Atmos track uses the JOC
+/// decoder (objects rendered) and falls back to the plain E-AC-3 decoder (its 5.1 core mix);
+/// in 5.1 mode that order is reversed, so the core mix is played. Non-Dolby MIMEs → none.
+pub fn decoder_mimes(track_mime: &str, atmos: bool) -> Vec<&'static str> {
     match track_mime {
-        "audio/eac3-joc" => &["audio/eac3-joc", "audio/eac3"],
-        "audio/eac3" => &["audio/eac3"],
-        "audio/ac3" => &["audio/ac3", "audio/eac3"],
-        "audio/ac4" => &["audio/ac4"],
-        _ => &[],
+        "audio/eac3-joc" if atmos => vec!["audio/eac3-joc", "audio/eac3"],
+        "audio/eac3-joc" => vec!["audio/eac3", "audio/eac3-joc"],
+        "audio/eac3" => vec!["audio/eac3"],
+        "audio/ac3" => vec!["audio/ac3", "audio/eac3"],
+        "audio/ac4" => vec!["audio/ac4"],
+        _ => vec![],
     }
 }
 
@@ -185,16 +192,20 @@ pub fn pcm_to_f32(bytes: &[u8], enc: i32) -> Result<Vec<f32>> {
 }
 
 /// Opens a decoder for the first Dolby track of `file` (SPEC §12.1a): the platform decoder, or
-/// OpenJOC for an Atmos track when the phone has none. Off Android, or when the file has no
-/// Dolby track or nothing can decode it, → `Unsupported`.
-pub fn open_platform_decoder(file: std::fs::File) -> Result<Box<dyn ExternalDecoder>> {
+/// OpenJOC for an E-AC-3 track the phone can't decode. `atmos` picks Atmos object rendering
+/// over the 5.1 core mix for Atmos tracks (see the module docs). Off Android, or when the file
+/// has no Dolby track or nothing can decode it, → `Unsupported`.
+pub fn open_platform_decoder(
+    file: std::fs::File,
+    atmos: bool,
+) -> Result<Box<dyn ExternalDecoder>> {
     #[cfg(target_os = "android")]
     {
-        android::NdkDecoder::open(file).map(|d| Box::new(d) as Box<dyn ExternalDecoder>)
+        android::NdkDecoder::open(file, atmos).map(|d| Box::new(d) as Box<dyn ExternalDecoder>)
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = file;
+        let _ = (file, atmos);
         Err(Error::Unsupported("no platform decoder on this OS"))
     }
 }
@@ -272,6 +283,7 @@ mod android {
 
         fn AMediaFormat_delete(f: *mut AMediaFormat) -> i32;
         fn AMediaFormat_getInt32(f: *mut AMediaFormat, name: *const c_char, out: *mut i32) -> bool;
+        fn AMediaFormat_getInt64(f: *mut AMediaFormat, name: *const c_char, out: *mut i64) -> bool;
         fn AMediaFormat_getString(
             f: *mut AMediaFormat,
             name: *const c_char,
@@ -340,6 +352,7 @@ mod android {
         k.as_ptr().cast()
     }
     const KEY_MIME: &[u8] = b"mime\0";
+    const KEY_DURATION: &[u8] = b"durationUs\0";
     const KEY_SAMPLE_RATE: &[u8] = b"sample-rate\0";
     const KEY_CHANNEL_COUNT: &[u8] = b"channel-count\0";
     const KEY_CHANNEL_MASK: &[u8] = b"channel-mask\0";
@@ -366,6 +379,11 @@ mod android {
             let mut v = 0i32;
             // SAFETY: valid format, NUL-terminated key, out-pointer to a live i32.
             unsafe { AMediaFormat_getInt32(self.0, key(k), &mut v) }.then_some(v)
+        }
+        fn int64(&self, k: &'static [u8]) -> Option<i64> {
+            let mut v = 0i64;
+            // SAFETY: valid format and NUL-terminated key; `v` is a live out-param.
+            unsafe { AMediaFormat_getInt64(self.0, key(k), &mut v) }.then_some(v)
         }
         fn string(&self, k: &'static [u8]) -> Option<String> {
             let mut p: *const c_char = std::ptr::null();
@@ -444,6 +462,8 @@ mod android {
         rate: u32,
         map: ChannelMap,
         name: String,
+        /// Track length from the container (`durationUs`), if declared.
+        duration_us: Option<u64>,
     }
 
     /// The platform decoder seen by `FileSource` (SPEC §12.1a).
@@ -454,6 +474,7 @@ mod android {
         map: ChannelMap,
         name: String,
         done: bool,
+        duration_us: Option<u64>,
     }
 
     /// Blocks decoded ahead: about 0.5 s of E-AC-3 (1536 frames per block).
@@ -466,7 +487,7 @@ mod android {
     const DEQUEUE_US: i64 = 10_000;
 
     impl NdkDecoder {
-        pub fn open(file: std::fs::File) -> Result<Self> {
+        pub fn open(file: std::fs::File, atmos: bool) -> Result<Self> {
             let (ready_tx, ready_rx) = sync_channel::<Result<Ready>>(1);
             let (tx, rx) = sync_channel::<Msg>(AHEAD_BLOCKS);
             let stop = Arc::new(AtomicBool::new(false));
@@ -476,7 +497,7 @@ mod android {
                 .spawn(move || {
                     let ready_err = ready_tx.clone();
                     let r = catch_unwind(AssertUnwindSafe(|| {
-                        decode_thread(&file, &ready_tx, &tx, &stop_t)
+                        decode_thread(&file, atmos, &ready_tx, &tx, &stop_t)
                     }));
                     let err = match r {
                         Ok(Ok(())) => return,
@@ -497,6 +518,7 @@ mod android {
                     map: r.map,
                     name: r.name,
                     done: false,
+                    duration_us: r.duration_us,
                 }),
                 Ok(Err(e)) => Err(e),
                 Err(_) => {
@@ -541,6 +563,11 @@ mod android {
         fn name(&self) -> &str {
             &self.name
         }
+        fn total_frames(&self) -> Option<u64> {
+            self.duration_us
+                .map(|us| (u128::from(us) * u128::from(self.rate) / 1_000_000) as u64)
+                .filter(|&f| f > 0)
+        }
     }
 
     /// Picks the first Dolby track: (index, its format, its MIME).
@@ -564,8 +591,12 @@ mod android {
     }
 
     /// Creates and starts the best available decoder for `track_mime`.
-    fn start_codec(track: &Format, track_mime: &str) -> Result<(Codec, &'static str)> {
-        for &mime in decoder_mimes(track_mime) {
+    fn start_codec(
+        track: &Format,
+        track_mime: &str,
+        atmos: bool,
+    ) -> Result<(Codec, &'static str)> {
+        for mime in decoder_mimes(track_mime, atmos) {
             let Ok(cm) = CString::new(mime) else { continue };
             // SAFETY: NUL-terminated MIME; a null return means no decoder for it.
             let p = unsafe { AMediaCodec_createDecoderByType(cm.as_ptr()) };
@@ -602,6 +633,7 @@ mod android {
 
     fn decode_thread(
         file: &std::fs::File,
+        atmos: bool,
         ready: &SyncSender<Result<Ready>>,
         tx: &SyncSender<Msg>,
         stop: &AtomicBool,
@@ -621,28 +653,34 @@ mod android {
             return Err(Error::Unsupported("container"));
         }
         let (idx, track, track_mime) = find_track(&ex)?;
+        let duration_us = track
+            .int64(KEY_DURATION)
+            .and_then(|d| u64::try_from(d).ok())
+            .filter(|&d| d > 0);
         // SAFETY: idx is a valid track index.
         if unsafe { AMediaExtractor_selectTrack(ex.0, idx) } != AMEDIA_OK {
             return Err(Error::Unsupported("track"));
         }
         let openjoc_ok = matches!(track_mime.as_str(), "audio/eac3-joc" | "audio/eac3");
-        let started = if openjoc_ok && force_openjoc() {
+        let started = if atmos && openjoc_ok && force_openjoc() {
             log::warn!("debug.soundshare.force_openjoc=1: skipping the platform decoder");
             Err(Error::Unsupported("platform decoder skipped"))
         } else {
-            start_codec(&track, &track_mime)
+            start_codec(&track, &track_mime, atmos)
         };
         let (codec, mime) = match started {
             Ok(c) => c,
-            // Option 2 (D24b): no platform decoder for this track → OpenJOC (Atmos only).
+            // Option 2 (D24b): no platform decoder for this track → OpenJOC (Atmos/JOC only).
+            // Also the last resort in 5.1 mode: rendering beats refusing the file.
             Err(e) if openjoc_ok => {
                 log::info!("no platform decoder for {track_mime} ({e}); trying OpenJOC");
-                return openjoc_thread(&ex, ready, tx, stop);
+                return openjoc_thread(&ex, ready, tx, stop, duration_us);
             }
             Err(e) => return Err(e),
         };
         let name = codec.name();
-        log::info!("platform decoder {name} ({mime}) for a {track_mime} track");
+        let mode = if atmos { "Atmos" } else { "5.1" };
+        log::info!("platform decoder {name} ({mime}) for a {track_mime} track, {mode} mode");
 
         let mut fmt: Option<OutFormat> = None;
         let mut ready_sent = false;
@@ -718,6 +756,7 @@ mod android {
                             rate: f.rate,
                             map,
                             name: name.clone(),
+                            duration_us,
                         }))
                         .is_err()
                     {
@@ -791,6 +830,7 @@ mod android {
         ready: &SyncSender<Result<Ready>>,
         tx: &SyncSender<Msg>,
         stop: &AtomicBool,
+        duration_us: Option<u64>,
     ) -> Result<()> {
         let reader = ExtractorRead {
             ex,
@@ -810,6 +850,7 @@ mod android {
                 rate: dec.rate(),
                 map: dec.map().clone(),
                 name: crate::openjoc_dec::NAME.to_owned(),
+                duration_us,
             }))
             .is_err()
         {
@@ -989,14 +1030,22 @@ mod tests {
 
     #[test]
     fn decoder_preference() {
+        // Atmos mode renders objects; 5.1 mode plays the core mix first.
         assert_eq!(
-            decoder_mimes("audio/eac3-joc"),
-            &["audio/eac3-joc", "audio/eac3"]
+            decoder_mimes("audio/eac3-joc", true),
+            ["audio/eac3-joc", "audio/eac3"]
         );
-        assert_eq!(decoder_mimes("audio/ac3"), &["audio/ac3", "audio/eac3"]);
-        assert!(decoder_mimes("audio/mp4a-latm").is_empty()); // AAC stays refused
-        for m in DOLBY_MIMES {
-            assert!(!decoder_mimes(m).is_empty());
+        assert_eq!(
+            decoder_mimes("audio/eac3-joc", false),
+            ["audio/eac3", "audio/eac3-joc"]
+        );
+        for atmos in [false, true] {
+            assert_eq!(decoder_mimes("audio/ac3", atmos), ["audio/ac3", "audio/eac3"]);
+            assert_eq!(decoder_mimes("audio/eac3", atmos), ["audio/eac3"]);
+            assert!(decoder_mimes("audio/mp4a-latm", atmos).is_empty()); // AAC stays refused
+            for m in DOLBY_MIMES {
+                assert!(!decoder_mimes(m, atmos).is_empty());
+            }
         }
     }
 
@@ -1007,7 +1056,7 @@ mod tests {
         }
         let f = std::fs::File::open("/dev/null").unwrap();
         assert!(matches!(
-            open_platform_decoder(f),
+            open_platform_decoder(f, true),
             Err(Error::Unsupported(_))
         ));
     }

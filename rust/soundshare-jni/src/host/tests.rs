@@ -544,7 +544,7 @@ fn file_source_paced_and_ends() {
         std::fs::write(&path, w).unwrap();
     }
     let f = std::fs::File::open(&path).unwrap();
-    assert_eq!(core.set_source_file(f), OK);
+    assert_eq!(core.set_source_file(f, false), OK);
     let _ = std::fs::remove_file(&path);
     let epoch = core.current_epoch().unwrap();
     // 1 s of host time: about 1 s + lead of audio has been packetized, not the whole file.
@@ -586,6 +586,68 @@ fn file_source_paced_and_ends() {
         state: state::HOST_LISTENING,
         error: OK
     }));
+}
+
+/// Pause holds the file position on digital silence (same epoch, no STREAM_STOP), resume
+/// continues it, and the WAV's declared length is reported.
+#[test]
+fn file_source_pause_resume_and_position() {
+    let clock = Arc::new(SimClock::new(T0_US));
+    let (core, _sink, mut peers) = setup(1, clock.clone());
+    assert_eq!(core.set_paused(true), ERR_INVALID_STATE, "no file yet");
+    assert_eq!(core.playback(), None);
+    let path = std::env::temp_dir().join(format!("ss51_pause_test_{}.wav", std::process::id()));
+    {
+        let frames = 48_000u32 * 3; // 3 s
+        let data_len = frames * 4;
+        let mut w = Vec::new();
+        w.extend_from_slice(b"RIFF");
+        w.extend_from_slice(&(36 + data_len).to_le_bytes());
+        w.extend_from_slice(b"WAVEfmt ");
+        w.extend_from_slice(&16u32.to_le_bytes());
+        w.extend_from_slice(&1u16.to_le_bytes());
+        w.extend_from_slice(&2u16.to_le_bytes());
+        w.extend_from_slice(&48_000u32.to_le_bytes());
+        w.extend_from_slice(&(48_000u32 * 4).to_le_bytes());
+        w.extend_from_slice(&4u16.to_le_bytes());
+        w.extend_from_slice(&16u16.to_le_bytes());
+        w.extend_from_slice(b"data");
+        w.extend_from_slice(&data_len.to_le_bytes());
+        w.resize(w.len() + data_len as usize, 0x11);
+        std::fs::write(&path, w).unwrap();
+    }
+    assert_eq!(
+        core.set_source_file(std::fs::File::open(&path).unwrap(), false),
+        OK
+    );
+    let _ = std::fs::remove_file(&path);
+    let epoch = core.current_epoch().unwrap();
+    let tick = |n: u64| {
+        for _ in 0..n {
+            clock.advance_us(10_000);
+            core.tick();
+        }
+    };
+    tick(50); // 0.5 s
+    let (paused, pos1, dur) = core.playback().unwrap();
+    assert!(!paused);
+    assert_eq!(dur, 3_000, "declared length");
+    assert!((400..=900).contains(&pos1), "{pos1}");
+
+    assert_eq!(core.set_paused(true), OK);
+    tick(100); // 1 s paused
+    let (paused, pos2, _) = core.playback().unwrap();
+    assert!(paused);
+    assert_eq!(pos2, pos1, "position holds while paused");
+    assert_eq!(core.current_epoch(), Some(epoch), "same epoch while paused");
+
+    assert_eq!(core.set_paused(false), OK);
+    tick(50);
+    let (paused, pos3, _) = core.playback().unwrap();
+    assert!(!paused);
+    assert!(pos3 >= pos2 + 400, "resumed: {pos2} -> {pos3}");
+    peers[0].drain();
+    assert!(stream_stops(&peers[0]).is_empty(), "pausing never stops the stream");
 }
 
 // ------------------------------------------------------------------ Phase 3 calibration (§13, §16.9)
@@ -633,7 +695,7 @@ fn play_silence(core: &HostCore, secs: u32) {
     w.resize(44 + data_len as usize, 0);
     std::fs::write(&path, w).unwrap();
     assert_eq!(
-        core.set_source_file(std::fs::File::open(&path).unwrap()),
+        core.set_source_file(std::fs::File::open(&path).unwrap(), false),
         OK
     );
     let _ = std::fs::remove_file(&path);
@@ -1131,7 +1193,7 @@ fn lossy_or_unknown_files_are_refused_with_a_code_and_no_stream() {
         ("empty", Vec::new()),
         ("noise", noise),
     ] {
-        let rc = core.set_source_file(temp_file(tag, &bytes));
+        let rc = core.set_source_file(temp_file(tag, &bytes), false);
         assert!(
             rc == ERR_UNSUPPORTED || rc == ERR_DECODE || rc == ERR_IO,
             "{tag}: {rc}"

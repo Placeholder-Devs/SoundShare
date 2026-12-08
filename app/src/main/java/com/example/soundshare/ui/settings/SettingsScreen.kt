@@ -227,6 +227,8 @@ fun SettingsScreenContent(
             title = stringResource(R.string.settings_title),
             onBack = onBack,
             containerColor = if (hasRootBackdrop) Color.Transparent else colors.bgCanvas,
+            // Hidden: 5 quick taps on "Settings" open the developer workspace (devenv/).
+            onTitleTap = rememberDevEnvironmentTitleTap(),
         )
 
         Box(

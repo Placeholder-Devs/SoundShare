@@ -144,6 +144,14 @@
     <!-- Runtime Bridge Status -->
     <string name="party_status_ready">Ready to host or join</string>
     <string name="party_peer_numbered">Phone %1$d</string>
+    <string name="party_phone_host_unnamed">Host phone</string>
+    <string name="party_phone_role_host">Host</string>
+    <string name="party_phone_role_self">This phone</string>
+    <string name="party_phone_role_host_self">Host · This phone</string>
+    <string name="party_nearby_title">Parties nearby</string>
+    <string name="party_nearby_scanning">Looking for parties nearby…</string>
+    <string name="party_nearby_host_fmt">Party at %1$s</string>
+    <string name="party_nearby_selected">Selected</string>
     <string name="party_scan_none_found">No party host found. Enter the IP address manually.</string>
     <string name="party_transfer_fallback_name">Song</string>
     <string name="party_join_code_error">Enter the host IP and all 6 digits.</string>

@@ -123,7 +123,7 @@ fn streaming_pair(
     wav(&path, 20);
     assert_eq!(
         h.core()
-            .set_source_file(std::fs::File::open(&path).unwrap()),
+            .set_source_file(std::fs::File::open(&path).unwrap(), false),
         OK
     );
     let _ = std::fs::remove_file(&path);

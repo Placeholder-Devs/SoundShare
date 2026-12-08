@@ -280,6 +280,9 @@ public class MainActivity extends AppCompatActivity
 
     // Headless FileShare bridge retained for FileShareController + Compose host
     private final FileShareFragment fileShareFragment = new FileShareFragment();
+    /** Read-only scan for every nearby host (Party, Surround, Cast, Two-way); see ui/nearby. */
+    private final com.example.soundshare.ui.nearby.NearbyScanner nearbyScanner =
+            new com.example.soundshare.ui.nearby.NearbyScanner();
     private MainActivityComposeHost composeHost;
     private String cachedDeviceIp = "Loading...";
 
@@ -1432,6 +1435,7 @@ public class MainActivity extends AppCompatActivity
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        nearbyScanner.cancel();
         try { unregisterReceiver(mediaControlReceiver); } catch (Exception ignored) {}
         unregisterLanNetworkCallback(); // FIX_PLAN #2 (M3 helper)
         stopStreaming();
@@ -4423,23 +4427,47 @@ public class MainActivity extends AppCompatActivity
     }
 
     @Override
+    /**
+     * Party "Find host": a Nearby scan (ui/nearby) listing every Party host that answers, by the
+     * address its reply came from. The results go to the Compose join form through the Party
+     * state sink (FileShareFragment is never attached, so nothing here may depend on isAdded()).
+     */
     public void onScanForHost() {
-        fileShareFragment.setStatus("Scanning for file share host on network...");
-        scanForHost("SS_DISCOVER_FILE", "SS_HOST_FILE:", hostIp -> {
-            mainHandler.post(() -> {
-                if (fileShareFragment.isAdded()) {
-                    fileShareFragment.setPeerIp(hostIp);
-                    fileShareFragment.showScanResult(hostIp);
-                    fileShareFragment.setStatus("Found host at " + hostIp);
+        if (nearbyScanner.isScanning()) return;
+        List<InetAddress> lan = new ArrayList<>();
+        List<InetAddress> other = new ArrayList<>();
+        try {
+            lan.add(InetAddress.getByName("255.255.255.255"));
+        } catch (Exception ignored) {
+        }
+        collectSubnetBroadcasts(lan, other);
+        java.util.Set<String> own = new java.util.HashSet<>();
+        try {
+            java.util.Enumeration<NetworkInterface> ifs = NetworkInterface.getNetworkInterfaces();
+            if (ifs != null) {
+                for (NetworkInterface ni : Collections.list(ifs)) {
+                    for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                        InetAddress a = ia.getAddress();
+                        if (a instanceof Inet4Address) own.add(a.getHostAddress());
+                    }
                 }
-            });
-        }, () -> {
-            mainHandler.post(() -> {
-                if (fileShareFragment.isAdded()) {
-                    fileShareFragment.showScanResult(null);
-                    fileShareFragment.setStatus("No host found. Enter IP manually.");
+            }
+        } catch (Exception ignored) {
+        }
+        PipelineLog.i("DISCOVERY", "Nearby scan: " + (lan.size() + other.size()) + " target(s)");
+        fileShareFragment.showNearbyHosts(new ArrayList<>(), false);
+        nearbyScanner.scan(lan, other, lanNetwork, own, (hosts, done) -> {
+            List<String> parties = new ArrayList<>();
+            for (com.example.soundshare.ui.nearby.NearbyProtocol.Host h : hosts) {
+                if (h.kind == com.example.soundshare.ui.nearby.NearbyProtocol.Kind.PARTY
+                        && h.status == com.example.soundshare.ui.nearby.NearbyProtocol.Status.OK) {
+                    parties.add(h.ip);
                 }
-            });
+            }
+            if (done) {
+                PipelineLog.i("DISCOVERY", "Nearby scan done: " + parties.size() + " party host(s)");
+            }
+            fileShareFragment.showNearbyHosts(parties, done);
         });
     }
 

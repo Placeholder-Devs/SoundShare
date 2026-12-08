@@ -63,7 +63,12 @@ public final class NativeSurroundEngine {
     static native int nativeSubmitCalibrationCapture(long h, int calId, short[] pcm, long firstSampleMonoNs);
     static native int nativeHostStart(long h, long netHandle);
     static native int nativeHostStop(long h);
-    static native int nativeHostSetSourceFile(long h, int detachedFd);
+    /** {@code atmos}: render Atmos tracks with object rendering instead of their 5.1 core mix. */
+    static native int nativeHostSetSourceFile(long h, int detachedFd, boolean atmos);
+    /** Pauses (digital silence, same epoch) or resumes the current file. */
+    static native int nativeHostSetPaused(long h, boolean paused);
+    /** {@code out3} = [paused 0/1, position ms, duration ms (0 = unknown)]; no file → ERR_INVALID_STATE. */
+    static native int nativeHostGetPlayback(long h, long[] out3);
     static native int nativeHostSubmitPcm(long h, java.nio.ByteBuffer direct, int frames, int channels, long captureMonoNs);
     static native int nativeHostRotateCode(long h);
     static native int nativeHostStartCalibration(long h, int calibratorPeerId);

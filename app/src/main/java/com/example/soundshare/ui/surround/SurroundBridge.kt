@@ -51,6 +51,12 @@ data class SurroundEngineSnapshot(
     val hostFlags: Int = 0,
     val hostStreamInfo: String = "",
     val hostStreamingElapsedMs: Long = 0L,
+    /** A file is playing on the host (pause/restart apply). */
+    val hostHasFile: Boolean = false,
+    val hostPaused: Boolean = false,
+    val hostPositionMs: Long = 0L,
+    /** 0 = the file declares no length. */
+    val hostDurationMs: Long = 0L,
     val rosterIds: List<Int> = emptyList(),
     val rosterRoles: List<Int> = emptyList(),
     val rosterNames: List<String> = emptyList(),
@@ -92,7 +98,10 @@ interface SurroundBridge {
 
     fun hostRotateCode(): Int
     fun hostRestart(): Int
-    fun hostSetSourceUri(uri: Uri, mimeType: String?, displayName: String?): Int
+    fun hostSetSourceUri(uri: Uri, mimeType: String?, displayName: String?, atmos: Boolean): Int
+    fun hostReopenSource(atmos: Boolean): Int
+    fun hostSetPaused(paused: Boolean): Int = SurroundProtocol.ERR_INVALID_STATE
+    fun hostRestartSource(atmos: Boolean): Int = SurroundProtocol.ERR_INVALID_STATE
     fun clearSourceMessage()
     fun hostStartCalibration(peerId: Int): Int
     fun hostKick(peerId: Int): Int
@@ -140,7 +149,14 @@ class ServiceSurroundBridge(context: Context) : SurroundBridge, SurroundService.
     private var bound = false
     private var active = false
     private var ticking = false
-    private var pendingPick: Triple<Uri, String?, String?>? = null
+    private data class PendingPick(
+        val uri: Uri,
+        val mimeType: String?,
+        val displayName: String?,
+        val atmos: Boolean,
+    )
+
+    private var pendingPick: PendingPick? = null
 
     private var hostStreamStartedAtMs = 0L
     private var peerStreamStartedAtMs = 0L
@@ -158,7 +174,7 @@ class ServiceSurroundBridge(context: Context) : SurroundBridge, SurroundService.
             val pick = pendingPick
             pendingPick = null
             if (pick != null) {
-                hostSetSourceUri(pick.first, pick.second, pick.third)
+                hostSetSourceUri(pick.uri, pick.mimeType, pick.displayName, pick.atmos)
             }
             emitSnapshot()
         }
@@ -318,10 +334,10 @@ class ServiceSurroundBridge(context: Context) : SurroundBridge, SurroundService.
     override fun hostRestart(): Int =
         service?.hostRestart() ?: SurroundProtocol.ERR_INVALID_STATE
 
-    override fun hostSetSourceUri(uri: Uri, mimeType: String?, displayName: String?): Int {
+    override fun hostSetSourceUri(uri: Uri, mimeType: String?, displayName: String?, atmos: Boolean): Int {
         val svc = service
         if (svc == null) {
-            pendingPick = Triple(uri, mimeType, displayName)
+            pendingPick = PendingPick(uri, mimeType, displayName, atmos)
             return SurroundProtocol.OK
         }
         val problem = SurroundUi.sourceProblem(mimeType, displayName)
@@ -330,7 +346,24 @@ class ServiceSurroundBridge(context: Context) : SurroundBridge, SurroundService.
             emitSnapshot()
             return SurroundProtocol.ERR_UNSUPPORTED
         }
-        return svc.hostSetSourceFile(uri, displayName)
+        return svc.hostSetSourceFile(uri, displayName, atmos)
+    }
+
+    override fun hostReopenSource(atmos: Boolean): Int {
+        val svc = service ?: return SurroundProtocol.OK
+        return svc.hostReopenSource(atmos)
+    }
+
+    override fun hostSetPaused(paused: Boolean): Int {
+        val rc = service?.hostSetPaused(paused) ?: SurroundProtocol.ERR_INVALID_STATE
+        emitSnapshot()
+        return rc
+    }
+
+    override fun hostRestartSource(atmos: Boolean): Int {
+        val rc = service?.hostRestartSource(atmos) ?: SurroundProtocol.ERR_INVALID_STATE
+        emitSnapshot()
+        return rc
     }
 
     override fun clearSourceMessage() {
@@ -443,6 +476,11 @@ class ServiceSurroundBridge(context: Context) : SurroundBridge, SurroundService.
             ""
         }
 
+        val playback = if (svc != null && svcMode == SurroundService.MODE_HOST && hasEngine) {
+            svc.hostPlayback()
+        } else {
+            null
+        }
         _snapshots.value = SurroundEngineSnapshot(
             available = available,
             phase = phase,
@@ -462,6 +500,10 @@ class ServiceSurroundBridge(context: Context) : SurroundBridge, SurroundService.
                 ""
             },
             hostStreamingElapsedMs = if (hostStreamStartedAtMs == 0L) 0L else nowMs - hostStreamStartedAtMs,
+            hostHasFile = playback != null,
+            hostPaused = playback?.get(0) == 1L,
+            hostPositionMs = playback?.get(1) ?: 0L,
+            hostDurationMs = playback?.get(2) ?: 0L,
             rosterIds = rosterIdsList,
             rosterRoles = rosterRolesList,
             rosterNames = rosterNamesList,

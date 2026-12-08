@@ -53,6 +53,10 @@ sealed interface PartyUiState {
         val isConnecting: Boolean = false,
         val isAuthenticating: Boolean = false,
         val errorBanner: InlineBannerModel? = null,
+        /** "Find host" is scanning the network. */
+        val isScanning: Boolean = false,
+        /** Party hosts the last scan found (their reply addresses), in the order they answered. */
+        val nearbyHosts: List<String> = emptyList(),
     ) : PartyUiState
 
     data class Active(
@@ -61,7 +65,10 @@ sealed interface PartyUiState {
         val pairingCode: String,
         val statusText: String,
         val clockLocked: Boolean,
+        /** The other phones (host: its guests; guest: the host and the other guests). */
         val peers: List<PhoneChipModel>,
+        /** Every phone in the party, this one included, for the Connected devices list. */
+        val phones: List<PhoneChipModel> = emptyList(),
         val queue: List<PartyTrackUi>,
         val currentTrackIndex: Int,
         val isPlaying: Boolean,

@@ -339,7 +339,7 @@ fn calibration_end_to_end_matches_truth_within_one_sample() {
     silent_wav(&path, 40);
     assert_eq!(
         host.core()
-            .set_source_file(std::fs::File::open(&path).unwrap()),
+            .set_source_file(std::fs::File::open(&path).unwrap(), false),
         OK
     );
     let _ = std::fs::remove_file(&path);

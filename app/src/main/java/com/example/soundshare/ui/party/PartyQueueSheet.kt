@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -271,19 +272,31 @@ fun PartyQueueSheetContent(
     }.orEmpty()
     val removedFormat = stringResource(R.string.party_queue_removed_fmt, cleanedUndoTitle)
 
+    val latestUndoTrack by rememberUpdatedState(undoTrack)
+    val latestOnUndoTimeout by rememberUpdatedState(onUndoTimeout)
     LaunchedEffect(undoTrack?.id) {
         val target = undoTrack ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = removedFormat,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Short,
-        )
-        if (target.id == undoTrack.id) {
-            if (result == SnackbarResult.ActionPerformed) {
-                onUndoRemove()
-            } else {
-                onUndoTimeout()
+        var resolved = false
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = removedFormat,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short,
+            )
+            resolved = true
+            if (target.id == latestUndoTrack?.id) {
+                if (result == SnackbarResult.ActionPerformed) {
+                    onUndoRemove()
+                } else {
+                    onUndoTimeout()
+                }
             }
+        } finally {
+            // The sheet closed (or left composition) before Undo was tapped or timed out: the
+            // removal still has to reach the engine, or the song stays in everyone's queue. A
+            // newer removal restarting this effect is not this case: it already committed
+            // this one, and latestUndoTrack is then the new track.
+            if (!resolved && target.id == latestUndoTrack?.id) latestOnUndoTimeout()
         }
     }
 
@@ -769,6 +782,24 @@ private fun PartyQueueRow(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
+                IconButton(
+                    onClick = {
+                        if (hapticEnabled) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        }
+                        onRemove()
+                    },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("party_queue_remove_${track.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = stringResource(R.string.party_queue_remove, cleanedTrack.title),
+                        tint = colors.inkPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
                 if (totalCount > 1) {
                     IconButton(

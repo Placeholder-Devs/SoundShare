@@ -88,6 +88,13 @@ struct FileFeed {
     src: FileSource,
     conv: Option<SourceSrc>,
     fifo: [VecDeque<i32>; NUM_ROLES],
+    /// Paused by the host user: the epoch keeps running on digital silence, so speakers stay
+    /// locked, and the file resumes where it stopped.
+    paused: bool,
+    /// File frames packetized so far (wire rate, 48 kHz): the playback position.
+    played: u64,
+    /// The file's length at the wire rate, if its container declares one.
+    total: Option<u64>,
 }
 
 struct CaptureFeed {
@@ -992,6 +999,34 @@ impl HostCore {
         st.state = state::HOST_LISTENING;
     }
 
+    /// `nativeHostSetPaused`: pauses or resumes the current file. While paused the stream
+    /// carries digital silence (same epoch, speakers stay locked); audio already sent still
+    /// plays out, so the change is heard after the playout delay. No file playing →
+    /// `ERR_INVALID_STATE`.
+    pub fn set_paused(&self, paused: bool) -> i32 {
+        let mut st = lock(&self.st);
+        match st.stream.as_mut().map(|s| &mut s.feed) {
+            Some(Feed::File(f)) => {
+                if f.paused != paused {
+                    log::info!("source file {}", if paused { "paused" } else { "resumed" });
+                }
+                f.paused = paused;
+                OK
+            }
+            _ => ERR_INVALID_STATE,
+        }
+    }
+
+    /// `nativeHostGetPlayback`: `(paused, position_ms, duration_ms)` of the current file
+    /// (`duration_ms` 0 when the container declares none), or `None` when no file plays.
+    pub fn playback(&self) -> Option<(bool, u64, u64)> {
+        let st = lock(&self.st);
+        match st.stream.as_ref().map(|s| &s.feed) {
+            Some(Feed::File(f)) => Some((f.paused, f.played / 48, f.total.unwrap_or(0) / 48)),
+            _ => None,
+        }
+    }
+
     /// User stop of the current stream (keeps the session).
     pub fn stop_stream(&self) -> i32 {
         let mut st = lock(&self.st);
@@ -1005,15 +1040,16 @@ impl HostCore {
 
     /// `nativeHostSetSourceFile`: opens a file and starts a new epoch from it. Lossless files
     /// go through core's symphonia `FileSource`; a file it can't read is offered to the
-    /// platform Dolby decoder (SPEC §12.1a, D24), which is lossy and never bit-perfect.
-    pub fn set_source_file(&self, file: std::fs::File) -> i32 {
+    /// platform Dolby decoder (SPEC §12.1a, D24), which is lossy and never bit-perfect. `atmos` selects Atmos
+    /// object rendering for Atmos tracks instead of their 5.1 core mix (see `media_ndk`).
+    pub fn set_source_file(&self, file: std::fs::File, atmos: bool) -> i32 {
         let spare = file.try_clone().ok();
         let src = match FileSource::open(Box::new(file), None) {
             Ok(s) => s,
             Err(e @ soundshare_core::error::Error::Unsupported(_)) => {
                 let opened = spare
                     .ok_or(e.clone())
-                    .and_then(crate::media_ndk::open_platform_decoder)
+                    .and_then(|f| crate::media_ndk::open_platform_decoder(f, atmos))
                     .and_then(FileSource::from_external);
                 match opened {
                     Ok(s) => {
@@ -1053,10 +1089,17 @@ impl HostCore {
         if st.stream.is_some() {
             self.stop_stream_locked(&mut st, stop_reason::RECONFIGURE);
         }
+        let total = src.total_frames().map(|n| {
+            (u128::from(n) * u128::from(soundshare_core::limits::SAMPLE_RATE)
+                / u128::from(src.sample_rate().max(1))) as u64
+        });
         let feed = Feed::File(Box::new(FileFeed {
             src,
             conv,
             fifo: Default::default(),
+            paused: false,
+            played: 0,
+            total,
         }));
         let now = self.now_us();
         let pts = self.start_pts(&st, now);
@@ -1095,10 +1138,17 @@ impl HostCore {
                 self.packetize_locked(st, outs, now);
                 continue;
             }
+            if matches!(&s.feed, Feed::File(f) if f.paused) {
+                let n = (target - s.produced).min(48_000) as usize;
+                let outs: RoleOutputs = std::array::from_fn(|_| vec![0i32; n]);
+                self.packetize_locked(st, outs, now);
+                continue;
+            }
             let Feed::File(f) = &mut s.feed else { return };
             let avail = f.fifo.first().map(VecDeque::len).unwrap_or(0) as u64;
             if avail > 0 {
                 let n = avail.min(target - s.produced) as usize;
+                f.played = f.played.saturating_add(n as u64);
                 let outs: RoleOutputs = std::array::from_fn(|r| {
                     f.fifo
                         .get_mut(r)

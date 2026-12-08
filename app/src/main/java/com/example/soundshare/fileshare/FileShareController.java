@@ -384,18 +384,18 @@ public final class FileShareController implements NativeFileShareEngine.Callback
                 break;
             case NativeFileShareEngine.ST_CONNECTING:
                 lastClockLocked = false;
-                if (f != null) f.setSyncStatus(false, lastTotalPhones, false);
+                if (f != null) f.setSyncStatus(false, otherPhones(), false);
                 setStatus(err == 0 ? "Connecting to host…" : "Connection lost, reconnecting…");
                 break;
             case NativeFileShareEngine.ST_AUTHENTICATING:
                 lastClockLocked = false;
-                if (f != null) f.setSyncStatus(false, lastTotalPhones, false);
+                if (f != null) f.setSyncStatus(false, otherPhones(), false);
                 setStatus("Checking pairing code…");
                 break;
             case NativeFileShareEngine.ST_CONNECTED:
                 if (f != null) {
                     f.setSessionInfo(false, sessionHostIp);
-                    f.setSyncStatus(lastClockLocked, lastTotalPhones, false);
+                    f.setSyncStatus(lastClockLocked, otherPhones(), false);
                 }
                 setStatus("Connected · Syncing clock…");
                 break;
@@ -532,9 +532,47 @@ public final class FileShareController implements NativeFileShareEngine.Callback
         });
     }
 
+    /**
+     * Every phone in the party for the Connected devices list: the host first, then the guests
+     * the host reports. The host lists itself; a guest finds itself among the guests by name
+     * (the engine does not tell it its peer id), so a duplicate name may mark the wrong one.
+     */
+    private void publishPartyPhones(FileShareFragment f, List<FsProtocol.Peer> guests) {
+        int n = guests.size() + 1;
+        String[] names = new String[n];
+        int[] roles = new int[n];
+        boolean[] synced = new boolean[n];
+        String own = deviceName();
+        names[0] = host ? own : (hostName.isEmpty() ? "" : hostName);
+        roles[0] = FileShareFragment.PHONE_HOST | (host ? FileShareFragment.PHONE_SELF : 0);
+        synced[0] = true; // the host is the clock
+        boolean selfMarked = host;
+        for (int i = 0; i < guests.size(); i++) {
+            FsProtocol.Peer p = guests.get(i);
+            names[i + 1] = p.name == null ? "" : p.name;
+            synced[i + 1] = p.synced;
+            if (!selfMarked && own.trim().equals(names[i + 1].trim())) {
+                roles[i + 1] = FileShareFragment.PHONE_SELF;
+                selfMarked = true;
+            }
+        }
+        f.setPartyPhones(names, roles, synced);
+    }
+
+    /**
+     * Guest: the other phones in the party (the host and the other guests), as the UI's
+     * connected count means everywhere ("phones connected to this one", 0 = none). The host
+     * reports its guests the same way.
+     */
+    private int otherPhones() {
+        return Math.max(0, lastTotalPhones - 1);
+    }
+
     private void onPeers(int count, String name, byte[] data) {
         List<FsProtocol.Peer> peers = FsProtocol.parsePeers(data);
         FileShareFragment f = fragment();
+        if (!host && name != null && !name.isEmpty()) hostName = name;
+        if (f != null) publishPartyPhones(f, peers);
         if (host) {
             int synced = 0;
             for (FsProtocol.Peer p : peers) if (p.synced) synced++;
@@ -547,12 +585,11 @@ public final class FileShareController implements NativeFileShareEngine.Callback
                 f.setSyncStatus(allSynced, peers.size(), true);
             }
         } else {
-            if (name != null && !name.isEmpty()) hostName = name;
             lastTotalPhones = Math.max(1, count + 1);
             setStatus("Connected to " + (hostName.isEmpty() ? "host" : hostName)
                     + " · " + lastTotalPhones + (lastTotalPhones == 1 ? " phone" : " phones"));
             if (f != null) {
-                f.setSyncStatus(lastClockLocked, lastTotalPhones, false);
+                f.setSyncStatus(lastClockLocked, otherPhones(), false);
             }
         }
     }
@@ -590,7 +627,7 @@ public final class FileShareController implements NativeFileShareEngine.Callback
         if (!host && clockLocked != lastClockLocked) {
             lastClockLocked = clockLocked;
             if (f != null) {
-                f.setSyncStatus(clockLocked, lastTotalPhones, false);
+                f.setSyncStatus(clockLocked, otherPhones(), false);
             }
         }
         if (f != null && cur != null) {

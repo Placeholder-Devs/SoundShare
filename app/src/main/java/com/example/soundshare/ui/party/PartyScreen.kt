@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -363,6 +364,16 @@ fun PartyJoinFormScreen(
                     enabled = !busy,
                 )
 
+                if (!busy && (state.isScanning || state.nearbyHosts.isNotEmpty())) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    NearbyPartyHosts(
+                        hosts = state.nearbyHosts,
+                        scanning = state.isScanning,
+                        selectedIp = cleanIp,
+                        onPick = onIpChange,
+                    )
+                }
+
                 if (busy) {
                     Spacer(modifier = Modifier.height(14.dp))
                     InsetWell {
@@ -402,6 +413,7 @@ fun PartyJoinFormScreen(
                             label = stringResource(R.string.party_join_find_host),
                             icon = Icons.Rounded.Search,
                             onClick = onScanForHost,
+                            enabled = !state.isScanning,
                             modifier = Modifier.weight(1f),
                         )
                     },
@@ -441,6 +453,73 @@ fun PartyJoinFormScreen(
             }
         },
     )
+}
+
+/** Party hosts found by "Find host"; tapping one fills in its address. */
+@Composable
+private fun NearbyPartyHosts(
+    hosts: List<String>,
+    scanning: Boolean,
+    selectedIp: String,
+    onPick: (String) -> Unit,
+) {
+    val colors = SoundShareThemeTokens.colors
+    Text(
+        text = stringResource(R.string.party_nearby_title),
+        style = MaterialTheme.typography.labelMedium,
+        color = colors.inkSecondary,
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    InsetWell {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            hosts.forEach { ip ->
+                val selected = ip == selectedIp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) { onPick(ip) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.party_nearby_host_fmt, ip),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (selected) colors.inkPeak else colors.inkPrimary,
+                    )
+                    if (selected) {
+                        Text(
+                            text = stringResource(R.string.party_nearby_selected),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary,
+                        )
+                    }
+                }
+            }
+            if (scanning) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = colors.inkPrimary,
+                    )
+                    Text(
+                        text = stringResource(R.string.party_nearby_scanning),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.inkSecondary,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -682,6 +761,7 @@ fun PartyActiveScreen(
                             statusText = state.statusText,
                             clockLocked = state.clockLocked,
                             peers = state.peers,
+                            phones = state.phones,
                         )
 
                         PartyThisPhoneOutputCard(
@@ -826,9 +906,13 @@ private fun PartyConnectedDevicesCard(
     statusText: String,
     clockLocked: Boolean,
     peers: List<PhoneChipModel>,
+    phones: List<PhoneChipModel> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val colors = SoundShareThemeTokens.colors
+    // Every phone in the party (this one included) once the host has reported its guests;
+    // until then, the other phones.
+    val shown = phones.ifEmpty { peers }
 
     TonalSurfaceCard(
         modifier = modifier
@@ -858,7 +942,8 @@ private fun PartyConnectedDevicesCard(
                     modifier = Modifier.align(Alignment.CenterVertically),
                 ) {
                     Text(
-                        text = peers.size.toString(),
+                        // No guests yet: 0, next to "No listeners yet". Otherwise every phone.
+                        text = (if (peers.isEmpty()) 0 else shown.size).toString(),
                         style = SoundShareThemeTokens.tabular.statSm,
                         color = if (peers.isNotEmpty()) colors.inkPeak else colors.inkSecondary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -887,7 +972,7 @@ private fun PartyConnectedDevicesCard(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
-            PhoneChipRow(phones = peers)
+            PhoneChipRow(phones = shown)
         }
     }
 }

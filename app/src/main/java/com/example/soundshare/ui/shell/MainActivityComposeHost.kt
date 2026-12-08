@@ -199,6 +199,7 @@ class MainActivityComposeHost(
     private var cachedPartyStatusText: String = appContext.getString(R.string.party_status_ready)
     private var cachedPartySynced: Boolean = false
     private var cachedPartyPeers: List<PhoneChipModel> = emptyList()
+    private var cachedPartyPhones: List<PhoneChipModel> = emptyList()
     private var cachedPartyIsPlaying: Boolean = false
     private var cachedPartyPosMs: Int = 0
     private var cachedPartyChannelMode: StereoChannelMode = StereoChannelMode.STEREO
@@ -983,26 +984,29 @@ class MainActivityComposeHost(
                         val summary = activeRoles.ifBlank {
                             appContext.getString(R.string.direct_waiting_speakers_short)
                         }
+                        // A file can be paused and restarted, and has a position (and a length
+                        // when its container declares one); other sources are live streams.
+                        val fileKnownLength = host.hasFile && host.durationMs > 0
                         GlobalMediaBarModel(
                             trackId = "surround-host-$cleanedTitle",
                             title = cleanedTitle,
                             subtitle = summary,
-                            isPlaying = host.isStreaming,
-                            positionMs = 0,
-                            durationMs = 0,
+                            isPlaying = host.isStreaming && !host.isPaused,
+                            positionMs = if (host.hasFile) host.positionMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else 0,
+                            durationMs = if (fileKnownLength) host.durationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else 0,
                             hasNext = false,
                             isHost = true,
                             isSynced = host.roster.isNotEmpty(),
                             mode = ActiveMode.SURROUND,
                             artist = summary,
                             elapsedText = host.elapsedText,
-                            canPlayPause = false,
-                            canPrev = false,
+                            canPlayPause = host.hasFile,
+                            canPrev = host.hasFile,
                             canNext = false,
                             canSeek = false,
                             connectedCount = host.roster.size,
                             activeSessionSummary = summary,
-                            isLiveStream = true,
+                            isLiveStream = !fileKnownLength,
                         )
                     } else {
                         null
@@ -1057,6 +1061,7 @@ class MainActivityComposeHost(
                 onMediaPlayPause = {
                     when (globalMediaBar?.mode) {
                         ActiveMode.PARTY -> partyViewModel.playPause()
+                        ActiveMode.SURROUND -> surroundViewModel.toggleHostPause()
                         ActiveMode.DIRECT_SEND -> directViewModel.toggleSendPlayPause()
                         ActiveMode.DIRECT_RECEIVE -> directViewModel.toggleReceivePlayPause()
                         ActiveMode.DIRECT_DUPLEX -> directViewModel.toggleDuplexPlayPause()
@@ -1066,6 +1071,7 @@ class MainActivityComposeHost(
                 onMediaPrev = {
                     when (globalMediaBar?.mode) {
                         ActiveMode.PARTY -> partyViewModel.prev()
+                        ActiveMode.SURROUND -> surroundViewModel.restartHostTrack()
                         ActiveMode.DIRECT_RECEIVE -> directViewModel.skipReceivePrev()
                         ActiveMode.DIRECT_DUPLEX -> directViewModel.skipDuplexPrev()
                         else -> Unit
@@ -1883,6 +1889,29 @@ class MainActivityComposeHost(
         recomputeActiveSession()
     }
 
+    override fun onPartyPhones(names: Array<String>, roles: IntArray, synced: BooleanArray) {
+        cachedPartyPhones = names.indices.map { i ->
+            val role = roles.getOrElse(i) { 0 }
+            val isHost = role and FileShareFragment.PHONE_HOST != 0
+            val isSelf = role and FileShareFragment.PHONE_SELF != 0
+            PhoneChipModel(
+                id = i + 1,
+                name = names[i].ifBlank {
+                    appContext.getString(if (isHost) R.string.party_phone_host_unnamed else R.string.party_peer_numbered, i)
+                },
+                status = if (synced.getOrElse(i) { false }) LedStatus.LIVE else LedStatus.WARNING,
+                roleLabel = when {
+                    isHost && isSelf -> appContext.getString(R.string.party_phone_role_host_self)
+                    isHost -> appContext.getString(R.string.party_phone_role_host)
+                    isSelf -> appContext.getString(R.string.party_phone_role_self)
+                    else -> null
+                },
+                canRemove = false,
+            )
+        }
+        publishActivePartyIfActive()
+    }
+
     override fun onStatus(status: String) {
         cachedPartyStatusText = status
         when (val cur = _partyState.value) {
@@ -1908,6 +1937,27 @@ class MainActivityComposeHost(
     override fun onPeerIp(ip: String) {
         _partyState.update { cur ->
             if (cur is PartyUiState.JoinForm) cur.copy(hostIp = ip) else cur
+        }
+    }
+
+    override fun onNearbyHosts(hostIps: List<String>, done: Boolean) {
+        if (done && hostIps.size == 1) saveRecentIp(hostIps[0])
+        _partyState.update { cur ->
+            if (cur !is PartyUiState.JoinForm) return@update cur
+            val next = cur.copy(isScanning = !done, nearbyHosts = hostIps)
+            when {
+                // One party nearby: fill it in, as the old single-host scan did.
+                done && hostIps.size == 1 -> next.copy(hostIp = hostIps[0], errorBanner = null)
+                done && hostIps.isEmpty() -> next.copy(
+                    errorBanner = InlineBannerModel(
+                        message = appContext.getString(R.string.party_scan_none_found),
+                        tone = BannerTone.INFO,
+                        dismissible = true,
+                    ),
+                )
+                !done && hostIps.isEmpty() -> next.copy(errorBanner = null)
+                else -> next
+            }
         }
     }
 
@@ -2132,6 +2182,7 @@ class MainActivityComposeHost(
         cachedPartyHostIp = ""
         cachedPartySynced = false
         cachedPartyPeers = emptyList()
+        cachedPartyPhones = emptyList()
         cachedPartyTrackIndex = -1
         cachedPartyPosMs = 0
         currentTrackDurationMs = 0
@@ -2198,6 +2249,7 @@ class MainActivityComposeHost(
             statusText = cachedPartyStatusText,
             clockLocked = cachedPartySynced,
             peers = cachedPartyPeers,
+            phones = cachedPartyPhones,
             queue = queueUi,
             currentTrackIndex = cachedPartyTrackIndex,
             isPlaying = cachedPartyIsPlaying,

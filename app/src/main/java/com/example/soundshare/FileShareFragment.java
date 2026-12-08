@@ -35,14 +35,25 @@ public class FileShareFragment {
         default void onTrackDownload(int position, FileQueueItem item) {}
     }
 
+    /** {@link PartyStateSink#onPartyPhones} role bits. */
+    public static final int PHONE_HOST = 1;
+    public static final int PHONE_SELF = 2;
+
     public interface PartyStateSink {
         void onDeviceIp(String ip);
         void onPairingCode(@Nullable String code);
         void onSessionInfo(boolean isHost, @Nullable String hostIp);
         void onSyncStatus(boolean synced, int peerCount, boolean isHost);
+        /**
+         * Every phone in the party, this one included, in display order. {@code roles[i]} is a
+         * bit set of {@link #PHONE_HOST} and {@link #PHONE_SELF}.
+         */
+        void onPartyPhones(String[] names, int[] roles, boolean[] synced);
         void onStatus(String status);
         void onPeerIp(String ip);
         void onScanResult(@Nullable String hostIp);
+        /** Party hosts found so far by the Nearby scan (reply source addresses); {@code done} = scan over. */
+        void onNearbyHosts(List<String> hostIps, boolean done);
         void onQueueUpdated(List<FileQueueItem> items, int currentPlayingIndex);
         void onQueueMovedLocally(int fromPosition, int toPosition);
         void onConnectedUiShown();
@@ -112,6 +123,11 @@ public class FileShareFragment {
         if (s != null) s.onSyncStatus(synced, peerCount, isHost);
     }
 
+    public void setPartyPhones(String[] names, int[] roles, boolean[] synced) {
+        PartyStateSink s = sink;
+        if (s != null) s.onPartyPhones(names, roles, synced);
+    }
+
     public void setStatus(String status) {
         PartyStateSink s = sink;
         if (s != null) s.onStatus(status != null ? status : "");
@@ -121,6 +137,11 @@ public class FileShareFragment {
         peerIp = ip != null ? ip.trim() : "";
         PartyStateSink s = sink;
         if (s != null) s.onPeerIp(peerIp);
+    }
+
+    public void showNearbyHosts(List<String> hostIps, boolean done) {
+        PartyStateSink s = sink;
+        if (s != null) s.onNearbyHosts(hostIps != null ? new ArrayList<>(hostIps) : new ArrayList<>(), done);
     }
 
     public void showScanResult(@Nullable String hostIp) {

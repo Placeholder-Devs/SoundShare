@@ -70,6 +70,10 @@ pub trait ExternalDecoder: Send {
     fn next_interleaved(&mut self) -> Result<Option<Vec<f32>>>;
     /// A short name for logs, such as the platform codec name.
     fn name(&self) -> &str;
+    /// Stream length in frames at [`Self::sample_rate`], if the container declares one.
+    fn total_frames(&self) -> Option<u64> {
+        None
+    }
 }
 
 enum Backend {
@@ -205,6 +209,13 @@ impl FileSource {
     /// Declared source depth, if known.
     pub fn source_bits(&self) -> Option<u32> {
         self.bits
+    }
+    /// Declared stream length in frames at [`Self::sample_rate`], if known.
+    pub fn total_frames(&self) -> Option<u64> {
+        match &self.backend {
+            Backend::External(d) => d.total_frames(),
+            Backend::Symphonia { .. } => self.total_frames,
+        }
     }
 
     /// Decodes the next packet. `Ok(None)` at end of stream. A panic inside symphonia is

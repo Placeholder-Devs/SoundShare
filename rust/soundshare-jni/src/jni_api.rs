@@ -634,13 +634,63 @@ pub extern "system" fn Java_com_example_soundshare_surround_NativeSurroundEngine
     _cls: JClass,
     h: jlong,
     detached_fd: jint,
+    atmos: jboolean,
 ) -> jint {
     guard(Some(h), ERR_PANIC, || {
         // Ownership of the fd is taken first, so it is closed on every error path.
         let Some(file) = crate::sys::file_from_detached_fd(detached_fd) else {
             return ERR_INVALID_ARG;
         };
-        with_host(h, move |x| x.core().set_source_file(file))
+        let atmos = atmos != 0;
+        with_host(h, move |x| x.core().set_source_file(file, atmos))
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_example_soundshare_surround_NativeSurroundEngine_nativeHostSetPaused(
+    _env: JNIEnv,
+    _cls: JClass,
+    h: jlong,
+    paused: jboolean,
+) -> jint {
+    guard(Some(h), ERR_PANIC, || {
+        with_host(h, |x| x.core().set_paused(paused != 0))
+    })
+}
+
+/// Fills `out[0..3]` with `[paused 0/1, position_ms, duration_ms (0 = unknown)]`. No file
+/// playing → `ERR_INVALID_STATE` and `out` untouched.
+#[no_mangle]
+pub extern "system" fn Java_com_example_soundshare_surround_NativeSurroundEngine_nativeHostGetPlayback(
+    env: JNIEnv,
+    _cls: JClass,
+    h: jlong,
+    out: JLongArray,
+) -> jint {
+    guard(Some(h), ERR_PANIC, || {
+        if out.is_null() || !env.get_array_length(&out).is_ok_and(|n| n >= 3) {
+            let _ = env.exception_clear();
+            return ERR_INVALID_ARG;
+        }
+        let e = match entry(h) {
+            Ok(e) => e,
+            Err(c) => return c,
+        };
+        let Engine::Host(x) = &e.engine else {
+            return ERR_INVALID_STATE;
+        };
+        let Some((paused, pos_ms, dur_ms)) = x.core().playback() else {
+            return ERR_INVALID_STATE;
+        };
+        let clamp = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+        let vals = [i64::from(paused), clamp(pos_ms), clamp(dur_ms)];
+        match env.set_long_array_region(&out, 0, &vals) {
+            Ok(()) => OK,
+            Err(_) => {
+                let _ = env.exception_clear();
+                ERR_INTERNAL
+            }
+        }
     })
 }
 

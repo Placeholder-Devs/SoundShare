@@ -53,6 +53,7 @@ private data class LocalSurroundState(
     val codecMode: SurroundCodecMode = SurroundCodecMode.PCM_24,
     val bassManagement: Boolean = false,
     val virtual51: Boolean = false,
+    val atmos: Boolean = false,
     val pendingRestartHost: Boolean = false,
     val hostIpInput: String = "",
     val codeInput: String = "",
@@ -164,6 +165,19 @@ class SurroundViewModel(
         localState.update { it.copy(virtual51 = enabled) }
     }
 
+    /** 5.1 (false, default) or Dolby Atmos (true); while hosting, reopens the current file. */
+    fun setAtmos(enabled: Boolean) {
+        if (localState.value.atmos == enabled) return
+        localState.update { it.copy(atmos = enabled) }
+        val snap = bridge.snapshots.value
+        if (snap.hasEngine && snap.serviceMode == 2 && snap.phase != SurroundUi.PHASE_STOPPING) {
+            val rc = bridge.hostReopenSource(enabled)
+            if (rc != SurroundProtocol.OK) {
+                localState.update { it.copy(localErrorMessage = SurroundProtocol.errorMessage(rc)) }
+            }
+        }
+    }
+
     fun startSession() {
         val snap = bridge.snapshots.value
         val local = localState.value
@@ -237,8 +251,27 @@ class SurroundViewModel(
         bridge.stopSession()
     }
 
+    /** Host: pauses or resumes the playing file. */
+    fun toggleHostPause() {
+        val snap = bridge.snapshots.value
+        if (!snap.hostHasFile) return
+        val rc = bridge.hostSetPaused(!snap.hostPaused)
+        if (rc != SurroundProtocol.OK) {
+            localState.update { it.copy(localErrorMessage = SurroundProtocol.errorMessage(rc)) }
+        }
+    }
+
+    /** Host: plays the current file again from the start (same Surround mode). */
+    fun restartHostTrack() {
+        if (!bridge.snapshots.value.hostHasFile) return
+        val rc = bridge.hostRestartSource(localState.value.atmos)
+        if (rc != SurroundProtocol.OK) {
+            localState.update { it.copy(localErrorMessage = SurroundProtocol.errorMessage(rc)) }
+        }
+    }
+
     fun onSourceFilePicked(uri: Uri, mimeType: String?, displayName: String?) {
-        val rc = bridge.hostSetSourceUri(uri, mimeType, displayName)
+        val rc = bridge.hostSetSourceUri(uri, mimeType, displayName, localState.value.atmos)
         if (rc != SurroundProtocol.OK && rc != SurroundProtocol.ERR_UNSUPPORTED) {
             localState.update { it.copy(localErrorMessage = SurroundProtocol.errorMessage(rc)) }
         }
@@ -620,6 +653,7 @@ class SurroundViewModel(
                 codecMode = local.codecMode,
                 bassManagement = local.bassManagement,
                 virtual51 = local.virtual51,
+                atmos = local.atmos,
                 errorBanner = errMsg?.let { InlineBannerModel(message = it, tone = BannerTone.ERROR) },
             )
         }
@@ -771,10 +805,19 @@ class SurroundViewModel(
             isStreaming = isStreaming,
             isCalibrating = isCalibrating,
             virtual51 = upmix,
+            atmos = local.atmos,
             trackName = trackName,
             formatBadge = formatBadge,
-            elapsedText = elapsedText,
+            elapsedText = if (snap.hostHasFile) {
+                SurroundUi.playbackText(snap.hostPositionMs, snap.hostDurationMs)
+            } else {
+                elapsedText
+            },
             slots = slots,
+            hasFile = snap.hostHasFile,
+            isPaused = snap.hostPaused,
+            positionMs = snap.hostPositionMs,
+            durationMs = snap.hostDurationMs,
             roster = roster,
             calibrationStatus = snap.calMessage,
             calibrationResults = snap.calLines,

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- devenv/ resources. Prefix every resource name with dev_ so nothing collides with the app's. -->
+<resources>
+    <string name="dev_workspace_title">dev://workspace</string>
+    <string name="dev_workspace_subtitle">⚠ experiments · not shipped UI</string>
+    <string name="dev_workspace_intro">SoundShare %1$s · hidden developer workspace. Everything here lives in devenv/ and can break freely. Pick an experiment.</string>
+    <string name="dev_back">Back to experiments</string>
+    <string name="dev_exit">Leave the workspace</string>
+</resources>

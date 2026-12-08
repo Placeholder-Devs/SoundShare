@@ -30,6 +30,16 @@
     <string name="surround_change_track">Change track</string>
     <string name="surround_nothing_playing">Nothing playing yet</string>
     <string name="surround_nothing_playing_hint">Choose a FLAC, WAV, MKV, or Dolby Atmos file to stream.</string>
+    <string name="surround_pause">Pause</string>
+    <string name="surround_resume">Play</string>
+    <string name="surround_restart_track">Play from the start</string>
+    <string name="surround_paused_note">Paused · speakers stay connected</string>
+    <string name="surround_mode_label">Surround mode</string>
+    <string name="surround_mode_51">5.1</string>
+    <string name="surround_mode_atmos">Dolby Atmos</string>
+    <string name="surround_mode_51_desc">Dolby Atmos tracks play their standard 5.1 mix.</string>
+    <string name="surround_mode_atmos_desc">Dolby Atmos tracks are rendered with their height and object sound, folded into the 5.1 speakers.</string>
+    <string name="surround_mode_switch_note">Switching restarts the current Dolby track.</string>
     <string name="surround_virtual51">Virtual 5.1</string>
     <string name="surround_virtual51_desc">Upmixes stereo tracks to fill all 5.1 speakers</string>
     <string name="surround_virtual51_on">On</string>

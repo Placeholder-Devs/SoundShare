@@ -1130,7 +1130,13 @@ private fun SharedPlayerBottomDock(
             BottomDockActionPill(
                 icon = modeIcon(mode),
                 label = activeModeText,
-                badgeCount = connectedCount,
+                // Party counts every phone in the party, this one included, so the host and
+                // its guests show the same number.
+                badgeCount = if (mode == ActiveMode.PARTY && connectedCount > 0) {
+                    connectedCount + 1
+                } else {
+                    connectedCount
+                },
                 onClick = onOpenActiveMode,
                 hapticEnabled = hapticEnabled,
                 modifier = pillModifier.testTag("shared_player_dock_active_mode"),

@@ -48,6 +48,7 @@ sealed interface SurroundUiState {
         val codecMode: SurroundCodecMode = SurroundCodecMode.PCM_24,
         val bassManagement: Boolean = false,
         val virtual51: Boolean = false,
+        val atmos: Boolean = false,
         val errorBanner: InlineBannerModel? = null,
     ) : SurroundUiState
 
@@ -59,10 +60,17 @@ sealed interface SurroundUiState {
         val isStreaming: Boolean,
         val isCalibrating: Boolean,
         val virtual51: Boolean,
+        val atmos: Boolean = false,
         val trackName: String,
         val formatBadge: String,
         val elapsedText: String,
         val slots: List<SurroundSlotUi>,
+        /** A file is playing: Play/Pause and Restart apply. */
+        val hasFile: Boolean = false,
+        val isPaused: Boolean = false,
+        val positionMs: Long = 0L,
+        /** 0 = unknown length. */
+        val durationMs: Long = 0L,
         val roster: List<PhoneChipModel>,
         val calibrationStatus: String,
         val calibrationResults: List<String>,

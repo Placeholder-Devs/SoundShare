@@ -71,6 +71,19 @@ public class SurroundUiTest {
     }
 
     @Test
+    public void dolbyContainersReachNativeWhateverMimeThePickerReports() {
+        // Android's storage provider reports every .m4a as audio/mpeg (seen on an SM-S948B
+        // with a Dolby Atmos M4A); the extension wins for containers that may hold Dolby.
+        assertNull(SurroundUi.sourceProblem("audio/mpeg", "01. Run It Up.m4a"));
+        assertNull(SurroundUi.sourceProblem("audio/aac", "Atmos.M4A"));
+        assertNull(SurroundUi.sourceProblem("audio/mpeg", "film.mp4"));
+        assertNull(SurroundUi.sourceProblem("audio/mpeg", "film.ec3"));
+        assertNull(SurroundUi.sourceProblem("audio/ogg", "concert.mkv"));
+        // A real MP3 is still refused up front.
+        assertTrue(SurroundUi.sourceProblem("audio/mpeg", "Song.mp3") != null);
+    }
+
+    @Test
     public void lossyFilesAreRefusedWithTheSupportedFormats() {
         String[][] lossy = {
                 {"audio/mpeg", "Song.mp3"}, {null, "Book.m4b"}, {"audio/aac", "x.aac"},
@@ -272,6 +285,17 @@ public class SurroundUiTest {
         assertEquals("Dolby", SurroundUi.formatBadge("track.ec3"));
         assertEquals("MKV", SurroundUi.formatBadge("concert.mkv"));
         assertEquals("", SurroundUi.formatBadge(null));
+    }
+
+    @Test
+    public void surroundModeAffectsOnlyFilesThatMayHoldDolby() {
+        assertFalse(SurroundUi.surroundModeAffects("song.FLAC"));
+        assertFalse(SurroundUi.surroundModeAffects("take.wav"));
+        assertTrue(SurroundUi.surroundModeAffects("Demo_Atmos.m4a"));
+        assertTrue(SurroundUi.surroundModeAffects("movie.mkv"));
+        assertTrue(SurroundUi.surroundModeAffects("album.mka"));
+        assertTrue(SurroundUi.surroundModeAffects("film.ec3"));
+        assertTrue(SurroundUi.surroundModeAffects(null));
     }
 
     @Test

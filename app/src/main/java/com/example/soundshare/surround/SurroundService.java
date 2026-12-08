@@ -133,6 +133,8 @@ public class SurroundService extends Service {
     private long streamingSinceMs = 0;
     // ---- host stream status (SPEC D7: the host plays nothing itself) ----
     private String sourceName = null;
+    /** The last file opened successfully, so a Surround mode switch can reopen it. */
+    private Uri sourceUri = null;
     private String sourceMessage = "";
     private boolean sourceFinished = false;
     private long streamStartMs = 0;
@@ -326,6 +328,7 @@ public class SurroundService extends Service {
                 calLines.clear();
                 calMessage = "";
                 sourceName = null;
+                sourceUri = null;
                 sourceMessage = "";
                 sourceFinished = false;
                 streamStartMs = 0;
@@ -380,6 +383,7 @@ public class SurroundService extends Service {
         NativeSurroundEngine.Callback cb = new EngineCallback();
         long h;
         sourceName = null;
+        sourceUri = null;
         sourceMessage = "";
         sourceFinished = false;
         streamStartMs = 0;
@@ -697,7 +701,7 @@ public class SurroundService extends Service {
 
     /** Opens a lossless 5.1 (or stereo) file and starts a new epoch from it. */
     public int hostSetSourceFile(Uri uri) {
-        return hostSetSourceFile(uri, null);
+        return hostSetSourceFile(uri, null, false);
     }
 
     /**
@@ -706,6 +710,14 @@ public class SurroundService extends Service {
      * host stream panel (never just a transient line). Returns OK when the open was started.
      */
     public int hostSetSourceFile(Uri uri, String displayName) {
+        return hostSetSourceFile(uri, displayName, false);
+    }
+
+    /**
+     * As {@link #hostSetSourceFile(Uri, String)}; {@code atmos} selects Dolby Atmos mode (object
+     * rendering for Atmos tracks) instead of 5.1 mode (their 5.1 core mix).
+     */
+    public int hostSetSourceFile(Uri uri, String displayName, boolean atmos) {
         if (handle == 0 || mode != MODE_HOST || uri == null) return SurroundProtocol.ERR_INVALID_STATE;
         final long h = handle;
         final String name = displayName;
@@ -718,7 +730,7 @@ public class SurroundService extends Service {
                     rc = SurroundProtocol.ERR_IO;
                 } else {
                     int fd = pfd.detachFd(); // native takes ownership (SPEC §16.2)
-                    rc = NativeSurroundEngine.nativeHostSetSourceFile(h, fd);
+                    rc = NativeSurroundEngine.nativeHostSetSourceFile(h, fd, atmos);
                 }
             } catch (Exception e) {
                 rc = SurroundProtocol.ERR_IO;
@@ -726,6 +738,7 @@ public class SurroundService extends Service {
             final int result = rc;
             MAIN.post(() -> {
                 if (result == SurroundProtocol.OK) {
+                    sourceUri = uri;
                     sourceName = name;
                     sourceFinished = false;
                     sourceMessage = "";
@@ -736,6 +749,17 @@ public class SurroundService extends Service {
             });
         }, "ss51-open").start();
         return SurroundProtocol.OK;
+    }
+
+    /**
+     * Reopens the current file in the given Surround mode (the track restarts). Skipped for
+     * files the mode can't affect (FLAC, WAV): returns OK without doing anything.
+     */
+    public int hostReopenSource(boolean atmos) {
+        if (sourceUri == null || !SurroundUi.surroundModeAffects(sourceName)) {
+            return SurroundProtocol.OK;
+        }
+        return hostSetSourceFile(sourceUri, sourceName, atmos);
     }
 
     /** Shows a message in the host stream panel (e.g. a file refused before reaching native). */
@@ -769,6 +793,27 @@ public class SurroundService extends Service {
     }
 
     /** "Start" while hosting: re-arms after a clock-fault stop (SPEC §16.8). */
+    /** Pauses or resumes the current file (speakers stay connected and in sync). */
+    public int hostSetPaused(boolean paused) {
+        if (handle == 0 || mode != MODE_HOST) return SurroundProtocol.ERR_INVALID_STATE;
+        int rc = NativeSurroundEngine.nativeHostSetPaused(handle, paused);
+        notifyListeners();
+        return rc;
+    }
+
+    /** [paused 0/1, position ms, duration ms (0 = unknown)] of the current file, or null. */
+    public long[] hostPlayback() {
+        if (handle == 0 || mode != MODE_HOST) return null;
+        long[] out = new long[3];
+        return NativeSurroundEngine.nativeHostGetPlayback(handle, out) == SurroundProtocol.OK ? out : null;
+    }
+
+    /** Plays the current file again from the start. */
+    public int hostRestartSource(boolean atmos) {
+        if (sourceUri == null) return SurroundProtocol.ERR_INVALID_STATE;
+        return hostSetSourceFile(sourceUri, sourceName, atmos);
+    }
+
     public int hostRestart() {
         if (handle == 0 || mode != MODE_HOST) return SurroundProtocol.ERR_INVALID_STATE;
         return NativeSurroundEngine.nativeHostStart(handle, hostNetHandle());

@@ -163,6 +163,9 @@ public final class SurroundUi {
             "audio/mpeg", "audio/mp3", "audio/aac", "audio/x-aac", "audio/ogg", "audio/opus", "audio/vorbis", "audio/webm",
             "audio/3gpp", "audio/3gpp2", "audio/amr", "audio/amr-wb", "audio/x-ms-wma",
             "audio/midi", "audio/x-midi"};
+    /** Extensions of containers that may hold lossless or Dolby audio: native decides. */
+    private static final String[] MAY_PLAY_EXT = {
+            "flac", "wav", "mka", "mkv", "m4a", "mp4", "ec3", "eac3", "ac3", "ac4"};
     private static final String[] LOSSY_EXT = {
             "mp3", "m4b", "aac", "ogg", "oga", "opus", "wma", "amr", "3gp", "webm",
             "mid", "midi"};
@@ -174,6 +177,13 @@ public final class SurroundUi {
     public static String sourceProblem(String mimeType, String displayName) {
         String mime = mimeType == null ? "" : mimeType.trim().toLowerCase(Locale.ROOT);
         String ext = extension(displayName);
+        // A container that can hold lossless or Dolby audio goes to native, whatever MIME type
+        // the picker reports: Android's storage provider guesses the type from the extension
+        // and calls every .m4a "audio/mpeg" (MP3), which refused Dolby Atmos M4A files.
+        // Native refuses an AAC or DRM-protected one with its own message.
+        for (String e : MAY_PLAY_EXT) {
+            if (ext.equals(e)) return null;
+        }
         for (String m : LOSSY_MIME) {
             if (mime.equals(m)) return lossyMessage(displayName, ext);
         }
@@ -435,6 +445,35 @@ public final class SurroundUi {
             return "Standby — No position yet";
         }
         return "Unknown position";
+    }
+
+    /** "1:23 / 4:18", or "1:23" when the length is unknown (0). */
+    public static String playbackText(long positionMs, long durationMs) {
+        String pos = clockText(positionMs);
+        return durationMs > 0 ? pos + " / " + clockText(durationMs) : pos;
+    }
+
+    private static String clockText(long ms) {
+        long s = Math.max(0, ms) / 1000;
+        long h = s / 3600, m = (s / 60) % 60, sec = s % 60;
+        return h > 0
+                ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec)
+                : String.format(Locale.ROOT, "%d:%02d", m, sec);
+    }
+
+    /**
+     * Whether the 5.1 / Dolby Atmos mode can change how this file plays. False only for files
+     * that can't hold a Dolby track (FLAC, WAV); anything else (MKA/MKV, M4A, ...) may.
+     */
+    public static boolean surroundModeAffects(String fileName) {
+        if (fileName == null) return true;
+        switch (extension(fileName.trim().toLowerCase(Locale.ROOT))) {
+            case "flac":
+            case "wav":
+                return false;
+            default:
+                return true;
+        }
     }
 
     /** Short format badge ("FLAC", "WAV", "Atmos", "Dolby", "MKV", "MKA", "M4A", "MP4"), or "". */

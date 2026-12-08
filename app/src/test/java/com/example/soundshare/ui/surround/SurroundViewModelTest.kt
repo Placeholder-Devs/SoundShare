@@ -60,6 +60,92 @@ class SurroundViewModelTest {
     }
 
     @Test
+    fun surroundMode_defaultsTo51_andAtmosIsPassedWithPickedFile() {
+        val bridge = FakeSurroundBridge(
+            SurroundEngineSnapshot(available = true, defaultDeviceName = "Pixel 8"),
+        )
+        val vm = SurroundViewModel(bridge)
+        vm.selectHostMode(true)
+
+        val idle = vm.uiState.value as SurroundUiState.Idle
+        assertFalse(idle.atmos)
+        vm.onSourceFilePicked(Uri.parse("content://x/song.m4a"), "audio/mp4", "song.m4a")
+        assertEquals(false, bridge.lastPickAtmos)
+
+        vm.setAtmos(true)
+        ShadowLooper.shadowMainLooper().idle()
+        assertTrue((vm.uiState.value as SurroundUiState.Idle).atmos)
+        assertTrue(bridge.reopenCalls.isEmpty()) // not hosting: nothing to reopen
+        vm.onSourceFilePicked(Uri.parse("content://x/song.m4a"), "audio/mp4", "song.m4a")
+        assertEquals(true, bridge.lastPickAtmos)
+    }
+
+    @Test
+    fun hostFile_pauseResumeRestart_andPositionShown() {
+        val playing = SurroundEngineSnapshot(
+            available = true,
+            phase = SurroundUi.PHASE_RUNNING,
+            serviceMode = SurroundService.MODE_HOST,
+            hasEngine = true,
+            engineState = SurroundProtocol.STATE_HOST_STREAMING,
+            hostName = "Studio Host",
+            hostStreamInfo = "Now streaming: Run It Up.m4a  00:05",
+            hostHasFile = true,
+            hostPaused = false,
+            hostPositionMs = 65_000,
+            hostDurationMs = 258_000,
+        )
+        val bridge = FakeSurroundBridge(playing)
+        val vm = SurroundViewModel(bridge)
+        ShadowLooper.shadowMainLooper().idle()
+
+        val active = vm.uiState.value as SurroundUiState.HostActive
+        assertTrue(active.hasFile)
+        assertFalse(active.isPaused)
+        assertEquals("1:05 / 4:18", active.elapsedText)
+
+        vm.toggleHostPause()
+        bridge.emit(playing.copy(hostPaused = true))
+        vm.toggleHostPause()
+        assertEquals(listOf(true, false), bridge.pauseCalls)
+
+        vm.restartHostTrack()
+        assertEquals(listOf(false), bridge.restartCalls) // 5.1 mode by default
+
+        // No file (e.g. stream stopped): the controls do nothing.
+        bridge.emit(playing.copy(hostHasFile = false))
+        vm.toggleHostPause()
+        vm.restartHostTrack()
+        assertEquals(2, bridge.pauseCalls.size)
+        assertEquals(1, bridge.restartCalls.size)
+    }
+
+    @Test
+    fun surroundMode_switchWhileHosting_reopensCurrentFile() {
+        val bridge = FakeSurroundBridge(
+            SurroundEngineSnapshot(
+                available = true,
+                phase = SurroundUi.PHASE_RUNNING,
+                serviceMode = SurroundService.MODE_HOST,
+                hasEngine = true,
+                engineState = SurroundProtocol.STATE_HOST_STREAMING,
+                hostName = "Studio Host",
+                hostMode = SurroundProtocol.MODE_PCM24,
+                hostFlags = 0,
+            ),
+        )
+        val vm = SurroundViewModel(bridge)
+
+        vm.setAtmos(true)
+        vm.setAtmos(true) // no change: no second reopen
+        vm.setAtmos(false)
+        ShadowLooper.shadowMainLooper().idle()
+
+        assertEquals(listOf(true, false), bridge.reopenCalls)
+        assertFalse((vm.uiState.value as SurroundUiState.HostActive).atmos)
+    }
+
+    @Test
     fun hostActive_virtual51RestartFlow_stopsAndRestartsWithVirtual51() {
         val bridge = FakeSurroundBridge(
             SurroundEngineSnapshot(
@@ -263,6 +349,10 @@ private class FakeSurroundBridge(
     val startHostCalls = mutableListOf<StartHostCall>()
     var stopCalled = false
     var lastConnectArgs: Pair<String, String>? = null
+    var lastPickAtmos: Boolean? = null
+    val pauseCalls = mutableListOf<Boolean>()
+    val restartCalls = mutableListOf<Boolean>()
+    val reopenCalls = mutableListOf<Boolean>()
     private var cachedNudgeUs = initial.nudgeUs
     private var cachedDeviceLatencyUs = initial.deviceLatencyUs
 
@@ -288,7 +378,22 @@ private class FakeSurroundBridge(
 
     override fun hostRotateCode(): Int = SurroundProtocol.OK
     override fun hostRestart(): Int = SurroundProtocol.OK
-    override fun hostSetSourceUri(uri: Uri, mimeType: String?, displayName: String?): Int = SurroundProtocol.OK
+    override fun hostSetSourceUri(uri: Uri, mimeType: String?, displayName: String?, atmos: Boolean): Int {
+        lastPickAtmos = atmos
+        return SurroundProtocol.OK
+    }
+    override fun hostSetPaused(paused: Boolean): Int {
+        pauseCalls += paused
+        return SurroundProtocol.OK
+    }
+    override fun hostRestartSource(atmos: Boolean): Int {
+        restartCalls += atmos
+        return SurroundProtocol.OK
+    }
+    override fun hostReopenSource(atmos: Boolean): Int {
+        reopenCalls += atmos
+        return SurroundProtocol.OK
+    }
     override fun clearSourceMessage() = Unit
     override fun hostStartCalibration(peerId: Int): Int = SurroundProtocol.OK
     override fun hostKick(peerId: Int): Int = SurroundProtocol.OK

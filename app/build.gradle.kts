@@ -19,9 +19,38 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes from ~/.gradle/gradle.properties (never from the repo):
+    // SOUNDSHARE_RELEASE_STORE_FILE, _STORE_PASSWORD, _KEY_ALIAS, _KEY_PASSWORD. Without them
+    // assembleRelease still builds, but the APK is unsigned.
+    val releaseStoreFile = providers.gradleProperty("SOUNDSHARE_RELEASE_STORE_FILE").orNull
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = providers.gradleProperty("SOUNDSHARE_RELEASE_STORE_PASSWORD").orNull
+                keyAlias = providers.gradleProperty("SOUNDSHARE_RELEASE_KEY_ALIAS").orNull
+                keyPassword = providers.gradleProperty("SOUNDSHARE_RELEASE_KEY_PASSWORD").orNull
+            }
+        }
+    }
+
+    // Release builds also produce one APK per CPU type (each phone needs only its own copy of
+    // libsoundshare_jni.so), next to the universal APK. Debug builds stay a single app-debug.apk.
+    splits {
+        abi {
+            isEnable = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            if (releaseStoreFile != null) signingConfig = signingConfigs.getByName("release")
+            // R8 + resource shrinking. JNI / native-callback / reflection keep rules: proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -141,3 +170,16 @@ val cargoNdkBuild by tasks.registering(Exec::class) {
 }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
      .configureEach { dependsOn(cargoNdkBuild) }    // NOT preBuild: unit tests never build Rust
+
+// ---- Developer workspace (devenv/ at the project root) ----
+// devenv/ is a separate folder that another developer owns: its code, resources, tests and
+// extra dependencies all live there, so work in devenv/ never touches these app files. It is
+// compiled into the app module (it may use the app's theme, components and engines) and is
+// opened from Settings by tapping the title 5 times (ui/settings/DevEnvironmentEntry.kt).
+// See devenv/README.md.
+android {
+    sourceSets["main"].java.srcDir("../devenv/src/main/java")
+    sourceSets["main"].res.srcDir("../devenv/src/main/res")
+    sourceSets["test"].java.srcDir("../devenv/src/test/java")
+}
+apply(from = rootProject.file("devenv/dependencies.gradle.kts"))

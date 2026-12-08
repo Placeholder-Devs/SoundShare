@@ -170,7 +170,7 @@ fn lan_pairing_roles_clock_and_audio() {
     wav(&path, STREAM_SECS);
     assert_eq!(
         host.core()
-            .set_source_file(std::fs::File::open(&path).unwrap()),
+            .set_source_file(std::fs::File::open(&path).unwrap(), false),
         OK
     );
     let _ = std::fs::remove_file(&path);

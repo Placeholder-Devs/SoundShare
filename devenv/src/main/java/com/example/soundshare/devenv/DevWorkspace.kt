@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.soundshare.R
 import com.example.soundshare.devenv.experiments.UiPlayground
 import com.example.soundshare.devenv.experiments.hrtf.HrtfSandbox
+import com.example.soundshare.devenv.experiments.hrtf.ui.HrirLabExperiment
 import com.example.soundshare.ui.theme.SoundShareThemeTokens
 
 /** One experiment in the workspace. Add new ones to [DevExperiments.all]. */
@@ -63,6 +64,7 @@ object DevExperiments {
     val all: List<DevExperiment> = listOf(
         UiPlayground.experiment,
         HrtfSandbox.experiment,
+        HrirLabExperiment.experiment,
     )
 }
 

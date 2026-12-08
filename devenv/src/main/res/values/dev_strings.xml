@@ -6,4 +6,289 @@
     <string name="dev_workspace_intro">SoundShare %1$s · hidden developer workspace. Everything here lives in devenv/ and can break freely. Pick an experiment.</string>
     <string name="dev_back">Back to experiments</string>
     <string name="dev_exit">Leave the workspace</string>
+
+    <!-- HRIR 7.1 Spatial Lab -->
+    <string name="dev_hrir_lab_title">HRIR 7.1 Spatial Lab</string>
+    <string name="dev_hrir_lab_summary">7.1-to-binaural partitioned convolution bench with bundled DTS HRIR, custom WAV import, live L/R ILD verification, and tap-to-ping speaker map.</string>
+
+    <!-- Headphone advisory -->
+    <string name="dev_hrir_headphone_advisory_title">Connect wired or Bluetooth headphones</string>
+    <string name="dev_hrir_headphone_advisory_detail">Binaural HRTF cues require isolated left and right ear playback. Phone speakers collapse crossfeed and ITD.</string>
+    <string name="dev_hrir_headphone_recheck">Re-check</string>
+
+    <!-- Transport & A/B mode -->
+    <string name="dev_hrir_transport_title">Binaural engine</string>
+    <string name="dev_hrir_play">Play</string>
+    <string name="dev_hrir_stop">Stop</string>
+    <string name="dev_hrir_ab_dry">A/B: Dry</string>
+    <string name="dev_hrir_ab_wet">A/B: Wet</string>
+    <string name="dev_hrir_ab_toggle_cd">Toggle instant Dry/Wet A/B comparison</string>
+    <string name="dev_hrir_mode_bypass">Bypass</string>
+    <string name="dev_hrir_mode_virtual_stereo">Virtual 2.0</string>
+    <string name="dev_hrir_mode_upmix_71">Upmix 7.1</string>
+    <string name="dev_hrir_mode_native_71">Native 7.1</string>
+
+    <!-- 7.1 interactive verification map -->
+    <string name="dev_hrir_map_title">7.1 Room Map</string>
+    <string name="dev_hrir_map_front">Front</string>
+    <string name="dev_hrir_map_rear">Rear</string>
+    <string name="dev_hrir_map_left_short">L</string>
+    <string name="dev_hrir_map_right_short">R</string>
+    <string name="dev_hrir_map_listener">Listener</string>
+    <string name="dev_hrir_map_hint">Tap speaker to ping · Hold to mute</string>
+    <string name="dev_hrir_map_hint_solo_mode">Tap speaker to ping · Hold to mute</string>
+    <string name="dev_hrir_map_solo_badge">SOLO</string>
+    <string name="dev_hrir_map_mute_badge">MUTE</string>
+    <string name="dev_hrir_map_speaker_cd">%1$s speaker at %2$d degrees</string>
+    <string name="dev_hrir_pattern_walk">7.1 Walk</string>
+    <string name="dev_hrir_pattern_orbit">360° Orbit</string>
+    <string name="dev_hrir_pattern_stereo">Stereo Pad</string>
+    <string name="dev_hrir_pattern_ping">Tap to Ping</string>
+    <string name="dev_hrir_pattern_moving_object">Moving Object</string>
+    <string name="dev_hrir_reset_solo_mute">Reset</string>
+    <string name="dev_hrir_tap_mode_ping">Tap: Ping</string>
+    <string name="dev_hrir_tap_mode_solo_mute">Tap: Solo/Mute</string>
+
+    <!-- Live L/R ear verification meter -->
+    <string name="dev_hrir_meter_title">Live L/R Ear Verification</string>
+    <string name="dev_hrir_meter_left">L</string>
+    <string name="dev_hrir_meter_right">R</string>
+    <string name="dev_hrir_meter_ild">ILD Δ</string>
+    <string name="dev_hrir_meter_dbfs_fmt">%1$.1f dBFS</string>
+    <string name="dev_hrir_meter_ild_left_fmt">+%1$.1f dB L</string>
+    <string name="dev_hrir_meter_ild_right_fmt">+%1$.1f dB R</string>
+    <string name="dev_hrir_meter_ild_center_fmt">%1$.1f dB C</string>
+
+    <!-- HRIR profile & self-check -->
+    <string name="dev_hrir_profile_title">HRIR Profile</string>
+    <string name="dev_hrir_import_wav">Import WAV</string>
+    <string name="dev_hrir_delete_preset_cd">Delete custom HRIR preset %1$s</string>
+    <string name="dev_hrir_preset_bundled">Bundled</string>
+    <string name="dev_hrir_preset_custom">Custom</string>
+    <string name="dev_hrir_preset_empty">No HRIR presets loaded yet.</string>
+    <string name="dev_hrir_layout_14ch">14-ch 7.1</string>
+    <string name="dev_hrir_layout_7ch">7-ch Symmetric -&gt; 7.1</string>
+    <string name="dev_hrir_layout_2ch">2-ch Stereo -&gt; 7.1</string>
+    <string name="dev_hrir_preset_meta_fmt">%1$s · %2$d Hz · %3$d taps</string>
+    <string name="dev_hrir_self_check_title">7.1 Self-Check</string>
+    <string name="dev_hrir_self_check_rerun">Re-run</string>
+    <string name="dev_hrir_self_check_pass">Verified</string>
+    <string name="dev_hrir_self_check_warn">Check warning</string>
+    <string name="dev_hrir_self_check_pending">Waiting for HRIR pack</string>
+    <string name="dev_hrir_check_fl_l">FL-&gt;L</string>
+    <string name="dev_hrir_check_fr_r">FR-&gt;R</string>
+    <string name="dev_hrir_check_crossfeed">Crossfeed</string>
+    <string name="dev_hrir_check_front_rear">Front≠Rear</string>
+    <string name="dev_hrir_check_center_fmt">FC Δ %1$.1f dB</string>
+    <string name="dev_hrir_import_error_title">Could not import HRIR WAV</string>
+    <string name="dev_hrir_load_error_title">Could not load audio source</string>
+    <string name="dev_hrir_preset_load_error_title">Could not load HRIR preset</string>
+
+    <!-- Audio file & mix controls -->
+    <string name="dev_hrir_source_mix_title">Source &amp; Mix</string>
+    <string name="dev_hrir_load_audio_file">Load Audio File</string>
+    <string name="dev_hrir_clear_audio_file">Use Test Pattern</string>
+    <string name="dev_hrir_active_source_file_fmt">File: %1$s</string>
+    <string name="dev_hrir_active_source_pattern_fmt">Generator: %1$s</string>
+    <string name="dev_hrir_headroom_label">Headroom</string>
+    <string name="dev_hrir_lfe_trim_label">LFE Trim</string>
+    <string name="dev_hrir_db_value_fmt">%1$+.1f dB</string>
+
+    <!-- Song player & surround pipeline -->
+    <string name="dev_hrir_song_section_title">Song Player &amp; Surround Pipeline</string>
+    <string name="dev_hrir_song_load_btn">Load .m4a / .mp4</string>
+    <string name="dev_hrir_song_loading">Analyzing &amp; decoding song…</string>
+    <string name="dev_hrir_song_empty_hint">Load an .m4a, .mp4, .wav, or .aac song to audition 5.1 / 7.1 surround tracks through the active HRIR.</string>
+    <string name="dev_hrir_song_clear_btn">Clear Song (Back to Test Signals)</string>
+    <string name="dev_hrir_song_pipeline_resampled_fmt">%1$s · %2$s · %3$s -&gt; 7.1 HRIR · %4$s -&gt; 48 kHz</string>
+    <string name="dev_hrir_song_pipeline_native_fmt">%1$s · %2$s · %3$s -&gt; 7.1 HRIR · 48 kHz</string>
+    <string name="dev_hrir_song_pipeline_downmixed_fmt">%1$s · %2$s · %3$s (2.0 downmix) -&gt; Upmix 7.1 · %4$s</string>
+    <string name="dev_hrir_song_ch_seven_one_fmt">7.1 (%1$d ch)</string>
+    <string name="dev_hrir_song_ch_five_one_fmt">5.1 (%1$d ch)</string>
+    <string name="dev_hrir_song_ch_multi_fmt">%1$d ch</string>
+    <string name="dev_hrir_song_ch_stereo">2.0 (2 ch)</string>
+    <string name="dev_hrir_song_ch_mono">1.0 (1 ch)</string>
+    <string name="dev_hrir_song_rate_khz_fmt">%1$.1f kHz</string>
+    <string name="dev_hrir_song_rate_resample_fmt">%1$s -&gt; 48 kHz</string>
+    <string name="dev_hrir_song_rate_native">48 kHz</string>
+    <string name="dev_hrir_song_downmix_warn_title">Device codec downmixed surround to 2.0</string>
+    <string name="dev_hrir_song_downmix_warn_detail">System decoder folded this surround track to stereo, so playback was routed through Upmix 7.1 HRIR.</string>
+    <string name="dev_hrir_song_tracks_label">Audio Tracks</string>
+    <string name="dev_hrir_song_track_item_fmt">Track %1$d: %2$s %3$s</string>
+    <string name="dev_hrir_song_track_item_lang_fmt">Track %1$d: %2$s %3$s (%4$s)</string>
+    <string name="dev_hrir_song_surround_label">5.1 Surrounds</string>
+    <string name="dev_hrir_song_surround_spread">Spread (SL+BL)</string>
+    <string name="dev_hrir_song_surround_side">Side (SL/SR)</string>
+    <string name="dev_hrir_song_surround_back">Back (BL/BR)</string>
+    <string name="dev_hrir_song_play">Play</string>
+    <string name="dev_hrir_song_pause">Pause</string>
+    <string name="dev_hrir_song_loop_on">Loop: On</string>
+    <string name="dev_hrir_song_loop_off">Loop: Off</string>
+    <string name="dev_hrir_song_seek_cd">Seek song position</string>
+    <string name="dev_hrir_song_time_fmt">%1$02d:%2$02d</string>
+    <string name="dev_hrir_song_time_unknown">--:--</string>
+    <string name="dev_hrir_song_unknown_codec">PCM</string>
+    <string name="dev_hrir_song_unknown_container">AUDIO</string>
+
+    <!-- Dolby decode status & pipeline -->
+    <string name="dev_hrir_dolby_atmos_joc">Dolby Atmos (E-AC-3 JOC)</string>
+    <string name="dev_hrir_dolby_eac3">Dolby (E-AC-3)</string>
+    <string name="dev_hrir_dolby_native_71">7.1 Native</string>
+    <string name="dev_hrir_dolby_native_51">5.1 Native</string>
+    <string name="dev_hrir_dolby_pipeline_fmt">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="dev_hrir_dolby_pipeline_no_decoder_fmt">%1$s · %2$s · %3$s</string>
+    <string name="dev_hrir_dolby_downmix_warn_title">Dolby codec downmixed to 2.0 stereo</string>
+    <string name="dev_hrir_dolby_downmix_warn_detail">System Dolby decoder folded multichannel audio to stereo, so playback was routed through Upmix 7.1 HRIR.</string>
+    <string name="dev_hrir_dolby_unavailable_title">Dolby multichannel decoder unavailable</string>
+    <string name="dev_hrir_dolby_unavailable_detail">No hardware or OEM multichannel Dolby decoder is exposed on this device. Try an AAC or FLAC/PCM surround file.</string>
+
+    <!-- Moving object spatializer -->
+    <string name="dev_hrir_moving_obj_title">Moving Object</string>
+    <string name="dev_hrir_moving_obj_trajectory_label">Trajectory</string>
+    <string name="dev_hrir_moving_obj_drag">Drag</string>
+    <string name="dev_hrir_moving_obj_orbit">Orbit</string>
+    <string name="dev_hrir_moving_obj_figure_8">Figure-8</string>
+    <string name="dev_hrir_moving_obj_front_back">Front↔Back</string>
+    <string name="dev_hrir_moving_obj_diagonal">Diagonal</string>
+    <string name="dev_hrir_moving_obj_speed_label">Speed</string>
+    <string name="dev_hrir_moving_obj_speed_fmt">%1$.2fx</string>
+    <string name="dev_hrir_moving_obj_tone_label">Object Tone</string>
+    <string name="dev_hrir_moving_obj_tone_pink">Pink Pulse</string>
+    <string name="dev_hrir_moving_obj_tone_click">Click Train</string>
+    <string name="dev_hrir_moving_obj_tone_synth">Warm Synth</string>
+    <string name="dev_hrir_moving_obj_drag_hint">Tap or drag inside the 7.1 room circle to steer the sound object live.</string>
+    <string name="dev_hrir_moving_obj_coords_fmt">X %1$+.2f · Y %2$+.2f</string>
+    <string name="dev_hrir_map_object_cd">Live moving sound object</string>
+
+    <!-- Acoustic moving-objects room visualizer -->
+    <string name="dev_hrir_room_mode_objects">Objects</string>
+    <string name="dev_hrir_room_mode_surround_focus">Surround</string>
+    <string name="dev_hrir_room_mode_centroid">Center</string>
+    <string name="dev_hrir_room_mode_drag_test">Drag</string>
+    <string name="dev_hrir_band_low_mid">Bass</string>
+    <string name="dev_hrir_band_vocal_mid">Vocals</string>
+    <string name="dev_hrir_band_presence">Instruments</string>
+    <string name="dev_hrir_band_air_fx">FX</string>
+    <string name="dev_hrir_band_transient">Hit</string>
+    <string name="dev_hrir_room_readout_waiting">Play a track or test signal to track moving acoustic objects</string>
+    <string name="dev_hrir_room_readout_object_fmt">%1$s · %2$s %3$s</string>
+    <string name="dev_hrir_room_readout_centroid_fmt">Centroid · %1$s %2$s</string>
+    <string name="dev_hrir_room_readout_drag_fmt">Drag Target · %1$s %2$s</string>
+    <string name="dev_hrir_room_lfe_pulse_fmt">LFE %1$.0f dB</string>
+    <string name="dev_hrir_room_diffuse_bed">Diffuse Bed</string>
+
+    <!-- 7.1 per-channel mixer -->
+    <string name="dev_hrir_mixer_title">7.1 Channel Mixer</string>
+    <string name="dev_hrir_mixer_toggle_cd">Expand or collapse 7.1 channel mixer</string>
+    <string name="dev_hrir_mixer_summary_solo_fmt">Solo: %1$s</string>
+    <string name="dev_hrir_mixer_summary_muted_fmt">%1$d muted</string>
+    <string name="dev_hrir_mixer_summary_flat">0 dB</string>
+    <string name="dev_hrir_mixer_preset_flat">Flat (0 dB)</string>
+    <string name="dev_hrir_mixer_preset_surrounds_plus6">Surrounds +6 dB</string>
+    <string name="dev_hrir_mixer_preset_fronts_only">Fronts Only</string>
+    <string name="dev_hrir_mixer_preset_rears_only">Rears Only</string>
+    <string name="dev_hrir_mixer_preset_unmute_all">Unmute All</string>
+    <string name="dev_hrir_mixer_mute_short">M</string>
+    <string name="dev_hrir_mixer_solo_short">S</string>
+    <string name="dev_hrir_mixer_mute_cd">Toggle mute for %1$s</string>
+    <string name="dev_hrir_mixer_solo_cd">Toggle solo for %1$s</string>
+    <string name="dev_hrir_mixer_ping_cd">Ping %1$s speaker</string>
+    <string name="dev_hrir_mixer_gain_cd">%1$s channel gain</string>
+
+    <!-- DSP telemetry strip -->
+    <string name="dev_hrir_telemetry_headline_fmt">DSP %1$d / %2$d us · Peak %3$.1f dBFS</string>
+    <string name="dev_hrir_telemetry_block_time">Block compute</string>
+    <string name="dev_hrir_telemetry_block_value_fmt">%1$d / %2$d us</string>
+    <string name="dev_hrir_telemetry_peak">Peak output</string>
+    <string name="dev_hrir_telemetry_db_fmt">%1$.1f dBFS</string>
+    <string name="dev_hrir_telemetry_limiter">Soft limiter</string>
+    <string name="dev_hrir_telemetry_limiter_active">Limiting</string>
+    <string name="dev_hrir_telemetry_limiter_idle">Clear</string>
+    <string name="dev_hrir_telemetry_hrir_meta">HRIR impulse</string>
+    <string name="dev_hrir_telemetry_hrir_meta_fmt">%1$s · %2$.1f ms</string>
+    <string name="dev_hrir_telemetry_hrir_rate">Sample rate</string>
+    <string name="dev_hrir_telemetry_rate_fmt">%1$d Hz (src %2$d Hz)</string>
+    <string name="dev_hrir_telemetry_none">—</string>
+
+    <!-- 3D spacious room visualizer -->
+    <string name="dev_hrir_3d_open_room">Open 3D Room</string>
+    <string name="dev_hrir_3d_exit_room">Exit 3D</string>
+    <string name="dev_hrir_3d_back_to_lab">Back to Lab</string>
+    <string name="dev_hrir_3d_exit_cd">Exit 3D room visualizer</string>
+    <string name="dev_hrir_3d_meter_title">8-Ch Live</string>
+    <string name="dev_hrir_3d_meter_scale_top">0 dB</string>
+    <string name="dev_hrir_3d_meter_scale_bottom">-60</string>
+    <string name="dev_hrir_3d_meter_channel_cd">%1$s channel level</string>
+    <string name="dev_hrir_3d_meter_toggle_cd">Collapse or expand 8-channel level meter</string>
+    <string name="dev_hrir_3d_hud_cam_btn">HUD &amp; Cam</string>
+    <string name="dev_hrir_3d_hud_cam_cd">Toggle HUD and camera settings</string>
+    <string name="dev_hrir_3d_camera_section">Camera</string>
+    <string name="dev_hrir_3d_cam_iso">Iso</string>
+    <string name="dev_hrir_3d_cam_listener">Listener</string>
+    <string name="dev_hrir_3d_cam_top">Top</string>
+    <string name="dev_hrir_3d_cam_stage">Stage</string>
+    <string name="dev_hrir_3d_reset_view">Reset View</string>
+    <string name="dev_hrir_3d_view_mode_section">Room View</string>
+    <string name="dev_hrir_3d_room_size_section">Room Size</string>
+    <string name="dev_hrir_3d_size_auto">Auto</string>
+    <string name="dev_hrir_3d_size_compact">Compact</string>
+    <string name="dev_hrir_3d_size_studio">Studio</string>
+    <string name="dev_hrir_3d_size_spacious">Spacious</string>
+    <string name="dev_hrir_3d_hud_section">HUD Overlays</string>
+    <string name="dev_hrir_3d_hud_channel_activity">Channel Activity</string>
+    <string name="dev_hrir_3d_hud_channel_levels">Channel Levels</string>
+    <string name="dev_hrir_3d_hud_object_trails">Object Trails</string>
+    <string name="dev_hrir_3d_hud_height_stems">Height Stems</string>
+    <string name="dev_hrir_3d_hud_floor_guides">Floor Guides</string>
+    <string name="dev_hrir_3d_hud_front_screen">Front Screen</string>
+    <string name="dev_hrir_3d_mode_orbit_camera">Orbit Camera</string>
+    <string name="dev_hrir_3d_mode_steer_object">Steer Object</string>
+    <string name="dev_hrir_3d_mode_toggle_cd">Toggle between camera orbit and object steering</string>
+    <string name="dev_hrir_3d_preset_dims_fmt">%1$.1f×%2$.1fm</string>
+    <string name="dev_hrir_3d_preset_cycle_cd">Cycle active HRIR preset</string>
+    <string name="dev_hrir_3d_preset_fallback">HRIR</string>
+    <string name="dev_hrir_3d_dry_wet_label">Dry / Wet</string>
+    <string name="dev_hrir_3d_dry_label">Dry</string>
+    <string name="dev_hrir_3d_wet_label">Wet</string>
+    <string name="dev_hrir_3d_play_cd">Play</string>
+    <string name="dev_hrir_3d_pause_cd">Pause</string>
+    <string name="dev_hrir_3d_stop_cd">Stop</string>
+    <string name="dev_hrir_3d_headroom_label">Headroom</string>
+    <string name="dev_hrir_3d_headroom_fmt">%1$+.0f dB</string>
+    <string name="dev_hrir_3d_ear_lr_fmt">L %1$.0f · R %2$.0f</string>
+    <string name="dev_hrir_3d_ild_left_fmt">ILD +%1$.1fL</string>
+    <string name="dev_hrir_3d_ild_right_fmt">ILD +%1$.1fR</string>
+    <string name="dev_hrir_3d_ild_center_fmt">ILD %1$.1fC</string>
+    <string name="dev_hrir_3d_pattern_badge_fmt">%1$s</string>
+    <string name="dev_hrir_3d_pattern_trajectory_fmt">%1$s · %2$s</string>
+    <string name="dev_hrir_3d_trajectory_orbit">360° Orbit</string>
+    <string name="dev_hrir_3d_trajectory_figure_eight">Figure-8</string>
+    <string name="dev_hrir_3d_trajectory_front_back">Front↔Back</string>
+    <string name="dev_hrir_3d_trajectory_diagonal">Diagonal</string>
+    <string name="dev_hrir_3d_trajectory_drag">Manual Drag</string>
+    <string name="dev_hrir_3d_untitled_song">Loaded Audio</string>
+    <string name="dev_hrir_3d_hud_btn_short">HUD</string>
+    <string name="dev_hrir_3d_exit_short">Exit</string>
+    <string name="dev_hrir_3d_mode_orbit_short">Orbit</string>
+    <string name="dev_hrir_3d_mode_steer_short">Steer</string>
+    <string name="dev_hrir_3d_hud_speaker_labels">Speaker Labels</string>
+    <string name="dev_hrir_3d_hud_room_dimensions">Dimensions</string>
+
+    <!-- Atmos OAMD 3D room & source-of-truth HUD -->
+    <string name="dev_hrir_atmos_source_oamd_fmt">Atmos OAMD · %1$d</string>
+    <string name="dev_hrir_atmos_source_test_vbap">Test Object · 7.1</string>
+    <string name="dev_hrir_atmos_source_channel_estimate">Channel Est.</string>
+    <string name="dev_hrir_atmos_live_coord_fmt">Obj #%1$d · X:%2$.2f Y:%3$.2f Z:%4$+.2f (%5$s)</string>
+    <string name="dev_hrir_atmos_zone_ceiling">Ceiling</string>
+    <string name="dev_hrir_atmos_zone_ear">Ear</string>
+    <string name="dev_hrir_atmos_zone_floor">Floor</string>
+    <string name="dev_hrir_atmos_zone_left">Left</string>
+    <string name="dev_hrir_atmos_zone_center">Center</string>
+    <string name="dev_hrir_atmos_zone_right">Right</string>
+    <string name="dev_hrir_atmos_zone_pair_fmt">%1$s %2$s</string>
+    <string name="dev_hrir_atmos_hud_object_ids">Show Object IDs</string>
+    <string name="dev_hrir_atmos_hud_bed_vs_objects">Show Bed vs. Objects</string>
+    <string name="dev_hrir_atmos_object_id_fmt">#%1$d</string>
+    <string name="dev_hrir_3d_headroom_cd">Toggle headroom and output settings</string>
+    <string name="dev_hrir_3d_stop_label">Stop</string>
 </resources>

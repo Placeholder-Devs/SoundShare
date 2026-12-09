@@ -135,9 +135,11 @@ fun BinauralSpeakerMapCanvas(
         state.movingObjectTrajectory == ObjectTrajectory.MANUAL_DRAG
     val dragSurfaceActive = isInteractiveDragEnabled || state.roomViewMode == RoomViewMode.MANUAL_DRAG
 
-    val activeAtmosObjects = remember(roomSnapshot.atmosObjects) {
-        roomSnapshot.atmosObjects.filter { !it.isBed && it.active }
+    // Bed elements stay visible until Mute Bed is on; objects always are. Bed draws first.
+    val activeAtmosObjects = remember(roomSnapshot.atmosObjects, muteBedActive) {
+        roomSnapshot.atmosObjects.visibleAtmosElements(muteBedActive).sortedBy { it.kind != AtmosElementKind.BED }
     }
+    val atmosCounts = remember(roomSnapshot.atmosObjects) { roomSnapshot.atmosObjects.atmosElementCounts() }
     val isRealAtmosActive = roomSnapshot.trackingSource == ObjectTrackingSource.REAL_ATMOS_OAMD &&
         activeAtmosObjects.isNotEmpty() &&
         !dragSurfaceActive
@@ -210,10 +212,12 @@ fun BinauralSpeakerMapCanvas(
         }
         val now = SystemClock.uptimeMillis()
         trailNowMs = now
-        val activeIds = activeAtmosObjects.mapTo(HashSet()) { it.objectId }
+        // Only moving objects leave trails; bed and static elements hold their position.
+        val movingObjects = activeAtmosObjects.filter { it.glyph() == AtmosGlyph.OBJECT }
+        val activeIds = movingObjects.mapTo(HashSet()) { it.objectId }
         val staleIds = atmosTrails.keys.filter { it !in activeIds }
         staleIds.forEach { atmosTrails.remove(it) }
-        activeAtmosObjects.forEach { obj ->
+        movingObjects.forEach { obj ->
             val (nx, ny) = clampToUnitCircle((obj.x - 0.5f) * 2f, (0.5f - obj.y) * 2f)
             val buf = atmosTrails.getOrPut(obj.objectId) {
                 TrailBuffer(
@@ -796,11 +800,16 @@ fun BinauralSpeakerMapCanvas(
 
                         if (isRealAtmosActive) {
                             activeAtmosObjects.forEach { obj ->
-                                val trailPts = atmosTrails[obj.objectId]?.activeVec3Trail(
-                                    nowMs = nowMs,
-                                    maxCount = trailMaxCount,
-                                ).orEmpty()
-                                val objColor = atmosObjectColor2D(obj.objectId, colors)
+                                val glyph = obj.glyph()
+                                val trailPts = if (glyph == AtmosGlyph.OBJECT) {
+                                    atmosTrails[obj.objectId]?.activeVec3Trail(
+                                        nowMs = nowMs,
+                                        maxCount = trailMaxCount,
+                                    ).orEmpty()
+                                } else {
+                                    emptyList()
+                                }
+                                val objColor = atmosElementColor(obj.kind, colors)
                                 val gainNorm = ((obj.gainDb.coerceIn(-60f, 0f) + 60f) / 60f).coerceIn(0f, 1f)
                                 val alpha = (0.45f + 0.55f * gainNorm).coerceIn(0.45f, 1f)
 
@@ -818,21 +827,46 @@ fun BinauralSpeakerMapCanvas(
                                 val (nx, ny) = clampToUnitCircle((obj.x - 0.5f) * 2f, (0.5f - obj.y) * 2f)
                                 val center = Offset(cx + nx * roomRadius, cy - ny * roomRadius)
                                 val r = (5f + 3f * obj.size.coerceIn(0f, 1f)).dp.toPx()
-                                drawCircle(
-                                    color = objColor.copy(alpha = 0.22f * alpha),
-                                    radius = r * 2.1f,
-                                    center = center,
-                                )
-                                drawCircle(
-                                    color = objColor.copy(alpha = alpha),
-                                    radius = r,
-                                    center = center,
-                                )
-                                drawCircle(
-                                    color = colors.inkPeak.copy(alpha = 0.85f * alpha),
-                                    radius = r * 0.38f,
-                                    center = center,
-                                )
+                                val ringStroke = Stroke(width = 1.4.dp.toPx())
+                                when (glyph) {
+                                    AtmosGlyph.OBJECT -> {
+                                        drawCircle(
+                                            color = objColor.copy(alpha = 0.22f * alpha),
+                                            radius = r * 2.1f,
+                                            center = center,
+                                        )
+                                        drawCircle(color = objColor.copy(alpha = alpha), radius = r, center = center)
+                                        drawCircle(
+                                            color = colors.inkPeak.copy(alpha = 0.85f * alpha),
+                                            radius = r * 0.38f,
+                                            center = center,
+                                        )
+                                    }
+                                    AtmosGlyph.STATIC_OBJECT -> {
+                                        drawCircle(color = objColor.copy(alpha = alpha), radius = r * 0.72f, center = center)
+                                        drawCircle(
+                                            color = objColor.copy(alpha = alpha),
+                                            radius = r * 1.3f,
+                                            center = center,
+                                            style = ringStroke,
+                                        )
+                                    }
+                                    AtmosGlyph.IDLE_OBJECT -> drawCircle(
+                                        color = objColor.copy(alpha = 0.6f * alpha),
+                                        radius = r,
+                                        center = center,
+                                        style = ringStroke,
+                                    )
+                                    AtmosGlyph.BED -> {
+                                        drawCircle(color = objColor.copy(alpha = 0.12f), radius = r * 0.9f, center = center)
+                                        drawCircle(
+                                            color = objColor.copy(alpha = 0.55f),
+                                            radius = r * 0.9f,
+                                            center = center,
+                                            style = ringStroke,
+                                        )
+                                    }
+                                }
                             }
                         } else if (useMultiBandMode && activeBandObjects.isNotEmpty() && !dragSurfaceActive) {
                             val orderedObjects = activeBandObjects.sortedBy { bandDrawOrder(it.band) }
@@ -944,9 +978,9 @@ fun BinauralSpeakerMapCanvas(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (showPrimaryStatusPill) {
-                            val atmosCount = activeAtmosObjects.size.takeIf { it > 0 }
+                            val atmosElementCount = roomSnapshot.atmosObjects.size.takeIf { it > 0 }
                                 ?: roomSnapshot.atmosTotalObjectCount
-                            val isAtmosPill = isRealAtmosActive || (state.isAtmosStream && atmosCount > 0)
+                            val isAtmosPill = isRealAtmosActive || (state.isAtmosStream && atmosElementCount > 0)
                             val isMovingObj = !isAtmosPill && isInteractiveDragEnabled
 
                             val pillDotColor = when {
@@ -960,7 +994,11 @@ fun BinauralSpeakerMapCanvas(
                                 else -> colors.border
                             }
                             val pillLabel = when {
-                                isAtmosPill -> stringResource(R.string.binaural_status_atmos_oamd, atmosCount)
+                                isAtmosPill -> stringResource(
+                                    R.string.binaural_status_atmos_oamd,
+                                    atmosCounts.objects + atmosCounts.staticObjects,
+                                    atmosCounts.bed,
+                                )
                                 isMovingObj -> stringResource(R.string.binaural_status_moving_object)
                                 else -> stringResource(R.string.binaural_status_spatial_est)
                             }
@@ -1280,18 +1318,6 @@ private fun DrawScope.drawAcousticBandMarker(
                 center = center,
             )
         }
-    }
-}
-
-private fun atmosObjectColor2D(objectId: Int, colors: SoundShareColors): Color {
-    val paletteIndex = ((objectId % 6) + 6) % 6
-    return when (paletteIndex) {
-        0 -> colors.ledSuccess
-        1 -> colors.ledWarning
-        2 -> colors.inkPeak
-        3 -> lerp(colors.ledSuccess, colors.inkPeak, 0.45f)
-        4 -> lerp(colors.ledWarning, colors.inkPeak, 0.45f)
-        else -> lerp(colors.ledSuccess, colors.ledWarning, 0.50f)
     }
 }
 

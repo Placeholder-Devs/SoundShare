@@ -64,6 +64,7 @@ interface BinauralEngineBridge {
         chGains8: FloatArray,
         muteMask: Int,
         soloIdx: Int,
+        bassBoostDb: Float,
     ): Int
     fun setMuteBed(handle: Long, muteBed: Boolean): Int
     fun setAtmosDecoderPreference(handle: Long, pref: Int): Int
@@ -121,6 +122,7 @@ object NativeBinauralEngineBridge : BinauralEngineBridge {
         chGains8: FloatArray,
         muteMask: Int,
         soloIdx: Int,
+        bassBoostDb: Float,
     ): Int = NativeBinauralEngine.setParams(
         handle,
         mode,
@@ -132,6 +134,7 @@ object NativeBinauralEngineBridge : BinauralEngineBridge {
         chGains8,
         muteMask,
         soloIdx,
+        bassBoostDb,
     )
 
     override fun setMuteBed(handle: Long, muteBed: Boolean): Int =
@@ -342,6 +345,7 @@ class BinauralController(
             isNativeEngineAvailable = engineBridge.isAvailable,
             headphoneConnected = runCatching { headphoneChecker() }.getOrDefault(true),
             atmosDecoderPreference = loadPersistedAtmosDecoderPreference(),
+            params = BinauralParams(bassBoostDb = loadPersistedBassBoostDb()),
         ),
     )
     val uiState: StateFlow<BinauralUiState> = _uiState.asStateFlow()
@@ -930,6 +934,15 @@ class BinauralController(
         pushParamsIfReady(nextParams)
     }
 
+    fun setBassBoostDb(db: Float) {
+        if (released) return
+        val clamped = db.coerceIn(BASS_BOOST_MIN_DB, BASS_BOOST_MAX_DB)
+        binauralPrefs.edit().putFloat(KEY_BASS_BOOST_DB, clamped).apply()
+        val nextParams = _uiState.value.params.copy(bassBoostDb = clamped)
+        _uiState.update { it.copy(params = nextParams) }
+        pushParamsIfReady(nextParams)
+    }
+
     fun setLfeGainDb(db: Float) {
         val clamped = db.coerceIn(LFE_MIN_DB, LFE_MAX_DB)
         val nextParams = _uiState.value.params.copy(lfeGainDb = clamped)
@@ -1282,6 +1295,10 @@ class BinauralController(
         )
     }
 
+    private fun loadPersistedBassBoostDb(): Float = runCatching {
+        binauralPrefs.getFloat(KEY_BASS_BOOST_DB, 0f)
+    }.getOrDefault(0f).takeIf { it.isFinite() }?.coerceIn(BASS_BOOST_MIN_DB, BASS_BOOST_MAX_DB) ?: 0f
+
     private fun loadPersistedAtmosDecoderPreference(): AtmosDecoderPreference {
         val code = runCatching {
             binauralPrefs.getInt(
@@ -1331,6 +1348,7 @@ class BinauralController(
             chGains8 = chGains8,
             muteMask = muteMask,
             soloIdx = soloIdx,
+            bassBoostDb = params.bassBoostDb,
         )
     }
 
@@ -1575,11 +1593,14 @@ class BinauralController(
         const val HEADROOM_MAX_DB = 6f
         const val LFE_MIN_DB = -12f
         const val LFE_MAX_DB = 6f
+        const val BASS_BOOST_MIN_DB = 0f
+        const val BASS_BOOST_MAX_DB = 12f
         const val OBJECT_SPEED_MIN = 0.25f
         const val OBJECT_SPEED_MAX = 2.0f
         private const val PING_PULSE_DURATION_MS = 600L
         private const val PREFS_NAME = "binaural_prefs"
         private const val KEY_ATMOS_DECODER_PREFERENCE = "atmos_decoder_preference"
+        private const val KEY_BASS_BOOST_DB = "bass_boost_db"
 
         private val SURROUND_SPEAKERS = setOf(Speaker71.SL, Speaker71.SR, Speaker71.BL, Speaker71.BR)
         private val FRONT_SPEAKERS = setOf(Speaker71.FL, Speaker71.FC, Speaker71.FR)

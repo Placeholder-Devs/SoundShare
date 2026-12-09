@@ -111,9 +111,10 @@ public final class NativeBinauralEngine {
             float lfeGainDb,
             @NonNull float[] chGains8,
             int muteMask,
-            int soloIdx) {
+            int soloIdx,
+            float bassBoostDb) {
         return AVAILABLE
-                ? nativeSetParams(handle, mode, map51, bypass, muteBed, headroomDb, lfeGainDb, chGains8, muteMask, soloIdx)
+                ? nativeSetParams(handle, mode, map51, bypass, muteBed, headroomDb, lfeGainDb, chGains8, muteMask, soloIdx, bassBoostDb)
                 : ERR_NOT_AVAILABLE;
     }
 
@@ -206,7 +207,8 @@ public final class NativeBinauralEngine {
             float lfeGainDb,
             @NonNull float[] chGains8,
             int muteMask,
-            int soloIdx);
+            int soloIdx,
+            float bassBoostDb);
 
     public static native int nativeSetMuteBed(long handle, boolean muteBed);
 

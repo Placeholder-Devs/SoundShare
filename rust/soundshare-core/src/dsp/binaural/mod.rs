@@ -1,10 +1,12 @@
 //! Pure-Rust HRIR 7.1 binaural spatializer & acoustic room tracker (`#![forbid(unsafe_code)]`).
 
+pub mod bass;
 pub mod convolver;
 pub mod engine;
 pub mod hrir;
 pub mod layout71;
 pub mod limiter;
+pub mod room;
 pub mod self_check;
 pub mod test_sources;
 pub mod tracker;
@@ -19,7 +21,9 @@ pub use layout71::{
     SAMPLE_RATE_48K, SpatialMode, SpatialPoint, Speaker71, Surround51Mapping, TestSourcePattern,
     map_51_to_71,
 };
+pub use bass::{BassBoost, MAX_BASS_BOOST_DB};
 pub use limiter::SoftLimiter;
+pub use room::{RoomDistanceModel, ROOM_DEPTH_M, ROOM_WIDTH_M};
 pub use self_check::{HrirSelfCheckReport, run_hrir_self_check};
 pub use test_sources::{MovingObjectTestSource, Synthetic71TestSource};
 pub use tracker::{MultiBandObjectTracker, SpatialCentroidTracker};

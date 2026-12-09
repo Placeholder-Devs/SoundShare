@@ -23,13 +23,16 @@ use soundshare_core::error::Error;
 use soundshare_jni::audio_out::PlaybackTap;
 use soundshare_jni::binaural::{
     select_dolby_with_preference, select_dolby_with_tiers,
-    test_dual_bridge_bed_vs_dynamic_isolation, AtmosDecoderPreference, BINAURAL_ABI_VERSION,
-    BinauralEvent, BinauralMediaDecoder, BinauralRuntime, BinauralSink, DolbyDecodeStatusCode,
-    DolbyDecodeTier, OamdTap, Tier1ProbeInfo, EV_PACK_LOADED, EV_SELF_CHECK, EV_STATE,
+    test_dual_bridge_bed_vs_dynamic_isolation, AtmosDecoderPreference, BinauralEvent,
+    BinauralMediaDecoder, BinauralRuntime, BinauralSink, DolbyDecodeStatusCode, DolbyDecodeTier,
+    OamdTap, Tier1ProbeInfo, BINAURAL_ABI_VERSION, EV_PACK_LOADED, EV_SELF_CHECK, EV_STATE,
     EV_TRACK_INFO, TELEMETRY_SCALAR_COUNT,
 };
 
-const JOC_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/openjoc-joc.ec3");
+const JOC_PATH: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/openjoc-joc.ec3"
+);
 const HRIR_ATMOS_BYTES: &[u8] =
     include_bytes!("../../soundshare-core/tests/fixtures/hrir_atmos.wav");
 
@@ -109,7 +112,10 @@ fn atmos_decoder_yields_71_oamd_and_distinct_mute_bed_buffer() {
 
     while let Some(blk) = dec.next_block().unwrap() {
         assert!(!blk.frames_full.is_empty());
-        let dyn_frames = blk.frames_dyn_only.as_ref().expect("mute_bed dyn_only frames");
+        let dyn_frames = blk
+            .frames_dyn_only
+            .as_ref()
+            .expect("mute_bed dyn_only frames");
         assert_eq!(blk.frames_full.len(), dyn_frames.len());
         total_frames += blk.frames_full.len();
 
@@ -127,7 +133,7 @@ fn atmos_decoder_yields_71_oamd_and_distinct_mute_bed_buffer() {
         }
 
         for o in &blk.oamd_updates {
-            assert!(!o.is_bed);
+            assert!(!o.is_bed());
             assert!(o.x.is_finite() && (0.0..=1.0).contains(&o.x));
             assert!(o.y.is_finite() && (0.0..=1.0).contains(&o.y));
             assert!(o.z.is_finite() && (-1.0..=1.0).contains(&o.z));
@@ -172,12 +178,15 @@ fn runtime_atmos_lifecycle_mute_bed_and_telemetry() {
         OK
     );
     assert_eq!(
-        rt.set_params(3, 0, false, false, -3.0, 0.0, [0.0; 8], 0, -1),
+        rt.set_params(3, 0, false, false, -3.0, 0.0, [0.0; 8], 0, -1, 0.0),
         OK
     );
 
     let file = File::open(JOC_PATH).unwrap();
-    assert_eq!(rt.open_media_file(file, Some("openjoc-joc.ec3"), Some("ec3"), -1), OK);
+    assert_eq!(
+        rt.open_media_file(file, Some("openjoc-joc.ec3"), Some("ec3"), -1),
+        OK
+    );
     assert_eq!(rt.set_looping(true), OK);
     assert_eq!(rt.play(), OK);
 
@@ -281,14 +290,23 @@ fn runtime_51_wav_and_test_sources_work_cleanly() {
     );
 
     let file = File::open(&wav_path).unwrap();
-    assert_eq!(rt.open_media_file(file, Some("test_51.wav"), Some("wav"), -1), OK);
+    assert_eq!(
+        rt.open_media_file(file, Some("test_51.wav"), Some("wav"), -1),
+        OK
+    );
     assert_eq!(rt.play(), OK);
     std::thread::sleep(Duration::from_millis(120));
 
     // Switch 5.1 mapping live (DualSpread -> SideOnly -> BackOnly).
-    assert_eq!(rt.set_params(3, 1, false, false, -3.0, 0.0, [0.0; 8], 0, -1), OK);
+    assert_eq!(
+        rt.set_params(3, 1, false, false, -3.0, 0.0, [0.0; 8], 0, -1, 0.0),
+        OK
+    );
     std::thread::sleep(Duration::from_millis(40));
-    assert_eq!(rt.set_params(3, 2, false, false, -3.0, 0.0, [0.0; 8], 0, -1), OK);
+    assert_eq!(
+        rt.set_params(3, 2, false, false, -3.0, 0.0, [0.0; 8], 0, -1, 0.0),
+        OK
+    );
     std::thread::sleep(Duration::from_millis(40));
 
     // Switch to moving object test source + trigger ping.
@@ -497,9 +515,12 @@ fn parallel_oamd_tap_extracts_atmos_objects_without_pcm_synthesis() {
     );
     assert!(tap.total_object_count > 0);
     let updates = tap.take_updates_until(u64::MAX);
-    assert!(!updates.is_empty(), "expected OAMD dynamic updates from tap");
+    assert!(
+        !updates.is_empty(),
+        "expected OAMD dynamic updates from tap"
+    );
     for u in &updates {
-        assert!(!u.is_bed);
+        assert!(!u.is_bed());
         assert!(u.x.is_finite() && (0.0..=1.0).contains(&u.x));
         assert!(u.y.is_finite() && (0.0..=1.0).contains(&u.y));
         assert!(u.z.is_finite() && (-1.0..=1.0).contains(&u.z));
@@ -518,11 +539,14 @@ fn mute_bed_isolates_active_dynamic_objects_and_mutes_bed_and_lfe_pre_mix() {
     // Verify pre-mix isolation with active ObjectAnchor::Dynamic at Right-Rear (x=1.0, y=0.75, z=0.5)
     // alongside a loud 5.1 ObjectAnchor::Speaker bed + LFE.
     let blk = test_dual_bridge_bed_vs_dynamic_isolation(1.0, 0.75, 0.5).unwrap();
-    let dyn_frames = blk.frames_dyn_only.as_ref().expect("frames_dyn_only present");
+    let dyn_frames = blk
+        .frames_dyn_only
+        .as_ref()
+        .expect("frames_dyn_only present");
     assert_eq!(blk.frames_full.len(), dyn_frames.len());
     assert!(!blk.oamd_updates.is_empty());
     let oamd = blk.oamd_updates[0];
-    assert!(!oamd.is_bed);
+    assert!(!oamd.is_bed());
     assert!(oamd.active);
     assert!((oamd.x - 1.0).abs() < 0.05);
     assert!((oamd.y - 0.75).abs() < 0.05);
@@ -542,7 +566,8 @@ fn mute_bed_isolates_active_dynamic_objects_and_mutes_bed_and_lfe_pre_mix() {
         full_fl_sq += f64::from(f[0]) * f64::from(f[0]);
         dyn_fl_sq += f64::from(d[0]) * f64::from(d[0]);
         // Dynamic object is panned to Right-Rear (BR=5, SR=7).
-        dyn_right_surround_sq += f64::from(d[5]) * f64::from(d[5]) + f64::from(d[7]) * f64::from(d[7]);
+        dyn_right_surround_sq +=
+            f64::from(d[5]) * f64::from(d[5]) + f64::from(d[7]) * f64::from(d[7]);
     }
     assert!(full_lfe_sq > 10.0, "expected loud LFE bed in full mix");
     assert_eq!(dyn_lfe_sq, 0.0, "expected zero LFE in mute_bed output");
@@ -558,9 +583,18 @@ fn mute_bed_isolates_active_dynamic_objects_and_mutes_bed_and_lfe_pre_mix() {
 
 #[test]
 fn atmos_decoder_preference_controls_tier_selection_and_fallback() {
-    assert_eq!(AtmosDecoderPreference::default(), AtmosDecoderPreference::PhoneDolby);
-    assert_eq!(AtmosDecoderPreference::from_i32(0), Some(AtmosDecoderPreference::PhoneDolby));
-    assert_eq!(AtmosDecoderPreference::from_i32(1), Some(AtmosDecoderPreference::OpenJoc));
+    assert_eq!(
+        AtmosDecoderPreference::default(),
+        AtmosDecoderPreference::PhoneDolby
+    );
+    assert_eq!(
+        AtmosDecoderPreference::from_i32(0),
+        Some(AtmosDecoderPreference::PhoneDolby)
+    );
+    assert_eq!(
+        AtmosDecoderPreference::from_i32(1),
+        Some(AtmosDecoderPreference::OpenJoc)
+    );
     assert_eq!(AtmosDecoderPreference::from_i32(2), None);
     assert_eq!(AtmosDecoderPreference::from_i32(-1), None);
 
@@ -636,7 +670,15 @@ fn atmos_decoder_preference_controls_tier_selection_and_fallback() {
         false,
         AtmosDecoderPreference::OpenJoc,
         false,
-        || Ok((Tier1ProbeInfo { out_channels: 8, is_joc_stream: true }, "Dolby OEM 7.1")),
+        || {
+            Ok((
+                Tier1ProbeInfo {
+                    out_channels: 8,
+                    is_joc_stream: true,
+                },
+                "Dolby OEM 7.1",
+            ))
+        },
         || Err(Error::Decode("openjoc error")),
         || Ok("Dolby 5.1 Fallback"),
     )
@@ -653,7 +695,13 @@ fn atmos_decoder_preference_controls_tier_selection_and_fallback() {
         false,
         || {
             t1_muted = true;
-            Ok((Tier1ProbeInfo { out_channels: 8, is_joc_stream: true }, "Dolby OEM 7.1"))
+            Ok((
+                Tier1ProbeInfo {
+                    out_channels: 8,
+                    is_joc_stream: true,
+                },
+                "Dolby OEM 7.1",
+            ))
         },
         || Ok("OpenJOC Objects-Only"),
         || Ok("Dolby 5.1 Fallback"),
@@ -775,9 +823,7 @@ fn max_interleaved_step(samples: &[f32]) -> f32 {
     let mut prev: Option<[f32; 2]> = None;
     for pair in samples.chunks_exact(2) {
         if let Some([pl, pr]) = prev {
-            max_step = max_step
-                .max((pair[0] - pl).abs())
-                .max((pair[1] - pr).abs());
+            max_step = max_step.max((pair[0] - pl).abs()).max((pair[1] - pr).abs());
         }
         prev = Some([pair[0], pair[1]]);
     }

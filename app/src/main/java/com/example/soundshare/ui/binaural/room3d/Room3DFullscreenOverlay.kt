@@ -76,6 +76,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.soundshare.R
+import com.example.soundshare.ui.binaural.AtmosElementLegend
 import com.example.soundshare.ui.binaural.BinauralUiCallbacks
 import com.example.soundshare.ui.binaural.BinauralUiState
 import com.example.soundshare.ui.binaural.ObjectTrackingSource
@@ -84,6 +85,8 @@ import com.example.soundshare.ui.binaural.Room3DHudOptions
 import com.example.soundshare.ui.binaural.RoomCameraPreset
 import com.example.soundshare.ui.binaural.RoomViewMode
 import com.example.soundshare.ui.binaural.TestSourcePattern
+import com.example.soundshare.ui.binaural.atmosElementCounts
+import com.example.soundshare.ui.binaural.visibleAtmosElements
 import com.example.soundshare.ui.components.HairlineDivider
 import com.example.soundshare.ui.theme.SoundShareCorners
 import com.example.soundshare.ui.theme.SoundShareTheme
@@ -329,8 +332,9 @@ private fun TopLeftHudPills(
     val muteBedCd = stringResource(R.string.binaural_mute_bed_cd)
 
     val snapshot = state.telemetry.roomSnapshot
+    val muteBedActive = state.muteBedChannels || state.telemetry.muteBedActive
     val isRealAtmos = snapshot.trackingSource == ObjectTrackingSource.REAL_ATMOS_OAMD &&
-        snapshot.atmosObjects.any { !it.isBed && it.active }
+        snapshot.atmosObjects.visibleAtmosElements(muteBedActive).isNotEmpty()
     val isMovingObj = !isRealAtmos && !state.isFileSourceActive &&
         state.activePattern == TestSourcePattern.MOVING_OBJECT
     val statusLedColor = when {
@@ -466,6 +470,15 @@ private fun TopLeftHudPills(
                     )
                 }
             }
+        }
+
+        // 4. Dolby element legend: moving objects, static objects, bed elements.
+        if (snapshot.trackingSource == ObjectTrackingSource.REAL_ATMOS_OAMD && snapshot.atmosObjects.isNotEmpty()) {
+            AtmosElementLegend(
+                counts = snapshot.atmosObjects.atmosElementCounts(),
+                muteBedActive = muteBedActive,
+                colors = colors,
+            )
         }
     }
 }

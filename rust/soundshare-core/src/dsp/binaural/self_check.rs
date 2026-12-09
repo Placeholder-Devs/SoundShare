@@ -40,6 +40,8 @@ pub fn run_hrir_self_check(pack: &HrirPack) -> HrirSelfCheckReport {
         mode: SpatialMode::Native71,
         headroom_db: 0.0,
         lfe_gain_db: -6.0,
+        // Measures the HRIR pack itself, so the room geometry must not colour the result.
+        room_distance_model: false,
         ..BinauralParams::default()
     });
 

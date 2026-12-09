@@ -83,8 +83,34 @@ pub struct OamdObjectSample {
     pub y: f32,
     pub z: f32,
     pub gain_db: f32,
-    pub is_bed: bool,
+    /// Dolby category of this delivered element (see [`OamdElementKind`]).
+    pub kind: OamdElementKind,
     pub active: bool,
+}
+
+/// Dolby category of one DD+JOC element.
+///
+/// Dolby spatial coding converts every bed channel except the LFE into an object "with a fixed
+/// position in space" at a canonical speaker coordinate, and combines those static objects with
+/// the dynamic (moving) objects into the 12-16 delivered elements (Dolby Atmos Renderer guide,
+/// "Spatial coding"). The bitstream flags all of them as dynamic objects, so the category is
+/// recovered from where each element sits over the track.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OamdElementKind {
+    /// Bed channel converted to a static object at a speaker position on the room boundary.
+    Bed,
+    /// Object that holds one position for the whole track, away from the bed speaker positions.
+    StaticObject,
+    /// Object that moves (has panning automation), or one there is too little evidence about.
+    #[default]
+    DynamicObject,
+}
+
+impl OamdObjectSample {
+    #[must_use]
+    pub fn is_bed(&self) -> bool {
+        self.kind == OamdElementKind::Bed
+    }
 }
 
 /// One decoded 48 kHz 8-channel audio block + optional isolated dynamic-object buffer + OAMD updates.
@@ -282,11 +308,7 @@ enum DecoderBackend {
 impl BinauralMediaDecoder {
     /// Opens `file` (cloned/owned), probes tracks, selects `requested_track_idx` (or auto-best if `< 0`),
     /// and prepares the decoder so the first block is ready.
-    pub fn open_file(
-        file: File,
-        ext_hint: Option<&str>,
-        requested_track_idx: i32,
-    ) -> Result<Self> {
+    pub fn open_file(file: File, ext_hint: Option<&str>, requested_track_idx: i32) -> Result<Self> {
         Self::open_file_with_options(file, ext_hint, requested_track_idx, false)
     }
 
@@ -653,7 +675,10 @@ impl AuPacketSource for FileRawEac3Source {
         self.file
             .seek(SeekFrom::Start(0))
             .map_err(|e| Error::Io(e.to_string()))?;
-        let clone = self.file.try_clone().map_err(|e| Error::Io(e.to_string()))?;
+        let clone = self
+            .file
+            .try_clone()
+            .map_err(|e| Error::Io(e.to_string()))?;
         self.reader = RawEac3AccessUnitReader::new(BufReader::new(clone), MAX_SYNCFRAME_BYTES);
         if target_sample == 0 {
             return Ok(0);
@@ -662,7 +687,11 @@ impl AuPacketSource for FileRawEac3Source {
         let mut cursor = 0u64;
         let mut au_idx = 0usize;
         loop {
-            let Some(au) = self.reader.next_access_unit().map_err(|_| Error::Decode("E-AC-3 seek"))? else {
+            let Some(au) = self
+                .reader
+                .next_access_unit()
+                .map_err(|_| Error::Decode("E-AC-3 seek"))?
+            else {
                 return Ok(cursor);
             };
             let next_cursor = cursor.saturating_add(u64::from(au.unit.samples));
@@ -670,7 +699,10 @@ impl AuPacketSource for FileRawEac3Source {
                 self.file
                     .seek(SeekFrom::Start(0))
                     .map_err(|e| Error::Io(e.to_string()))?;
-                let clone = self.file.try_clone().map_err(|e| Error::Io(e.to_string()))?;
+                let clone = self
+                    .file
+                    .try_clone()
+                    .map_err(|e| Error::Io(e.to_string()))?;
                 self.reader =
                     RawEac3AccessUnitReader::new(BufReader::new(clone), MAX_SYNCFRAME_BYTES);
                 let mut landed = 0u64;
@@ -737,8 +769,9 @@ fn open_raw_eac3_atmos_with_ctx(
     let _ = file.seek(SeekFrom::Start(0));
     let reopen_file = file.try_clone().map_err(|e| Error::Io(e.to_string()))?;
     let duration_ms = estimate_raw_eac3_duration_ms(&file);
+    let bed_key = bed_cache_key(&file);
     let source = Box::new(FileRawEac3Source::new(file)?);
-    let mut dec = open_atmos_from_source(source, duration_ms, 0)?;
+    let mut dec = open_atmos_from_source(source, duration_ms, 0, bed_key)?;
     if !tracks_meta.is_empty() {
         dec.info.tracks = tracks_meta.clone();
     }
@@ -762,9 +795,10 @@ fn open_atmos_from_source(
     source: Box<dyn AuPacketSource>,
     duration_ms: u64,
     track_idx: i32,
+    bed_key: Option<BedCacheKey>,
 ) -> Result<BinauralMediaDecoder> {
     match catch_unwind(AssertUnwindSafe(|| {
-        open_atmos_inner(source, duration_ms, track_idx)
+        open_atmos_inner(source, duration_ms, track_idx, bed_key)
     })) {
         Ok(r) => r,
         Err(_) => Err(Error::Decode("OpenJOC panicked")),
@@ -775,11 +809,13 @@ fn open_atmos_inner(
     mut source: Box<dyn AuPacketSource>,
     duration_ms: u64,
     track_idx: i32,
+    bed_key: Option<BedCacheKey>,
 ) -> Result<BinauralMediaDecoder> {
     // Buffer initial AUs while probing first decoded block so we can transparently fall back
     // to OpenJocSession("7.1") if EtsiStrict dual-bridge rejects an ObservedVendorCompat stream.
     let mut buffered_aus: Vec<RawEac3AccessUnit> = Vec::new();
     let mut dual = AtmosDualState::new()?;
+    dual.bed_map = bed_map_for_source(source.as_mut(), bed_key)?;
     let mut first_block: Option<DecodedMediaBlock> = None;
     let mut dual_err: Option<Error> = None;
 
@@ -917,11 +953,17 @@ pub struct OamdTap {
     pub total_object_count: u16,
     pending: VecDeque<OamdObjectSample>,
     failed_permanently: bool,
+    bed_map: Option<BedObjectMap>,
 }
 
 impl OamdTap {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Tags subsequent updates with each element's Dolby category (bed / static / dynamic).
+    pub fn set_bed_map(&mut self, bed_map: Option<BedObjectMap>) {
+        self.bed_map = bed_map;
     }
 
     pub fn push_packet(&mut self, bytes: &[u8], pts_us: Option<i64>) {
@@ -1053,21 +1095,19 @@ impl OamdTap {
                 payload.data
             }
         };
-        let proof = match ParsedOamdProof::parse_with_config(
-            &oamd_bytes,
-            OamdDecoderConfig::default(),
-        ) {
-            Ok(p) => p,
-            Err(_) => match ParsedOamdProof::parse_with_profile(
-                &oamd_bytes,
-                OamdDecoderConfig::default(),
-                OamdParseProfile::ObservedVendorCompat,
-                OAMD_PAYLOAD_ID,
-            ) {
+        let proof =
+            match ParsedOamdProof::parse_with_config(&oamd_bytes, OamdDecoderConfig::default()) {
                 Ok(p) => p,
-                Err(_) => return,
-            },
-        };
+                Err(_) => match ParsedOamdProof::parse_with_profile(
+                    &oamd_bytes,
+                    OamdDecoderConfig::default(),
+                    OamdParseProfile::ObservedVendorCompat,
+                    OAMD_PAYLOAD_ID,
+                ) {
+                    Ok(p) => p,
+                    Err(_) => return,
+                },
+            };
         let parsed = proof.parsed();
         let Ok(anchors) = parsed.prefix.object_anchors() else {
             return;
@@ -1111,7 +1151,12 @@ impl OamdTap {
                     y: pt.y as f32,
                     z: pt.z as f32,
                     gain_db: u.gain_db.unwrap_or(-96.0) as f32,
-                    is_bed: false,
+                    kind: self
+                        .bed_map
+                        .as_ref()
+                        .map_or(OamdElementKind::DynamicObject, |m| {
+                            m.kind(u.object_id as usize)
+                        }),
                     active: u.active && u.gain_db.is_some(),
                 });
             }
@@ -1124,6 +1169,217 @@ impl OamdTap {
         };
         self.sample_cursor = start_sample.saturating_add(samples_48k);
     }
+}
+
+// ============================================================================
+// Static-bed vs moving-object classification (OAMD dwell pre-scan)
+// ============================================================================
+
+/// An element is static when it holds its most-visited position for at least this fraction of
+/// the track (time at the origin parking spot excluded, see [`BedObjectClassifier::finish`]).
+/// Measured on Apple Music DD+JOC: static bed elements 0.97-1.00; moving elements 0.21-0.93.
+const STATIC_DWELL_FRACTION: f32 = 0.95;
+/// Position grid used for the dwell histogram (`1 / 10` of the normalized OAMD room cube).
+const BED_CELL_STEPS: f32 = 10.0;
+/// Grid index of the room boundary (`1.0` in the normalized cube).
+const BED_CELL_MAX: i16 = BED_CELL_STEPS as i16;
+/// Fewer sampled updates than this per object is too little evidence; the object stays dynamic.
+const BED_MIN_UPDATES: u32 = 24;
+/// OAMD extraction costs ~130 us per access unit and positions are absolute per AU, so the
+/// pre-scan parses one AU in this many (~0.26 s spacing at 1536-sample AUs).
+const BED_PRESCAN_AU_STRIDE: u32 = 8;
+/// Upper bound on pre-scan wall time so a pathological file cannot stall playback start.
+const BED_PRESCAN_BUDGET: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Dolby category of every OAMD element of one track (see [`OamdElementKind`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BedObjectMap {
+    kinds: Vec<OamdElementKind>,
+}
+
+impl BedObjectMap {
+    #[must_use]
+    pub fn kind(&self, object_id: usize) -> OamdElementKind {
+        self.kinds
+            .get(object_id)
+            .copied()
+            .unwrap_or(OamdElementKind::DynamicObject)
+    }
+
+    #[must_use]
+    pub fn is_bed(&self, object_id: usize) -> bool {
+        self.kind(object_id) == OamdElementKind::Bed
+    }
+
+    #[must_use]
+    pub fn bed_count(&self) -> usize {
+        self.count(OamdElementKind::Bed)
+    }
+
+    fn count(&self, kind: OamdElementKind) -> usize {
+        self.kinds.iter().filter(|&&k| k == kind).count()
+    }
+
+    fn ids(&self, kind: OamdElementKind) -> Vec<usize> {
+        self.kinds
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &k)| (k == kind).then_some(i))
+            .collect()
+    }
+}
+
+/// Accumulates per-object position histograms from OAMD updates.
+#[derive(Debug, Default)]
+pub struct BedObjectClassifier {
+    cells: std::collections::HashMap<(usize, [i16; 3]), u32>,
+    totals: Vec<u32>,
+}
+
+impl BedObjectClassifier {
+    pub fn observe(&mut self, s: &OamdObjectSample) {
+        let Ok(id) = usize::try_from(s.object_id) else {
+            return;
+        };
+        if id >= 256 || !(s.x.is_finite() && s.y.is_finite() && s.z.is_finite()) {
+            return;
+        }
+        let q = |v: f32| (v.clamp(0.0, 1.0) * BED_CELL_STEPS).round() as i16;
+        *self
+            .cells
+            .entry((id, [q(s.x), q(s.y), q(s.z)]))
+            .or_insert(0) += 1;
+        if self.totals.len() <= id {
+            self.totals.resize(id + 1, 0);
+        }
+        self.totals[id] = self.totals[id].saturating_add(1);
+    }
+
+    /// Classifies every element seen often enough.
+    ///
+    /// Elements report `(0, 0, 0)` at stream start and while a moving element is idle, so time
+    /// at the origin does not count against an element parked elsewhere. An element whose
+    /// most-visited cell is the origin itself is judged on its plain share of the track.
+    #[must_use]
+    pub fn finish(&self) -> Option<BedObjectMap> {
+        if self.totals.iter().all(|&t| t < BED_MIN_UPDATES) {
+            return None;
+        }
+        const ORIGIN: [i16; 3] = [0, 0, 0];
+        // Per object: (mode cell, mode count, origin count).
+        let mut stats = vec![([0i16; 3], 0u32, 0u32); self.totals.len()];
+        for (&(id, cell), &n) in &self.cells {
+            let Some(st) = stats.get_mut(id) else {
+                continue;
+            };
+            if cell == ORIGIN {
+                st.2 = n;
+            }
+            if n > st.1 || (n == st.1 && cell != ORIGIN) {
+                st.0 = cell;
+                st.1 = n;
+            }
+        }
+        let kinds = self
+            .totals
+            .iter()
+            .zip(&stats)
+            .map(|(&total, &(mode, mode_n, origin_n))| {
+                if total < BED_MIN_UPDATES {
+                    return OamdElementKind::DynamicObject;
+                }
+                let denom = if mode == ORIGIN {
+                    total
+                } else {
+                    total - origin_n
+                };
+                let is_static = mode_n as f32 >= STATIC_DWELL_FRACTION * denom.max(1) as f32;
+                if !is_static {
+                    OamdElementKind::DynamicObject
+                } else if is_bed_speaker_cell(mode) {
+                    OamdElementKind::Bed
+                } else {
+                    OamdElementKind::StaticObject
+                }
+            })
+            .collect();
+        Some(BedObjectMap { kinds })
+    }
+}
+
+/// Bed channels converted by spatial coding sit at canonical speaker coordinates: on a wall
+/// (`x` or `y` at the room boundary) at ear level (`z = 0`) or on the ceiling (`z = 1`).
+fn is_bed_speaker_cell([x, y, z]: [i16; 3]) -> bool {
+    let on_wall = x == 0 || x == BED_CELL_MAX || y == 0 || y == BED_CELL_MAX;
+    let speaker_height = z == 0 || z == BED_CELL_MAX;
+    on_wall && speaker_height
+}
+
+/// Metadata-only pass over the whole stream (no PCM synthesis) that classifies parked bed objects.
+/// Leaves `source` at an arbitrary position: callers must rewind it.
+fn prescan_bed_objects(source: &mut dyn AuPacketSource) -> Option<BedObjectMap> {
+    let started = std::time::Instant::now();
+    let mut tap = OamdTap::new();
+    let mut classifier = BedObjectClassifier::default();
+    let mut aus = 0u32;
+    while let Ok(Some(au)) = source.next_au() {
+        if aus % BED_PRESCAN_AU_STRIDE == 0 {
+            tap.process_au(&au.bytes, &au.frames, au.unit, None);
+            for s in tap.pending.drain(..) {
+                classifier.observe(&s);
+            }
+        }
+        aus += 1;
+        if started.elapsed() > BED_PRESCAN_BUDGET {
+            log::warn!(
+                "Atmos bed pre-scan hit its time budget after {aus} AUs; using partial data"
+            );
+            break;
+        }
+    }
+    let map = classifier.finish();
+    log::info!(
+        "Atmos bed pre-scan: aus={aus} objects={} bed={:?} static={:?} dynamic={:?} in {} ms",
+        classifier.totals.len(),
+        map.as_ref().map(|m| m.ids(OamdElementKind::Bed)),
+        map.as_ref().map(|m| m.ids(OamdElementKind::StaticObject)),
+        map.as_ref().map(|m| m.ids(OamdElementKind::DynamicObject)),
+        started.elapsed().as_millis(),
+    );
+    map
+}
+
+type BedCacheKey = (u64, u64, u64, i64, i64);
+
+/// Single-entry cache so live `mute_bed` / tier switches on the same file skip the pre-scan.
+static BED_MAP_CACHE: std::sync::Mutex<Option<(BedCacheKey, Option<BedObjectMap>)>> =
+    std::sync::Mutex::new(None);
+
+fn bed_cache_key(file: &File) -> Option<BedCacheKey> {
+    use std::os::unix::fs::MetadataExt;
+    let m = file.metadata().ok()?;
+    Some((m.dev(), m.ino(), m.len(), m.mtime(), m.mtime_nsec()))
+}
+
+/// Pre-scans `source` (cached per file identity) and rewinds it to the start.
+fn bed_map_for_source(
+    source: &mut dyn AuPacketSource,
+    key: Option<BedCacheKey>,
+) -> Result<Option<BedObjectMap>> {
+    if let Some(k) = key {
+        let cache = BED_MAP_CACHE.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((ck, map)) = cache.as_ref() {
+            if *ck == k {
+                return Ok(map.clone());
+            }
+        }
+    }
+    let map = prescan_bed_objects(source);
+    source.rewind_to_sample(0)?;
+    if let Some(k) = key {
+        *BED_MAP_CACHE.lock().unwrap_or_else(|p| p.into_inner()) = Some((k, map.clone()));
+    }
+    Ok(map)
 }
 
 fn dither_values() -> Vec<f64> {
@@ -1185,6 +1441,8 @@ struct AtmosDualState {
     has_dynamic_objects: bool,
     atmos_total_object_count: u16,
     oamd_pending: VecDeque<OamdObjectSample>,
+    /// Parked bed objects from the OAMD pre-scan; excluded from the objects-only render.
+    bed_map: Option<BedObjectMap>,
 }
 
 type DualRenderPair = (Vec<[f32; 8]>, Option<Vec<[f32; 8]>>);
@@ -1224,6 +1482,7 @@ impl AtmosDualState {
             has_dynamic_objects: false,
             atmos_total_object_count: 0,
             oamd_pending: VecDeque::new(),
+            bed_map: None,
         })
     }
 
@@ -1281,78 +1540,86 @@ impl AtmosDualState {
             .map_err(|_| Error::Decode("OpenJOC topology"))?;
 
         const JOC_EMDF_PAYLOAD_ID: u64 = 14;
-        let strict_meta = extract_joc_access_unit(&au.bytes, &au.frames, au.unit).ok().flatten();
-        let (oamd_bytes, joc_bytes, complexity_index, detected_oamd_profile, binding_profile, oamd_proof) =
-            if let Some(metadata) = strict_meta {
-                match ParsedOamdProof::parse_with_config(&metadata.oamd, OamdDecoderConfig::default()) {
-                    Ok(oamd_proof) => {
-                        let bp = openjoc_api::classify_binding_codec_profile_for_frame(
-                            &metadata,
-                            oamd_proof.parsed(),
-                            metadata.validation_profile,
-                            OamdParseProfile::EtsiStrict,
-                        );
-                        (
-                            metadata.oamd,
-                            metadata.joc,
-                            metadata.complexity_index,
-                            OamdParseProfile::EtsiStrict,
-                            bp,
-                            oamd_proof,
-                        )
-                    }
-                    Err(_) => {
-                        let oamd_proof = ParsedOamdProof::parse_with_profile(
-                            &metadata.oamd,
-                            OamdDecoderConfig::default(),
-                            OamdParseProfile::ObservedVendorCompat,
-                            OAMD_PAYLOAD_ID,
-                        )
-                        .map_err(|_| Error::Decode("OpenJOC OAMD parse"))?;
-                        (
-                            metadata.oamd,
-                            metadata.joc,
-                            metadata.complexity_index,
-                            OamdParseProfile::ObservedVendorCompat,
-                            BindingCodecProfile::EAc3JocObservedOrdinaryCompatWarp3,
-                            oamd_proof,
-                        )
-                    }
+        let strict_meta = extract_joc_access_unit(&au.bytes, &au.frames, au.unit)
+            .ok()
+            .flatten();
+        let (
+            oamd_bytes,
+            joc_bytes,
+            complexity_index,
+            detected_oamd_profile,
+            binding_profile,
+            oamd_proof,
+        ) = if let Some(metadata) = strict_meta {
+            match ParsedOamdProof::parse_with_config(&metadata.oamd, OamdDecoderConfig::default()) {
+                Ok(oamd_proof) => {
+                    let bp = openjoc_api::classify_binding_codec_profile_for_frame(
+                        &metadata,
+                        oamd_proof.parsed(),
+                        metadata.validation_profile,
+                        OamdParseProfile::EtsiStrict,
+                    );
+                    (
+                        metadata.oamd,
+                        metadata.joc,
+                        metadata.complexity_index,
+                        OamdParseProfile::EtsiStrict,
+                        bp,
+                        oamd_proof,
+                    )
                 }
-            } else {
-                let parsed_joc = parse_joc_access_unit(&au.bytes, &au.frames, au.unit)
-                    .map_err(|_| Error::Decode("OpenJOC JOC metadata"))?
-                    .ok_or(Error::Unsupported("not an Atmos JOC stream"))?;
-                let oamd_data = parsed_joc
-                    .emdf
-                    .payloads
-                    .iter()
-                    .find(|p| p.id == OAMD_PAYLOAD_ID)
-                    .map(|p| p.data.clone())
-                    .ok_or(Error::Unsupported("missing OAMD payload"))?;
-                let joc_data = parsed_joc
-                    .emdf
-                    .payloads
-                    .iter()
-                    .find(|p| p.id == JOC_EMDF_PAYLOAD_ID)
-                    .map(|p| p.data.clone())
-                    .ok_or(Error::Unsupported("missing JOC payload"))?;
-                let oamd_proof = ParsedOamdProof::parse_with_profile(
-                    &oamd_data,
-                    OamdDecoderConfig::default(),
-                    OamdParseProfile::ObservedVendorCompat,
-                    OAMD_PAYLOAD_ID,
-                )
-                .map_err(|_| Error::Decode("OpenJOC OAMD parse"))?;
-                (
-                    oamd_data,
-                    joc_data,
-                    parsed_joc.complexity_index,
-                    OamdParseProfile::ObservedVendorCompat,
-                    BindingCodecProfile::EAc3JocObservedOrdinaryCompatWarp3,
-                    oamd_proof,
-                )
-            };
+                Err(_) => {
+                    let oamd_proof = ParsedOamdProof::parse_with_profile(
+                        &metadata.oamd,
+                        OamdDecoderConfig::default(),
+                        OamdParseProfile::ObservedVendorCompat,
+                        OAMD_PAYLOAD_ID,
+                    )
+                    .map_err(|_| Error::Decode("OpenJOC OAMD parse"))?;
+                    (
+                        metadata.oamd,
+                        metadata.joc,
+                        metadata.complexity_index,
+                        OamdParseProfile::ObservedVendorCompat,
+                        BindingCodecProfile::EAc3JocObservedOrdinaryCompatWarp3,
+                        oamd_proof,
+                    )
+                }
+            }
+        } else {
+            let parsed_joc = parse_joc_access_unit(&au.bytes, &au.frames, au.unit)
+                .map_err(|_| Error::Decode("OpenJOC JOC metadata"))?
+                .ok_or(Error::Unsupported("not an Atmos JOC stream"))?;
+            let oamd_data = parsed_joc
+                .emdf
+                .payloads
+                .iter()
+                .find(|p| p.id == OAMD_PAYLOAD_ID)
+                .map(|p| p.data.clone())
+                .ok_or(Error::Unsupported("missing OAMD payload"))?;
+            let joc_data = parsed_joc
+                .emdf
+                .payloads
+                .iter()
+                .find(|p| p.id == JOC_EMDF_PAYLOAD_ID)
+                .map(|p| p.data.clone())
+                .ok_or(Error::Unsupported("missing JOC payload"))?;
+            let oamd_proof = ParsedOamdProof::parse_with_profile(
+                &oamd_data,
+                OamdDecoderConfig::default(),
+                OamdParseProfile::ObservedVendorCompat,
+                OAMD_PAYLOAD_ID,
+            )
+            .map_err(|_| Error::Decode("OpenJOC OAMD parse"))?;
+            (
+                oamd_data,
+                joc_data,
+                parsed_joc.complexity_index,
+                OamdParseProfile::ObservedVendorCompat,
+                BindingCodecProfile::EAc3JocObservedOrdinaryCompatWarp3,
+                oamd_proof,
+            )
+        };
 
         if self.next_input_frame == 0 && self.oamd_profile != detected_oamd_profile {
             self.oamd_profile = detected_oamd_profile;
@@ -1366,8 +1633,8 @@ impl AtmosDualState {
         }
 
         let parsed_oamd = oamd_proof.parsed();
-        let joc_proof = ParsedJocProof::parse(&joc_bytes)
-            .map_err(|_| Error::Decode("OpenJOC JOC parse"))?;
+        let joc_proof =
+            ParsedJocProof::parse(&joc_bytes).map_err(|_| Error::Decode("OpenJOC JOC parse"))?;
         let parsed_joc = joc_proof.parsed();
         base.validate_joc_downmix_topology(parsed_joc.header.downmix_index)
             .map_err(|_| Error::Decode("OpenJOC downmix topology"))?;
@@ -1406,10 +1673,14 @@ impl AtmosDualState {
             .prefix
             .object_anchors()
             .map_err(|_| Error::Decode("OpenJOC OAMD anchors"))?;
+        // Rows exist only for non-speaker-anchored objects. A `Dynamic` object the pre-scan found
+        // parked at one position for the whole track is bed content, not a moving object.
+        let bed_map = self.bed_map.as_ref();
         let dynamic_row_mask: Vec<bool> = anchors
             .iter()
-            .filter_map(|anchor| match anchor {
-                ObjectAnchor::Dynamic => Some(true),
+            .enumerate()
+            .filter_map(|(object_id, anchor)| match anchor {
+                ObjectAnchor::Dynamic => Some(!bed_map.is_some_and(|m| m.is_bed(object_id))),
                 ObjectAnchor::IntermediateSpatial(_) => Some(false),
                 ObjectAnchor::Speaker(_) => None,
             })
@@ -1500,7 +1771,9 @@ impl AtmosDualState {
     }
 
     fn record_oamd_updates(&mut self, frame: &DecodedPayloadFrame, anchors: &[ObjectAnchor]) {
-        let Ok(updates) = metadata_updates_for_frame(&frame.oamd, frame.sample_range.start_sample, None) else {
+        let Ok(updates) =
+            metadata_updates_for_frame(&frame.oamd, frame.sample_range.start_sample, None)
+        else {
             return;
         };
         for u in updates {
@@ -1529,7 +1802,12 @@ impl AtmosDualState {
                 y: pt.y as f32,
                 z: pt.z as f32,
                 gain_db: u.gain_db.unwrap_or(-96.0) as f32,
-                is_bed: false,
+                kind: self
+                    .bed_map
+                    .as_ref()
+                    .map_or(OamdElementKind::DynamicObject, |m| {
+                        m.kind(u.object_id as usize)
+                    }),
                 active: u.active && u.gain_db.is_some(),
             });
         }
@@ -1669,9 +1947,19 @@ impl AtmosDualState {
             for _ in bridge_frame.basis.base_full_band_pcm {
                 v.push(zero.as_slice());
             }
-            for (idx, pcm) in bridge_frame.basis.reconstruction_basis.rows.iter().enumerate() {
+            for (idx, pcm) in bridge_frame
+                .basis
+                .reconstruction_basis
+                .rows
+                .iter()
+                .enumerate()
+            {
                 let is_dyn = dynamic_row_mask.get(idx).copied().unwrap_or(false);
-                v.push(if is_dyn { pcm.as_slice() } else { zero.as_slice() });
+                v.push(if is_dyn {
+                    pcm.as_slice()
+                } else {
+                    zero.as_slice()
+                });
             }
             Some(v)
         } else {
@@ -1684,9 +1972,10 @@ impl AtmosDualState {
             if start == end {
                 continue;
             }
-            let event = control.events.iter().find(|ev| {
-                usize::try_from(ev.quantum.saturating_mul(32)).ok() == Some(start)
-            });
+            let event = control
+                .events
+                .iter()
+                .find(|ev| usize::try_from(ev.quantum.saturating_mul(32)).ok() == Some(start));
             let updates = event.map(|ev| ev.updates.as_slice());
             let ramp_duration = event.map_or(0, |ev| u64::from(ev.ramp_duration));
             let topology = (start == 0)
@@ -1694,8 +1983,10 @@ impl AtmosDualState {
                 .flatten();
 
             let sliced_full: Vec<&[f64]> = coords_full.iter().map(|c| &c[start..end]).collect();
-            let mut out_full: Vec<&mut [f64]> =
-                active_full.iter_mut().map(|ch| &mut ch[start..end]).collect();
+            let mut out_full: Vec<&mut [f64]> = active_full
+                .iter_mut()
+                .map(|ch| &mut ch[start..end])
+                .collect();
             self.full_bridge
                 .render_coordinates(
                     &sliced_full,
@@ -1784,7 +2075,10 @@ impl AtmosDualDecoder {
             if let Some(mut blk) = self.queued_blocks.pop_front() {
                 if let Some(rs) = self.resampler.as_mut() {
                     let full = rs.process_8ch(&blk.frames_full);
-                    let dyn_only = blk.frames_dyn_only.as_deref().map(|d| rs.process_8ch_aux(d));
+                    let dyn_only = blk
+                        .frames_dyn_only
+                        .as_deref()
+                        .map(|d| rs.process_8ch_aux(d));
                     let start = self.sample_cursor;
                     self.sample_cursor = self.sample_cursor.saturating_add(full.len() as u64);
                     blk.start_sample = start;
@@ -1798,7 +2092,9 @@ impl AtmosDualDecoder {
                     for u in &mut blk.oamd_updates {
                         u.start_sample = self.seek_base_sample.saturating_add(u.start_sample);
                     }
-                    self.sample_cursor = blk.start_sample.saturating_add(blk.frames_full.len() as u64);
+                    self.sample_cursor = blk
+                        .start_sample
+                        .saturating_add(blk.frames_full.len() as u64);
                 }
                 return Ok(Some(blk));
             }
@@ -1823,9 +2119,8 @@ impl AtmosDualDecoder {
 
     fn seek_sample(&mut self, target_sample: u64) -> Result<u64> {
         let native_sr = self.state.sample_rate.max(1);
-        let native_target =
-            (u128::from(target_sample) * u128::from(native_sr) / u128::from(TARGET_SAMPLE_RATE))
-                as u64;
+        let native_target = (u128::from(target_sample) * u128::from(native_sr)
+            / u128::from(TARGET_SAMPLE_RATE)) as u64;
         let landed_native = self.source.rewind_to_sample(native_target)?;
         self.state.reset();
         self.queued_blocks.clear();
@@ -1833,9 +2128,8 @@ impl AtmosDualDecoder {
         if let Some(rs) = self.resampler.as_mut() {
             rs.reset();
         }
-        let landed_48k =
-            (u128::from(landed_native) * u128::from(TARGET_SAMPLE_RATE) / u128::from(native_sr))
-                as u64;
+        let landed_48k = (u128::from(landed_native) * u128::from(TARGET_SAMPLE_RATE)
+            / u128::from(native_sr)) as u64;
         self.seek_base_sample = landed_48k;
         self.sample_cursor = landed_48k;
         Ok(landed_48k)
@@ -1864,7 +2158,8 @@ impl AtmosSessionFallbackDecoder {
             speaker_layout: "7.1".to_owned(),
             ..Default::default()
         };
-        let mut session = OpenJocSession::new(cfg).map_err(|_| Error::Unsupported("OpenJOC 7.1"))?;
+        let mut session =
+            OpenJocSession::new(cfg).map_err(|_| Error::Unsupported("OpenJOC 7.1"))?;
         session.enable_object_positions();
 
         let mut sample_rate = 48_000u32;
@@ -1889,11 +2184,14 @@ impl AtmosSessionFallbackDecoder {
                     y: pos.y as f32,
                     z: pos.z as f32,
                     gain_db: if pos.active { 0.0 } else { -96.0 },
-                    is_bed: false,
+                    kind: OamdElementKind::DynamicObject,
                     active: pos.active,
                 });
             }
-            if matches!(status, OpenJocStatus::FrameAvailable | OpenJocStatus::OutputPending) {
+            if matches!(
+                status,
+                OpenJocStatus::FrameAvailable | OpenJocStatus::OutputPending
+            ) {
                 if let Some(frame) = session.receive_frame() {
                     sample_rate = frame.sample_rate;
                     if frame.channel_count == 8 {
@@ -1909,7 +2207,8 @@ impl AtmosSessionFallbackDecoder {
             }
         }
         let obj_count = session.diagnostics().oamd_total_object_count().unwrap_or(0);
-        let resampler = (sample_rate != TARGET_SAMPLE_RATE).then(|| MultiResampler::new(sample_rate, 8));
+        let resampler =
+            (sample_rate != TARGET_SAMPLE_RATE).then(|| MultiResampler::new(sample_rate, 8));
         Ok(Self {
             source,
             session,
@@ -1925,7 +2224,9 @@ impl AtmosSessionFallbackDecoder {
 
     fn next_block(&mut self) -> Result<Option<DecodedMediaBlock>> {
         if let Some(blk) = self.queued_first.take() {
-            self.sample_cursor = blk.start_sample.saturating_add(blk.frames_full.len() as u64);
+            self.sample_cursor = blk
+                .start_sample
+                .saturating_add(blk.frames_full.len() as u64);
             return Ok(Some(blk));
         }
         loop {
@@ -1953,7 +2254,7 @@ impl AtmosSessionFallbackDecoder {
                         y: pos.y as f32,
                         z: pos.z as f32,
                         gain_db: if pos.active { 0.0 } else { -96.0 },
-                        is_bed: false,
+                        kind: OamdElementKind::DynamicObject,
                         active: pos.active,
                     })
                     .collect();
@@ -1990,9 +2291,8 @@ impl AtmosSessionFallbackDecoder {
 
     fn seek_sample(&mut self, target_sample: u64) -> Result<u64> {
         let native_sr = self.sample_rate.max(1);
-        let native_target =
-            (u128::from(target_sample) * u128::from(native_sr) / u128::from(TARGET_SAMPLE_RATE))
-                as u64;
+        let native_target = (u128::from(target_sample) * u128::from(native_sr)
+            / u128::from(TARGET_SAMPLE_RATE)) as u64;
         let landed_native = self.source.rewind_to_sample(native_target)?;
         self.session.flush();
         self.queued_first = None;
@@ -2000,9 +2300,8 @@ impl AtmosSessionFallbackDecoder {
         if let Some(rs) = self.resampler.as_mut() {
             rs.reset();
         }
-        let landed_48k =
-            (u128::from(landed_native) * u128::from(TARGET_SAMPLE_RATE) / u128::from(native_sr))
-                as u64;
+        let landed_48k = (u128::from(landed_native) * u128::from(TARGET_SAMPLE_RATE)
+            / u128::from(native_sr)) as u64;
         self.seek_base_sample = landed_48k;
         self.sample_cursor = landed_48k;
         Ok(landed_48k)
@@ -2063,7 +2362,13 @@ impl MultiResampler {
     }
 
     fn process_8ch(&mut self, input: &[[f32; 8]]) -> Vec<[f32; 8]> {
-        Self::process_queue(&mut self.pending, &mut self.resamplers, self.ratio, self.channels, input)
+        Self::process_queue(
+            &mut self.pending,
+            &mut self.resamplers,
+            self.ratio,
+            self.channels,
+            input,
+        )
     }
 
     fn process_8ch_aux(&mut self, input: &[[f32; 8]]) -> Vec<[f32; 8]> {
@@ -2152,7 +2457,14 @@ impl CanonicalRoute {
             } else if c == Channels::FRONT_CENTRE {
                 vec![(2, 1.0)]
             } else if c == Channels::LFE1 || c == Channels::LFE2 {
-                vec![(3, if c == Channels::LFE2 { MINUS_3DB_F32 } else { 1.0 })]
+                vec![(
+                    3,
+                    if c == Channels::LFE2 {
+                        MINUS_3DB_F32
+                    } else {
+                        1.0
+                    },
+                )]
             } else if c == Channels::REAR_LEFT {
                 // If 5.1, route single surround pair into SL(6)/SR(7) so engine.rs applies Surround51Mapping.
                 vec![(if is_51 { 6 } else { 4 }, 1.0)]
@@ -2239,21 +2551,21 @@ impl CanonicalRoute {
                 continue;
             }
             let r = match flag {
-                0x4 => vec![(0, 1.0)],                                  // FRONT_LEFT
-                0x8 => vec![(1, 1.0)],                                  // FRONT_RIGHT
-                0x10 => vec![(2, 1.0)],                                 // FRONT_CENTER
-                0x20 => vec![(3, 1.0)],                                 // LOW_FREQUENCY
-                0x40 => vec![(if is_51 { 6 } else { 4 }, 1.0)],         // BACK_LEFT
-                0x80 => vec![(if is_51 { 7 } else { 5 }, 1.0)],         // BACK_RIGHT
-                0x800 => vec![(6, 1.0)],                                // SIDE_LEFT
-                0x1000 => vec![(7, 1.0)],                               // SIDE_RIGHT
+                0x4 => vec![(0, 1.0)],                          // FRONT_LEFT
+                0x8 => vec![(1, 1.0)],                          // FRONT_RIGHT
+                0x10 => vec![(2, 1.0)],                         // FRONT_CENTER
+                0x20 => vec![(3, 1.0)],                         // LOW_FREQUENCY
+                0x40 => vec![(if is_51 { 6 } else { 4 }, 1.0)], // BACK_LEFT
+                0x80 => vec![(if is_51 { 7 } else { 5 }, 1.0)], // BACK_RIGHT
+                0x800 => vec![(6, 1.0)],                        // SIDE_LEFT
+                0x1000 => vec![(7, 1.0)],                       // SIDE_RIGHT
                 0x100 | 0x4000 | 0x400000 | 0x4000000 => vec![(0, MINUS_3DB_F32)],
                 0x200 | 0x10000 | 0x1000000 | 0x8000000 => vec![(1, MINUS_3DB_F32)],
                 0x2000 | 0x8000 | 0x800000 => vec![(2, MINUS_3DB_F32)],
                 0x20000 | 0x100000 => vec![(6, MINUS_3DB_F32)],
                 0x80000 | 0x200000 => vec![(7, MINUS_3DB_F32)],
                 0x400 => vec![(4, MINUS_3DB_F32), (5, MINUS_3DB_F32)], // BACK_CENTER
-                0x2000000 => vec![(3, MINUS_3DB_F32)],                  // LFE2
+                0x2000000 => vec![(3, MINUS_3DB_F32)],                 // LFE2
                 _ => vec![],
             };
             routes.push(r);
@@ -2380,7 +2692,11 @@ impl Symphonia8ChDecoder {
             if t.codec_params.codec == CODEC_TYPE_NULL {
                 continue;
             }
-            let ch = t.codec_params.channels.map(|c| c.count() as u32).unwrap_or(2);
+            let ch = t
+                .codec_params
+                .channels
+                .map(|c| c.count() as u32)
+                .unwrap_or(2);
             let sr = t.codec_params.sample_rate.unwrap_or(48_000);
             let label = codec_reg
                 .get_codec(t.codec_params.codec)
@@ -2467,8 +2783,8 @@ impl Symphonia8ChDecoder {
             tracks: tracks_meta,
         };
 
-        let resampler = (native_rate != TARGET_SAMPLE_RATE)
-            .then(|| MultiResampler::new(native_rate, 8));
+        let resampler =
+            (native_rate != TARGET_SAMPLE_RATE).then(|| MultiResampler::new(native_rate, 8));
 
         Ok((
             info,
@@ -2940,6 +3256,31 @@ mod android_ndk {
         }
     }
 
+    /// Runs the OAMD bed pre-scan on a private extractor over `file` (Tier 1 3D-room flags).
+    fn android_bed_map(file: &File, sel_idx: usize) -> Option<BedObjectMap> {
+        let key = bed_cache_key(file);
+        let owned = file.try_clone().ok()?;
+        let len = i64::try_from(owned.metadata().ok()?.len()).ok()?;
+        // SAFETY: plain constructor.
+        let p = unsafe { AMediaExtractor_new() };
+        if p.is_null() {
+            return None;
+        }
+        let ex = Extractor(p);
+        // SAFETY: `owned` outlives `ex` inside `ExtractorOwner`.
+        if unsafe { AMediaExtractor_setDataSourceFd(ex.0, owned.as_raw_fd(), 0, len) } != AMEDIA_OK
+        {
+            return None;
+        }
+        // SAFETY: sel_idx was validated by the caller's track probe.
+        if unsafe { AMediaExtractor_selectTrack(ex.0, sel_idx) } != AMEDIA_OK {
+            return None;
+        }
+        let owner = Arc::new(std::sync::Mutex::new(ExtractorOwner { ex, _file: owned }));
+        let mut src = AndroidExtractorAuSource::new(owner, sel_idx);
+        bed_map_for_source(&mut src, key).ok().flatten()
+    }
+
     fn mime_priority(mime: &str) -> i32 {
         match mime.to_ascii_lowercase().as_str() {
             "audio/eac3-joc" => 100,
@@ -3191,7 +3532,8 @@ mod android_ndk {
         }
         let owner = Arc::new(std::sync::Mutex::new(ExtractorOwner { ex, _file: file }));
         let au_source = Box::new(AndroidExtractorAuSource::new(owner, sel_idx));
-        let mut dec = open_atmos_from_source(au_source, duration_ms, sel_idx as i32)?;
+        let bed_key = bed_cache_key(&reopen_file);
+        let mut dec = open_atmos_from_source(au_source, duration_ms, sel_idx as i32, bed_key)?;
         dec.info.tracks = tracks_meta.clone();
         dec.reopen_ctx = Some(DolbyReopenContext {
             file: reopen_file,
@@ -3252,10 +3594,15 @@ mod android_ndk {
         let first = dec.read_decoded_block_raw()?;
         let out_ch = dec.route.effective_channels;
         let is_51 = dec.route.is_51_layout;
-        let (tap_joc, tap_dyn, tap_objs) = dec
-            .oamd_tap
-            .as_ref()
-            .map_or((false, false, 0), |t| (t.is_joc, t.has_dynamic_objects, t.total_object_count));
+        let (tap_joc, tap_dyn, tap_objs) = dec.oamd_tap.as_ref().map_or((false, false, 0), |t| {
+            (t.is_joc, t.has_dynamic_objects, t.total_object_count)
+        });
+        if tap_joc {
+            let bed_map = android_bed_map(&reopen_file, sel_idx);
+            if let Some(tap) = dec.oamd_tap.as_mut() {
+                tap.set_bed_map(bed_map);
+            }
+        }
         let mut peaks = [0.0f32; 8];
         if let Some(ref frames) = first {
             for f in frames {
@@ -3544,8 +3891,6 @@ mod android_ndk {
         Ok(((), active_mime, (), dec))
     }
 
-
-
     pub struct Ndk8ChDecoder {
         codec: Codec,
         ex: Extractor,
@@ -3751,10 +4096,9 @@ mod android_ndk {
         pub fn seek_sample(&mut self, target_48k: u64) -> Result<u64> {
             let native_target = ((u128::from(target_48k) * u128::from(self.rate) + 24_000)
                 / u128::from(TARGET_SAMPLE_RATE)) as u64;
-            let rel_us = i64::try_from(
-                u128::from(native_target) * 1_000_000 / u128::from(self.rate.max(1)),
-            )
-            .unwrap_or(i64::MAX);
+            let rel_us =
+                i64::try_from(u128::from(native_target) * 1_000_000 / u128::from(self.rate.max(1)))
+                    .unwrap_or(i64::MAX);
             let us = self.first_pts_us.unwrap_or(0).saturating_add(rel_us);
             // SAFETY: valid extractor and codec.
             unsafe {
@@ -3776,8 +4120,6 @@ mod android_ndk {
         }
     }
 }
-
-
 
 /// Deterministic integration-test helper exercising [`AtmosDualState::render_one_aligned`]
 /// with a real 5.1 loudspeaker bed (`ObjectAnchor::Speaker` FL/FR/FC/Ls/Rs + LFE) AND an
@@ -3971,4 +4313,94 @@ pub fn test_dual_bridge_bed_vs_dynamic_isolation(
         frames_dyn_only,
         oamd_updates,
     })
+}
+
+#[cfg(test)]
+mod bed_classifier_tests {
+    #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+    use super::*;
+
+    fn sample(object_id: i32, x: f32, y: f32, z: f32) -> OamdObjectSample {
+        OamdObjectSample {
+            object_id,
+            start_sample: 0,
+            ramp_samples: 0,
+            x,
+            y,
+            z,
+            gain_db: 0.0,
+            kind: OamdElementKind::DynamicObject,
+            active: true,
+        }
+    }
+
+    #[test]
+    fn elements_are_split_into_bed_static_and_dynamic() {
+        use OamdElementKind::{Bed, DynamicObject, StaticObject};
+        let mut c = BedObjectClassifier::default();
+        for i in 0..200 {
+            // Object 1: front-left speaker for the whole track.
+            c.observe(&sample(1, 0.0, 0.0, 0.0));
+            // Object 5: reports the origin for 5% of the track, then parks at Ls.
+            let p5 = if i < 10 { (0.0, 0.0) } else { (0.0, 0.5) };
+            c.observe(&sample(5, p5.0, p5.1, 0.0));
+            // Object 7: top-middle-left, idle at the origin 6% of the time, 2% elsewhere.
+            let p7 = match i {
+                0..=11 => (0.0, 0.0, 0.0),
+                12..=15 => (0.0, 0.7, 0.5),
+                _ => (0.0, 0.5, 1.0),
+            };
+            c.observe(&sample(7, p7.0, p7.1, p7.2));
+            // Object 8: holds a point inside the room (not a speaker position).
+            c.observe(&sample(8, 0.3, 0.4, 0.5));
+            // Object 9: hops between back-left floor and back-left top, ~50/50.
+            let z9 = if (i / 25) % 2 == 0 { 0.0 } else { 1.0 };
+            c.observe(&sample(9, 0.0, 1.0, z9));
+            // Object 12: idle at the origin, active away from it 10% of the time.
+            let p12 = if i % 10 == 0 { (1.0, 0.5) } else { (0.0, 0.0) };
+            c.observe(&sample(12, p12.0, p12.1, 0.0));
+            // Object 13: continuous sweep across the room.
+            c.observe(&sample(13, i as f32 / 200.0, 0.5, 0.5));
+        }
+        let m = c.finish().unwrap();
+        assert_eq!(m.kind(1), Bed);
+        assert_eq!(m.kind(5), Bed);
+        assert_eq!(m.kind(7), Bed);
+        assert_eq!(m.kind(8), StaticObject);
+        assert_eq!(m.kind(9), DynamicObject);
+        assert_eq!(m.kind(12), DynamicObject);
+        assert_eq!(m.kind(13), DynamicObject);
+        assert_eq!(m.kind(0), DynamicObject, "never-seen objects are dynamic");
+        assert_eq!(m.bed_count(), 3);
+        assert!(!m.is_bed(8), "static objects are objects, not bed");
+    }
+
+    #[test]
+    fn bed_speaker_cells_are_on_a_wall_at_ear_or_ceiling_height() {
+        assert!(is_bed_speaker_cell([0, 0, 0]));
+        assert!(is_bed_speaker_cell([3, 10, 0]));
+        assert!(is_bed_speaker_cell([10, 5, 10]));
+        assert!(!is_bed_speaker_cell([5, 5, 0]), "room centre is no speaker");
+        assert!(
+            !is_bed_speaker_cell([0, 5, 5]),
+            "mid-height wall point is no speaker"
+        );
+    }
+
+    #[test]
+    fn too_little_evidence_classifies_nothing() {
+        let mut c = BedObjectClassifier::default();
+        for _ in 0..(BED_MIN_UPDATES - 1) {
+            c.observe(&sample(3, 0.5, 0.0, 0.0));
+        }
+        assert!(c.finish().is_none());
+    }
+
+    #[test]
+    fn non_finite_and_negative_ids_are_ignored() {
+        let mut c = BedObjectClassifier::default();
+        c.observe(&sample(-1, 0.0, 0.0, 0.0));
+        c.observe(&sample(2, f32::NAN, 0.0, 0.0));
+        assert!(c.totals.iter().all(|&t| t == 0));
+    }
 }

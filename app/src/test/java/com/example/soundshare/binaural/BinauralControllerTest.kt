@@ -255,6 +255,33 @@ class BinauralControllerTest {
     }
 
     @Test
+    fun bassBoost_clampsPushesToNativeAndPersists() {
+        val firstBridge = FakeBinauralEngineBridge(isAvailable = true)
+        val firstController = newController(firstBridge)
+        assertEquals(0f, firstController.uiState.value.params.bassBoostDb, 0f)
+        firstController.initialize()
+
+        firstController.setBassBoostDb(6f)
+        assertEquals(6f, firstController.uiState.value.params.bassBoostDb, 0f)
+        assertEquals(6f, firstBridge.lastBassBoostDb!!, 0f)
+
+        firstController.setBassBoostDb(40f)
+        assertEquals(BinauralController.BASS_BOOST_MAX_DB, firstController.uiState.value.params.bassBoostDb, 0f)
+        firstController.setBassBoostDb(-5f)
+        assertEquals(0f, firstController.uiState.value.params.bassBoostDb, 0f)
+
+        firstController.setBassBoostDb(9f)
+        firstController.release()
+
+        val secondBridge = FakeBinauralEngineBridge(isAvailable = true)
+        val secondController = newController(secondBridge)
+        assertEquals(9f, secondController.uiState.value.params.bassBoostDb, 0f)
+        secondController.initialize()
+        assertEquals(9f, secondBridge.lastBassBoostDb!!, 0f)
+        secondController.release()
+    }
+
+    @Test
     fun atmosDecoderPreference_defaultsToPhoneDolby_persistsAndPushesToNative() {
         val firstBridge = FakeBinauralEngineBridge(isAvailable = true)
         val firstController = newController(firstBridge)
@@ -355,6 +382,7 @@ class BinauralControllerTest {
         val muteBedCalls = mutableListOf<Boolean>()
         val atmosDecoderPreferenceCalls = mutableListOf<Int>()
         var lastBypass: Boolean? = null
+        var lastBassBoostDb: Float? = null
 
         override fun create(cb: NativeBinauralEngine.Callback): Long {
             if (!isAvailable) return NativeBinauralEngine.ERR_NOT_AVAILABLE.toLong()
@@ -387,8 +415,10 @@ class BinauralControllerTest {
             chGains8: FloatArray,
             muteMask: Int,
             soloIdx: Int,
+            bassBoostDb: Float,
         ): Int {
             lastBypass = bypass
+            lastBassBoostDb = bassBoostDb
             return NativeBinauralEngine.OK
         }
 

@@ -191,6 +191,8 @@ fn verify_pack(
         mode: SpatialMode::Native71,
         headroom_db: 0.0,
         lfe_gain_db: 0.0,
+        // Parity measures the HRIR pack itself, not the 10 m room geometry.
+        room_distance_model: false,
         ..BinauralParams::default()
     });
 
@@ -638,4 +640,46 @@ fn map_51_to_71_and_test_sources_work_cleanly() {
     let pt = mover.current_point();
     assert!(pt.active);
     assert!((pt.x - 0.8).abs() < 1e-4);
+}
+
+#[test]
+fn room_model_delays_corner_speakers_and_reset_clears_delay_lines() {
+    let pack = parse_hrir_wav_bytes(ATMOS_BYTES, "test:atmos", "Atmos", HeSuViRightOrder::Auto)
+        .expect("atmos wav");
+    let mut engine = Binaural71Engine::new(SAMPLE_RATE_48K, BLOCK_SIZE);
+    engine.load_prepared_pack(prepare_hrir_pack(&pack, BLOCK_SIZE));
+    engine.set_params(BinauralParams {
+        mode: SpatialMode::Native71,
+        headroom_db: 0.0,
+        ..BinauralParams::default()
+    });
+    let silent = [0.0_f32; BLOCK_SIZE];
+    let mut imp = [0.0_f32; BLOCK_SIZE];
+    imp[0] = 0.5;
+    let first_onset = |engine: &mut Binaural71Engine, ch: usize| -> Option<usize> {
+        engine.reset_state();
+        let mut out = Vec::new();
+        for blk in 0..4 {
+            let mut inputs = [&silent[..]; NUM_71_CHANNELS];
+            if blk == 0 {
+                inputs[ch] = &imp[..];
+            }
+            let (mut l, mut r) = ([0.0_f32; BLOCK_SIZE], [0.0_f32; BLOCK_SIZE]);
+            engine.process_block(inputs, None, &mut l, &mut r);
+            out.extend(l.iter().zip(&r).map(|(a, b)| a.abs().max(b.abs())));
+        }
+        out.iter().position(|&v| v > 1e-4)
+    };
+    let fc = first_onset(&mut engine, Speaker71::Fc.index()).expect("FC onset");
+    let fl = first_onset(&mut engine, Speaker71::Fl.index()).expect("FL onset");
+    // FL sits 7.07 m from the listener in the 10 m room, FC 5 m: ~290 samples later at 48 kHz.
+    let lag = fl as i64 - fc as i64;
+    assert!((270..=310).contains(&lag), "FL lag vs FC = {lag} samples");
+
+    engine.reset_state();
+    let (mut l, mut r) = ([0.0_f32; BLOCK_SIZE], [0.0_f32; BLOCK_SIZE]);
+    for _ in 0..3 {
+        engine.process_block([&silent; NUM_71_CHANNELS], None, &mut l, &mut r);
+        assert!(l.iter().chain(r.iter()).all(|v| v.abs() < 1e-7));
+    }
 }

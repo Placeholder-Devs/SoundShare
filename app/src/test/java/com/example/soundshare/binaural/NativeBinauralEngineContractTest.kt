@@ -43,6 +43,7 @@ class NativeBinauralEngineContractTest {
                 FloatArray(8),
                 0,
                 -1,
+                0f,
             ),
         )
         assertEquals(0, NativeBinauralEngine.ATMOS_DECODER_PHONE_DOLBY)

@@ -11,7 +11,9 @@ use super::layout71::{
     BinauralParams, BinauralTelemetry, BLOCK_SIZE, DIRECTIONAL_COUNT, NUM_71_CHANNELS,
     SpatialMode, Speaker71,
 };
+use super::bass::BassBoost;
 use super::limiter::SoftLimiter;
+use super::room::RoomDistanceModel;
 use super::test_sources::SpeakerPingOverlay;
 use super::tracker::{MultiBandObjectTracker, SpatialCentroidTracker};
 use super::upmix71::StereoUpmixer;
@@ -52,6 +54,11 @@ pub struct Binaural71Engine {
     lfe_filter: Lr4,
     stereo_upmixer: StereoUpmixer,
     soft_limiter: SoftLimiter,
+    bass_boost: BassBoost,
+    /// 10 m x 10 m room model for the direct 7.1 feed (`Native71`).
+    room_direct: RoomDistanceModel,
+    /// Separate state for the upmixed feed, which runs concurrently during mode crossfades.
+    room_upmix: RoomDistanceModel,
     centroid_tracker: SpatialCentroidTracker,
     multi_band_tracker: MultiBandObjectTracker,
     ping_overlay: SpeakerPingOverlay,
@@ -91,6 +98,8 @@ pub struct Binaural71Engine {
     bed_mute_curve: Vec<f32>,
     working_inputs: [Vec<f32>; NUM_71_CHANNELS],
     smoothed_inputs: [Vec<f32>; NUM_71_CHANNELS],
+    /// `smoothed_inputs` after the room distance model; feeds `Native71` only.
+    room_inputs: [Vec<f32>; NUM_71_CHANNELS],
     upmix_buffers: [Vec<f32>; NUM_71_CHANNELS],
     upmix_smoothed: [Vec<f32>; NUM_71_CHANNELS],
     lfe_scratch: Vec<f32>,
@@ -122,6 +131,9 @@ impl Binaural71Engine {
             lfe_filter: Lr4::lowpass(LFE_CUTOFF_HZ, f64::from(sr)),
             stereo_upmixer: StereoUpmixer::new(sr),
             soft_limiter: SoftLimiter::with_default_release(sr),
+            bass_boost: BassBoost::new(sr),
+            room_direct: RoomDistanceModel::new(sr, blk),
+            room_upmix: RoomDistanceModel::new(sr, blk),
             centroid_tracker: SpatialCentroidTracker::new(sr),
             multi_band_tracker: MultiBandObjectTracker::new(sr),
             ping_overlay: SpeakerPingOverlay::new(sr, 0x5049_4E47),
@@ -161,6 +173,7 @@ impl Binaural71Engine {
             bed_mute_curve: vec![0.0; blk],
             working_inputs: core::array::from_fn(|_| vec![0.0; blk]),
             smoothed_inputs: core::array::from_fn(|_| vec![0.0; blk]),
+            room_inputs: core::array::from_fn(|_| vec![0.0; blk]),
             upmix_buffers: core::array::from_fn(|_| vec![0.0; blk]),
             upmix_smoothed: core::array::from_fn(|_| vec![0.0; blk]),
             lfe_scratch: vec![0.0; blk],
@@ -172,6 +185,8 @@ impl Binaural71Engine {
             telemetry: BinauralTelemetry::default(),
         };
         engine.refresh_speaker_gains(true);
+        engine.bass_boost.set_gain_db(engine.params.bass_boost_db);
+        engine.bass_boost.snap();
         engine
     }
 
@@ -225,6 +240,10 @@ impl Binaural71Engine {
 
         self.headroom_linear = db_to_linear(params.headroom_db);
         self.lfe_linear = db_to_linear(params.lfe_gain_db);
+        self.bass_boost.set_gain_db(params.bass_boost_db);
+        if !self.has_processed_block {
+            self.bass_boost.snap();
+        }
         self.params = params;
         self.refresh_speaker_gains(!self.has_processed_block);
         self.refresh_bed_mute_ramp(!self.has_processed_block);
@@ -293,6 +312,10 @@ impl Binaural71Engine {
         self.lfe_filter.reset();
         self.stereo_upmixer.reset();
         self.soft_limiter.reset();
+        self.bass_boost.reset();
+        self.bass_boost.snap();
+        self.room_direct.reset();
+        self.room_upmix.reset();
         self.centroid_tracker.reset();
         self.multi_band_tracker.reset();
         self.ping_overlay.reset();
@@ -320,6 +343,7 @@ impl Binaural71Engine {
             self.gain_curve[ch].fill(self.target_linear_gains[ch]);
             self.working_inputs[ch].fill(0.0);
             self.smoothed_inputs[ch].fill(0.0);
+            self.room_inputs[ch].fill(0.0);
             self.upmix_buffers[ch].fill(0.0);
             self.upmix_smoothed[ch].fill(0.0);
         }
@@ -393,6 +417,12 @@ impl Binaural71Engine {
             for (&s, d) in lfe_in.iter().zip(self.lfe_scratch[..frame_len].iter_mut()) {
                 *d = self.lfe_filter.process(f64::from(s)) as f32;
             }
+            for (dst, src) in self.room_inputs.iter_mut().zip(&self.smoothed_inputs) {
+                dst[..frame_len].copy_from_slice(&src[..frame_len]);
+            }
+            if self.params.room_distance_model {
+                self.room_direct.process(&mut self.room_inputs, frame_len);
+            }
         } else {
             self.lfe_scratch[..frame_len].fill(0.0);
         }
@@ -417,6 +447,9 @@ impl Binaural71Engine {
                 for ((&s, &g), d) in src.iter().zip(curve.iter()).zip(dst.iter_mut()) {
                     *d = s * g;
                 }
+            }
+            if self.params.room_distance_model {
+                self.room_upmix.process(&mut self.upmix_smoothed, frame_len);
             }
         }
 
@@ -474,6 +507,8 @@ impl Binaural71Engine {
             }
         }
 
+        self.bass_boost
+            .process_block(&mut out_left[..frame_len], &mut out_right[..frame_len]);
         self.soft_limiter
             .process_block(&mut out_left[..frame_len], &mut out_right[..frame_len]);
 
@@ -589,14 +624,14 @@ impl Binaural71Engine {
             }
             SpatialMode::Native71 => {
                 let smooth_refs: [&[f32]; NUM_71_CHANNELS] = [
-                    &self.smoothed_inputs[0][..frame_len],
-                    &self.smoothed_inputs[1][..frame_len],
-                    &self.smoothed_inputs[2][..frame_len],
-                    &self.smoothed_inputs[3][..frame_len],
-                    &self.smoothed_inputs[4][..frame_len],
-                    &self.smoothed_inputs[5][..frame_len],
-                    &self.smoothed_inputs[6][..frame_len],
-                    &self.smoothed_inputs[7][..frame_len],
+                    &self.room_inputs[0][..frame_len],
+                    &self.room_inputs[1][..frame_len],
+                    &self.room_inputs[2][..frame_len],
+                    &self.room_inputs[3][..frame_len],
+                    &self.room_inputs[4][..frame_len],
+                    &self.room_inputs[5][..frame_len],
+                    &self.room_inputs[6][..frame_len],
+                    &self.room_inputs[7][..frame_len],
                 ];
                 convolver.process_block(smooth_refs, &UNITY_7, dst_l, dst_r);
                 add_lfe_equal(&self.lfe_scratch, self.lfe_linear, frame_len, dst_l, dst_r);

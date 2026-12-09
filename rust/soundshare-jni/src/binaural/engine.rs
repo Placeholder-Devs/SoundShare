@@ -20,10 +20,10 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use soundshare_core::dsp::binaural::{
-    BLOCK_SIZE, Binaural71Engine, BinauralParams, BinauralTelemetry, HeSuViRightOrder,
-    MovingObjectTestSource, NUM_71_CHANNELS, ObjectTrajectory, PreparedHrir, SAMPLE_RATE_48K,
-    SpatialMode, SpatialPoint, Speaker71, Surround51Mapping, Synthetic71TestSource,
-    TestSourcePattern, map_51_to_71, parse_hrir_wav_bytes, prepare_hrir_pack, run_hrir_self_check,
+    map_51_to_71, parse_hrir_wav_bytes, prepare_hrir_pack, run_hrir_self_check, Binaural71Engine,
+    BinauralParams, BinauralTelemetry, HeSuViRightOrder, MovingObjectTestSource, ObjectTrajectory,
+    PreparedHrir, SpatialMode, SpatialPoint, Speaker71, Surround51Mapping, Synthetic71TestSource,
+    TestSourcePattern, BLOCK_SIZE, MAX_BASS_BOOST_DB, NUM_71_CHANNELS, SAMPLE_RATE_48K,
 };
 use soundshare_core::error::code::*;
 use soundshare_core::error::{Error, Result};
@@ -34,7 +34,7 @@ use crate::audio_out::PlaybackTap;
 
 use super::decoder::{
     AtmosDecoderPreference, BinauralMediaDecoder, DolbyDecodeStatusCode, MediaProbeInfo,
-    OamdObjectSample,
+    OamdElementKind, OamdObjectSample,
 };
 
 /// Number of scalar floats in `onTelemetry(float[] scalars, byte[] packedObjects)`.
@@ -154,7 +154,8 @@ impl OamdTimeline {
     fn insert_sample(&mut self, u: OamdObjectSample) {
         if let Some(last) = self.frames.back_mut() {
             if last.start_sample == u.start_sample {
-                if let Some(existing) = last.objects.iter_mut().find(|o| o.object_id == u.object_id) {
+                if let Some(existing) = last.objects.iter_mut().find(|o| o.object_id == u.object_id)
+                {
                     *existing = u;
                 } else {
                     last.objects.push(u);
@@ -180,7 +181,9 @@ impl OamdTimeline {
         match pos {
             Ok(idx) => {
                 if let Some(kf) = self.frames.get_mut(idx) {
-                    if let Some(existing) = kf.objects.iter_mut().find(|o| o.object_id == u.object_id) {
+                    if let Some(existing) =
+                        kf.objects.iter_mut().find(|o| o.object_id == u.object_id)
+                    {
                         *existing = u;
                     } else {
                         kf.objects.push(u);
@@ -290,7 +293,7 @@ fn interpolate_frames(
                     y: p.y + (t.y - p.y) * alpha,
                     z: p.z + (t.z - p.z) * alpha,
                     gain_db: p.gain_db + (t.gain_db - p.gain_db) * alpha,
-                    is_bed: t.is_bed,
+                    kind: t.kind,
                     active: true,
                 });
                 continue;
@@ -365,7 +368,11 @@ struct MediaSession {
 }
 
 impl MediaSession {
-    fn start(mut decoder: BinauralMediaDecoder, looping: bool, sink: Arc<dyn BinauralSink>) -> Result<Self> {
+    fn start(
+        mut decoder: BinauralMediaDecoder,
+        looping: bool,
+        sink: Arc<dyn BinauralSink>,
+    ) -> Result<Self> {
         let info = decoder.info().clone();
         let queue = Arc::new(SharedMediaQueue::new(
             info.can_mute_bed,
@@ -718,7 +725,10 @@ impl BinauralRuntime {
 
     /// Host-test constructor capturing rendered stereo PCM via [`PlaybackTap`].
     #[cfg(not(target_os = "android"))]
-    pub fn new_with_tap(sink: Arc<dyn BinauralSink>, tap: Option<Arc<PlaybackTap>>) -> Result<Self> {
+    pub fn new_with_tap(
+        sink: Arc<dyn BinauralSink>,
+        tap: Option<Arc<PlaybackTap>>,
+    ) -> Result<Self> {
         Self::new_internal(sink, tap)
     }
 
@@ -759,13 +769,7 @@ impl BinauralRuntime {
         self.shared_telemetry.clone()
     }
 
-    pub fn load_hrir_pack(
-        &self,
-        id: &str,
-        name: &str,
-        wav_bytes: &[u8],
-        order_hint: i32,
-    ) -> i32 {
+    pub fn load_hrir_pack(&self, id: &str, name: &str, wav_bytes: &[u8], order_hint: i32) -> i32 {
         let order = u8::try_from(order_hint)
             .ok()
             .and_then(HeSuViRightOrder::from_u8)
@@ -792,7 +796,11 @@ impl BinauralRuntime {
         let report = run_hrir_self_check(&pack);
         let prepared = prepare_hrir_pack(&pack, BLOCK_SIZE);
 
-        if self.cmd_tx.send(RenderCmd::LoadPreparedPack(prepared)).is_err() {
+        if self
+            .cmd_tx
+            .send(RenderCmd::LoadPreparedPack(prepared))
+            .is_err()
+        {
             return ERR_INVALID_STATE;
         }
 
@@ -841,6 +849,7 @@ impl BinauralRuntime {
         ch_gains_8: [f32; 8],
         mute_mask: i32,
         solo_idx: i32,
+        bass_boost_db: f32,
     ) -> i32 {
         let mode = u8::try_from(mode)
             .ok()
@@ -873,6 +882,12 @@ impl BinauralRuntime {
             channel_gains_db: ch_gains_8,
             mute_mask: (mute_mask & 0xFF) as u8,
             solo_channel,
+            bass_boost_db: if bass_boost_db.is_finite() {
+                bass_boost_db.clamp(0.0, MAX_BASS_BOOST_DB)
+            } else {
+                0.0
+            },
+            room_distance_model: true,
         };
         *lock(&self.current_params) = params.clone();
         if self.cmd_tx.send(RenderCmd::SetParams(params)).is_err() {
@@ -953,7 +968,11 @@ impl BinauralRuntime {
 
         emit_track_info(&self.sink, &info);
 
-        if self.cmd_tx.send(RenderCmd::SetMediaSession(session)).is_err() {
+        if self
+            .cmd_tx
+            .send(RenderCmd::SetMediaSession(session))
+            .is_err()
+        {
             return ERR_INVALID_STATE;
         }
         OK
@@ -1002,7 +1021,10 @@ impl BinauralRuntime {
     }
 
     pub fn trigger_ping(&self, speaker_idx: i32) -> i32 {
-        let Some(sp) = u8::try_from(speaker_idx).ok().and_then(Speaker71::from_index) else {
+        let Some(sp) = u8::try_from(speaker_idx)
+            .ok()
+            .and_then(Speaker71::from_index)
+        else {
             return ERR_INVALID_ARG;
         };
         if self.cmd_tx.send(RenderCmd::TriggerPing(sp)).is_err() {
@@ -1162,10 +1184,15 @@ impl RenderState {
     }
 
     fn emit_state(&self, sink: &Arc<dyn BinauralSink>, status: &str) {
-        let (can_mute_bed, is_atmos, duration_ms) = self.media.as_ref().map_or((false, false, 0), |m| {
-            let info = lock(&m.info);
-            (info.can_mute_bed, info.is_atmos_joc, info.duration_ms as i64)
-        });
+        let (can_mute_bed, is_atmos, duration_ms) =
+            self.media.as_ref().map_or((false, false, 0), |m| {
+                let info = lock(&m.info);
+                (
+                    info.can_mute_bed,
+                    info.is_atmos_joc,
+                    info.duration_ms as i64,
+                )
+            });
         let a = (if self.playing { 1 } else { 0 })
             | (if self.paused { 1 << 1 } else { 0 })
             | (if can_mute_bed { 1 << 2 } else { 0 })
@@ -1210,7 +1237,16 @@ impl RenderState {
                             self.dsp.trigger_crossfade();
                         }
                     }
-                    self.emit_state(sink, if self.playing { "playing" } else if self.paused { "paused" } else { "ready" });
+                    self.emit_state(
+                        sink,
+                        if self.playing {
+                            "playing"
+                        } else if self.paused {
+                            "paused"
+                        } else {
+                            "ready"
+                        },
+                    );
                 }
             }
             RenderCmd::SetMuteBed(mute_bed) => {
@@ -1222,7 +1258,16 @@ impl RenderState {
                             self.dsp.trigger_crossfade();
                         }
                     }
-                    self.emit_state(sink, if self.playing { "playing" } else if self.paused { "paused" } else { "ready" });
+                    self.emit_state(
+                        sink,
+                        if self.playing {
+                            "playing"
+                        } else if self.paused {
+                            "paused"
+                        } else {
+                            "ready"
+                        },
+                    );
                 }
             }
             RenderCmd::SetAtmosDecoderPreference(pref) => {
@@ -1334,8 +1379,7 @@ impl RenderState {
             RenderCmd::SeekMs(pos_ms) => {
                 if let Some(m) = self.media.as_ref() {
                     m.request_seek(pos_ms);
-                    self.played_samples =
-                        pos_ms.saturating_mul(u64::from(SAMPLE_RATE_48K)) / 1000;
+                    self.played_samples = pos_ms.saturating_mul(u64::from(SAMPLE_RATE_48K)) / 1000;
                     self.dsp.reset_state();
                     if self.playing && !self.paused {
                         self.close_output();
@@ -1383,17 +1427,13 @@ impl RenderState {
         match self.source_kind {
             ActiveSourceKind::TestSynthetic => {
                 let [c0, c1, c2, c3, c4, c5, c6, c7] = &mut self.full_ch;
-                self.synth.next_block(
-                    [c0, c1, c2, c3, c4, c5, c6, c7],
-                    BLOCK_SIZE,
-                );
+                self.synth
+                    .next_block([c0, c1, c2, c3, c4, c5, c6, c7], BLOCK_SIZE);
             }
             ActiveSourceKind::TestMovingObject => {
                 let [c0, c1, c2, c3, c4, c5, c6, c7] = &mut self.full_ch;
-                self.moving.next_block(
-                    [c0, c1, c2, c3, c4, c5, c6, c7],
-                    BLOCK_SIZE,
-                );
+                self.moving
+                    .next_block([c0, c1, c2, c3, c4, c5, c6, c7], BLOCK_SIZE);
                 synthetic_point = Some(self.moving.current_point());
             }
             ActiveSourceKind::Media => {
@@ -1402,7 +1442,7 @@ impl RenderState {
                     let mut g = lock(&m.queue.inner);
                     let is_51 = g.is_51_layout;
                     let avail = g.full.len().min(BLOCK_SIZE);
-                        if avail == 0 {
+                    if avail == 0 {
                         if g.eof {
                             media_eof_done = true;
                         } else if out.ring_frames() >= BLOCK_SIZE {
@@ -1504,7 +1544,10 @@ impl RenderState {
             .process_block(in_refs, dyn_refs, &mut self.out_left, &mut self.out_right);
 
         if matches!(self.source_kind, ActiveSourceKind::Media)
-            && self.played_samples.saturating_sub(self.last_media_diag_sample) >= 96_000
+            && self
+                .played_samples
+                .saturating_sub(self.last_media_diag_sample)
+                >= 96_000
         {
             self.last_media_diag_sample = self.played_samples;
             let mut in_rms = [0.0f32; NUM_71_CHANNELS];
@@ -1512,11 +1555,14 @@ impl RenderState {
                 let sq: f32 = self.full_ch[ch].iter().map(|s| s * s).sum();
                 in_rms[ch] = (sq / (BLOCK_SIZE as f32)).sqrt();
             }
-            let out_l_rms = (self.out_left.iter().map(|s| s * s).sum::<f32>() / (BLOCK_SIZE as f32)).sqrt();
-            let out_r_rms = (self.out_right.iter().map(|s| s * s).sum::<f32>() / (BLOCK_SIZE as f32)).sqrt();
-            let oamd_ok = self.media.as_ref().is_some_and(|m| {
-                m.queue.oamd.try_lock().is_ok_and(|o| o.has_data)
-            });
+            let out_l_rms =
+                (self.out_left.iter().map(|s| s * s).sum::<f32>() / (BLOCK_SIZE as f32)).sqrt();
+            let out_r_rms =
+                (self.out_right.iter().map(|s| s * s).sum::<f32>() / (BLOCK_SIZE as f32)).sqrt();
+            let oamd_ok = self
+                .media
+                .as_ref()
+                .is_some_and(|m| m.queue.oamd.try_lock().is_ok_and(|o| o.has_data));
             log::debug!(
                 "Binaural MediaDiag t={}ms mode={:?} bypass={} mute_bed={} oamd_data={oamd_ok} in_rms={in_rms:.4?} out_lr=({out_l_rms:.4}, {out_r_rms:.4})",
                 self.played_samples * 1000 / u64::from(SAMPLE_RATE_48K),
@@ -1647,7 +1693,13 @@ impl RenderState {
             self.packed_objects_scratch.push(RECORD_TYPE_ATMOS_OAMD);
             self.packed_objects_scratch.push(count as u8);
             for o in self.oamd_scratch.iter().take(count) {
-                let flags = (if o.active { 1i32 } else { 0 }) | (if o.is_bed { 2i32 } else { 0 });
+                // Flags: bit 0 active, bit 1 bed element, bit 2 static object.
+                let flags = i32::from(o.active)
+                    | match o.kind {
+                        OamdElementKind::Bed => 2,
+                        OamdElementKind::StaticObject => 4,
+                        OamdElementKind::DynamicObject => 0,
+                    };
                 self.packed_objects_scratch
                     .extend_from_slice(&o.object_id.to_le_bytes());
                 self.packed_objects_scratch

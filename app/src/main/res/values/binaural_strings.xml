@@ -22,7 +22,12 @@
     <string name="binaural_room_listener">Listener</string>
     <string name="binaural_room_speaker_cd">%1$s speaker</string>
     <string name="binaural_room_object_cd">Active spatial sound object</string>
-    <string name="binaural_status_atmos_oamd">Atmos OAMD · %1$d objects</string>
+    <string name="binaural_status_atmos_oamd">Atmos · %1$d objects · %2$d bed</string>
+    <string name="binaural_atmos_legend_objects">%1$d objects</string>
+    <string name="binaural_atmos_legend_static">%1$d static</string>
+    <string name="binaural_atmos_legend_bed">%1$d bed</string>
+    <string name="binaural_atmos_legend_bed_muted">%1$d bed · muted</string>
+    <string name="binaural_atmos_legend_cd">Dolby Atmos elements: %1$d moving objects, %2$d static objects, %3$d bed elements</string>
     <string name="binaural_status_atmos_cd">Atmos OAMD status. Tap to open Spatial Settings.</string>
     <string name="binaural_status_decoder_fmt">Decoder: %1$s</string>
     <string name="binaural_status_decoder_cd">Active decoder %1$s. Tap to open Spatial Settings.</string>
@@ -77,6 +82,7 @@
     <string name="binaural_mode_native_71">Native 7.1</string>
     <string name="binaural_headroom_label">Headroom</string>
     <string name="binaural_lfe_trim_label">LFE Trim</string>
+    <string name="binaural_bass_boost_label">Bass Boost</string>
     <string name="binaural_mapping_51_label">5.1 Surround Mapping</string>
     <string name="binaural_mapping_spread">Spread</string>
     <string name="binaural_mapping_side">Side</string>

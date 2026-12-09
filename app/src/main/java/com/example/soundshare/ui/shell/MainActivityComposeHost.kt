@@ -1252,6 +1252,7 @@ class MainActivityComposeHost(
                             onSelectSpatialMode = binauralController::setSpatialMode,
                             onHeadroomChange = binauralController::setHeadroomDb,
                             onLfeGainChange = binauralController::setLfeGainDb,
+                            onBassBoostChange = binauralController::setBassBoostDb,
                             onSetSurround51Mapping = binauralController::setSurround51Mapping,
                             onSelectAtmosDecoderPreference = binauralController::setAtmosDecoderPreference,
                             onSelectAudioTrack = binauralController::selectAudioTrack,

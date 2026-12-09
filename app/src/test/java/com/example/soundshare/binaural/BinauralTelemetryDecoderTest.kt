@@ -1,6 +1,7 @@
 package com.example.soundshare.binaural
 
 import com.example.soundshare.ui.binaural.AcousticBand
+import com.example.soundshare.ui.binaural.AtmosElementKind
 import com.example.soundshare.ui.binaural.DolbyDecodeStatus
 import com.example.soundshare.ui.binaural.HrirChannelLayout
 import com.example.soundshare.ui.binaural.ObjectTrackingSource
@@ -49,10 +50,10 @@ class BinauralTelemetryDecoderTest {
             this[38] = 3f     // underrunCount
         }
 
-        // Packed recordType == 1 (AtmosObjectState), count = 2
-        val packed = ByteBuffer.allocate(2 + 2 * 24).order(ByteOrder.LITTLE_ENDIAN).apply {
+        // Packed recordType == 1 (AtmosObjectState), count = 3
+        val packed = ByteBuffer.allocate(2 + 3 * 24).order(ByteOrder.LITTLE_ENDIAN).apply {
             put(1.toByte())
-            put(2.toByte())
+            put(3.toByte())
             // Object 0: active dynamic object
             putInt(11)
             putInt(0x01) // active=true, isBed=false
@@ -67,6 +68,13 @@ class BinauralTelemetryDecoderTest {
             putFloat(0.0f)
             putFloat(0.0f)
             putFloat(-6.0f)
+            // Object 2: static object
+            putInt(7)
+            putInt(0x05) // active=true, static object
+            putFloat(0.3f)
+            putFloat(0.4f)
+            putFloat(0.5f)
+            putFloat(0.0f)
         }.array()
 
         val decoded = BinauralTelemetryDecoder.decodeTelemetry(
@@ -104,12 +112,13 @@ class BinauralTelemetryDecoderTest {
         assertEquals(ObjectTrackingSource.REAL_ATMOS_OAMD, snap.trackingSource)
         assertEquals(4, snap.atmosTotalObjectCount)
         assertEquals(0.72f, snap.lfePulseLevel, 1e-4f)
-        assertEquals(2, snap.atmosObjects.size)
+        assertEquals(3, snap.atmosObjects.size)
 
         val obj0 = snap.atmosObjects[0]
         assertEquals(11, obj0.objectId)
         assertTrue(obj0.active)
         assertFalse(obj0.isBed)
+        assertEquals(AtmosElementKind.DYNAMIC_OBJECT, obj0.kind)
         assertEquals(0.25f, obj0.x, 1e-4f)
         assertEquals(0.75f, obj0.y, 1e-4f)
         assertEquals(0.5f, obj0.z, 1e-4f)
@@ -119,6 +128,11 @@ class BinauralTelemetryDecoderTest {
         assertEquals(2, obj1.objectId)
         assertTrue(obj1.active)
         assertTrue(obj1.isBed)
+        assertEquals(AtmosElementKind.BED, obj1.kind)
+
+        val obj2 = snap.atmosObjects[2]
+        assertEquals(AtmosElementKind.STATIC_OBJECT, obj2.kind)
+        assertFalse(obj2.isBed)
     }
 
     @Test

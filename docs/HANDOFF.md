@@ -1,8 +1,49 @@
 # SoundShare: handoff and project state
 
-Last updated 2026-12-04. A new Claude session should read this file first. CLAUDE.md and AUDIT.md were deleted on 2026-12-04 (the user called them outdated), so this file is now the only entry point. Older chat transcripts are not needed.
+Last updated 2026-12-08. A new Claude session should read this file first (start with §0). CLAUDE.md and AUDIT.md were deleted on 2026-12-04 (the user called them outdated), so this file is now the only entry point. Older chat transcripts are not needed.
 
-## 0. Changes since 2026-11-30 (read first)
+## 0. Session 2026-12-07/08 (read first)
+
+### Repo and branches
+- **`main` and `devenv` both point at `ff53f6d`** ("Party and Surround fixes, release build setup, developer workspace"), one squashed commit by the user on top of `9fcf1ac`. It was force-pushed once to replace 9 split commits; nothing before `9fcf1ac` changed.
+- **Working copy: `~/Placeholder_Devs/ss2`** (fresh clone). `~/Placeholder_Devs/SoundShare` is an older checkout (at `d7356bd`) with a large **uncommitted, unpushed** UI rewrite (Home/Join/Cast screens, `ui/nearby/`, R8 rules). Its Rust is identical to `9fcf1ac`. `NearbyScanner`/`NearbyProtocol` and the R8 rules were ported from it; the rest was not.
+- **Git preferences (user):** one commit per push (`git add -A`, one commit, `git push`). **No Claude/AI attribution** in commits (no co-author lines, no "generated with"). Commit or push only when asked.
+- **Two developers:** the user works on `main` (everything except `devenv/`); a friend works on the `devenv` branch **only inside `devenv/`** (UI experiments, HRTF). Merges are conflict-free as long as neither edits the other's files. Rules: `devenv/README.md`.
+
+### Environment notes
+- Toolchain is all present (JDK 17, SDK 36, NDK 28.2.13676358, Rust + Android targets, cargo-ndk, PipeWire headers). `~/.zshrc` sets `ANDROID_HOME=~/Android/Sdk` and `ANDROID_NDK_HOME`; non-interactive shells get `/opt/android-sdk` from `/etc/profile.d`, so **export both before running Gradle** from a tool. `local.properties` (`sdk.dir=/home/adhithya/Android/Sdk`) is gitignored and must exist.
+- **Release signing:** keystore `~/keystores/soundshare-release.jks`; passwords in `~/.gradle/gradle.properties` (`SOUNDSHARE_RELEASE_STORE_FILE/_STORE_PASSWORD/_KEY_ALIAS/_KEY_PASSWORD`). Nothing secret is in the repo; without those properties `assembleRelease` builds unsigned. The user must back both files up. The release key differs from the debug key, so switching a phone between debug and release needs an uninstall.
+- **Release build:** R8 + resource shrinking (`app/proguard-rules.pro` keeps the JNI entry points, native callbacks and the `SettingsFragment.notifyChange` reflection call). Release tasks also produce per-ABI APKs; `app-arm64-v8a-release.apk` is about 11.5 MB (was 72 MB). R8 prints harmless "kotlin metadata" warnings (no Kotlin reflection is used).
+- Logcat tags: `SoundShare51` (Rust engine, Party and Surround), `SoundSharePipe` (Java).
+
+### What `ff53f6d` changed
+| Area | Change | Key files |
+|---|---|---|
+| Party clock | Receiver's clock UDP socket is no longer `connect()`ed: a host on Wi-Fi **and** its own hotspot answers from the hotspot address, so every reply was dropped (receiver stuck on "Syncing"). Replies are accepted from the host's clock port at any address (AEAD-authenticated). Logs pairing, reply source, lock changes, 5 s not-locked summary, connection ends. Regression test. | `rust/soundshare-jni/src/fileshare/engine.rs` |
+| Party phones | Host and receivers show the same count; Connected devices lists every phone by name ("Host", "This phone"; receiver finds itself by name). `connectedCount` everywhere means "other phones" (0 = none); the Party badge adds this phone. | `FileShareController`, `FileShareFragment` (`onPartyPhones`), `MainActivityComposeHost`, `PartyScreen`, `SharedMusicPlayerScreen` |
+| Party Find host | Uses `ui/nearby/NearbyScanner` (one scan for all modes, reply source address); join form lists every party. The old scan wrote only to `FileShareFragment`, which is **never attached** in the Compose app (it is only a sink forwarder: never gate on `isAdded()`). | `ui/nearby/`, `MainActivity.onScanForHost`, `PartyScreen` |
+| Party queue | Delete button per row; closing the sheet commits a pending removal (it was lost before). | `PartyQueueSheet`, `PartyQueueRemoveTest` |
+| Surround mode | 5.1 (default) / Dolby Atmos switch: 5.1 plays an E-AC-3 JOC track's core 5.1 mix with the plain E-AC-3 decoder; Atmos uses the JOC decoder, OpenJOC fallback (OpenJOC is also the last resort in 5.1 mode). JNI `nativeHostSetSourceFile(h, fd, atmos)`. Switching while hosting reopens the file unless FLAC/WAV. | `media_ndk.rs`, `host.rs`, `jni_api.rs`, `SurroundService/Bridge/ViewModel/Screen` |
+| Surround m4a | Android's storage provider reports **every `.m4a` as `audio/mpeg`**, so the pre-check refused Dolby M4A as lossy. Containers that may hold Dolby/lossless (m4a, mp4, mkv, mka, flac, wav, ec3, eac3, ac3, ac4) now always reach native. | `SurroundUi.sourceProblem` |
+| Surround playback | Host pause/resume (epoch continues on digital silence; speakers stay locked), play from start (reopen), position and length (symphonia `n_frames`, Dolby `durationUs`). JNI `nativeHostSetPaused`, `nativeHostGetPlayback`. Media player + hosting screen controls; no more endless "live" state for files. **No seeking.** Pause is heard after the playout delay. | `host.rs`, `source.rs`, `media_ndk.rs`, `jni_api.rs`, `MainActivityComposeHost`, `SurroundScreen` |
+| Dev workspace | `devenv/` (root) compiled into the app module (`app/build.gradle.kts` source dirs + `devenv/dependencies.gradle.kts`). Opened by tapping the Settings title 5 times (`ui/settings/DevEnvironmentEntry.kt`, by class name). Ships a UI playground and an HRTF sandbox (`HrtfRenderer` + `SimpleBinauralRenderer` placeholder). It is also in release builds. | `devenv/`, `SoundShareTopBar(onTitleTap)`, manifest |
+
+Gates at `ff53f6d`: 324 JVM unit tests pass, all Rust tests pass, clippy clean on the host and `cargo ndk -t arm64-v8a clippy -p soundshare-jni --lib` (`--all-targets` fails for Android because some integration tests are host-only; that predates this session). Every split commit compiled before the squash.
+
+### Devices (user's)
+- Host **SM-S948B** (Galaxy S26 Ultra): Wi-Fi "SIVARAJ" `192.168.1.6` **and** hotspot `swlan0` `10.207.155.27` at the same time. Has `c2.dolby.eac3.decoder` (eac3-joc).
+- Receiver **SM-G990B2**: joins over the S26's hotspot.
+- **Verified on device:** the clock fix (locks in about 0.4-0.7 s, plays); release APK smoke test on the S26 (launch, Party host, Find host with no host, Surround host, mode switch, Settings, Cast mic refusal).
+- **Not yet verified on device:** Surround pause/restart and progress; m4a in Surround; queue delete; the phone list; Find host finding a real host; the devenv 5 taps; whether 5.1 vs Atmos sounds different on the Dolby decoder.
+
+### Known open items (not fixed)
+- **Surround has the same clock bug as Party had:** `rust/soundshare-jni/src/peer.rs:644` `connect()`s its UDP sockets, so a Surround speaker fails when the host is on Wi-Fi plus hotspot. Fix it the same way (accept by port, rely on AEAD).
+- Party **Re-sync** only re-sends the L/R channel mode; it does not restart clock sync (misleading button).
+- The host's invite/QR shows its Wi-Fi IP; with the clock fix, hotspot guests work with it.
+- Surround has no seeking; files without a declared length show position only.
+- devenv's 5-tap gesture also works in release builds (make it debug-only if wanted).
+
+## 0b. Changes 2026-11-30 to 2026-12-04
 
 - **Everything is committed and on GitHub** (`origin/main`, Placeholder-Devs/SoundShare). Commits: `aeac009` (the user, 2026-11-30: all the 5.1 + Phase 4 work), `755cd4f` (the co-developer, 2026-12-01: UI restructure), `2ed0a2c` (the co-developer, 2026-12-04: `*.md` ignored and all docs untracked), then the README + HANDOFF commit (2026-12-04).
 - **The UI was restructured on 2026-12-01 by the co-developer.** The bottom nav now has 4 tabs: **Direct** (`DirectFragment`: a segmented Send / Receive / Two-way switcher hosting the old Stream, Receive and Duplex fragments), **Party** (`FileShareFragment`, the Phase 4 engine), **Surround** (`surround/SurroundFragment`, 1585 lines; `SurroundActivity` is still in the manifest) and **Settings**. New shared views are in `ui/` (`ConnectPanelView`, `InlineBannerView`, `PairingCodeView`). MainActivity (now about 5,450 lines) and every legacy fragment changed. **The E1-E4 / H1-H3 legacy-isolation rule in §4 no longer describes the code.** Treat it as historical until the user sets a new rule. The `cargoNdkBuild` hook now finds cargo and the NDK by itself (CARGO_HOME, local.properties, `ndk/28.2.13676358`, or the newest NDK).

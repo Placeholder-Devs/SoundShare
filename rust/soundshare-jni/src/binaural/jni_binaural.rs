@@ -64,10 +64,7 @@ impl BinauralSink for BinauralJniSink {
 
 impl BinauralJniSink {
     fn attach_shared_telemetry(&self, st: Arc<SharedTelemetry>) {
-        *self
-            .shared_tel
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = Some(st);
+        *self.shared_tel.lock().unwrap_or_else(|p| p.into_inner()) = Some(st);
     }
 
     fn teardown(&self) {
@@ -154,11 +151,8 @@ fn make_jni_sink(env: &mut JNIEnv, cb: &JObject) -> Result<Arc<BinauralJniSink>,
                             let active = st.active.load(Ordering::Acquire);
                             if active || was_active {
                                 was_active = active;
-                                let snap = st
-                                    .latest
-                                    .lock()
-                                    .unwrap_or_else(|p| p.into_inner())
-                                    .clone();
+                                let snap =
+                                    st.latest.lock().unwrap_or_else(|p| p.into_inner()).clone();
                                 dispatch_telemetry(
                                     &mut env,
                                     &gref,
@@ -392,7 +386,9 @@ pub extern "system" fn Java_com_example_soundshare_binaural_NativeBinauralEngine
             let _ = env.exception_clear();
             return ERR_INVALID_ARG;
         };
-        with_runtime(h, |rt| rt.load_hrir_pack(&pack_id, &pack_name, &bytes, order_hint))
+        with_runtime(h, |rt| {
+            rt.load_hrir_pack(&pack_id, &pack_name, &bytes, order_hint)
+        })
     })
 }
 
@@ -411,6 +407,7 @@ pub extern "system" fn Java_com_example_soundshare_binaural_NativeBinauralEngine
     ch_gains_8: JFloatArray,
     mute_mask: jint,
     solo_idx: jint,
+    bass_boost_db: jfloat,
 ) -> jint {
     binaural_guard(h, ERR_PANIC, || {
         let mut gains = [0.0f32; 8];
@@ -436,6 +433,7 @@ pub extern "system" fn Java_com_example_soundshare_binaural_NativeBinauralEngine
                 gains,
                 mute_mask,
                 solo_idx,
+                bass_boost_db,
             )
         })
     })
@@ -485,7 +483,9 @@ pub extern "system" fn Java_com_example_soundshare_binaural_NativeBinauralEngine
     _cls: JClass,
     h: jlong,
 ) -> jint {
-    binaural_guard(h, ERR_PANIC, || with_runtime(h, |rt| rt.clear_media_source()))
+    binaural_guard(h, ERR_PANIC, || {
+        with_runtime(h, |rt| rt.clear_media_source())
+    })
 }
 
 #[no_mangle]

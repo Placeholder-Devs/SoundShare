@@ -150,6 +150,23 @@ data class SpatialPoint(
 )
 
 /**
+ * Dolby category of one delivered Dolby Atmos element (Dolby Atmos Renderer guide, "Spatial
+ * coding"). Consumer streams (DD+JOC) carry 12-16 elements: every bed channel except the LFE is
+ * converted to an object with a fixed position at a canonical speaker coordinate, and those are
+ * combined with the moving objects.
+ */
+enum class AtmosElementKind {
+    /** Bed channel (channel-based content) converted to a static element at a speaker position. */
+    BED,
+
+    /** Object holding one position for the whole track, away from the bed speaker positions. */
+    STATIC_OBJECT,
+
+    /** Object with panning automation (moves through the room). */
+    DYNAMIC_OBJECT,
+}
+
+/**
  * Canonical Dolby Atmos OAMD 3D object state (ETSI TS 103 420):
  * - [x]: `0f` (Left wall) .. `1f` (Right wall), center `0.5f`
  * - [y]: `0f` (Front screen wall) .. `1f` (Back wall), listener center `0.5f`
@@ -162,9 +179,23 @@ data class AtmosObjectState(
     val z: Float,
     val size: Float = 0f,
     val gainDb: Float = 0f,
-    val isBed: Boolean = false,
+    val kind: AtmosElementKind = AtmosElementKind.DYNAMIC_OBJECT,
     val active: Boolean = true,
-)
+) {
+    val isBed: Boolean get() = kind == AtmosElementKind.BED
+
+    /**
+     * A moving object parked at the room origin. DD+JOC parks unused moving elements at
+     * `(0, 0, 0)`; drawn hollow, like the Dolby Renderer's transparent "no signal" objects.
+     */
+    val isIdle: Boolean
+        get() = kind == AtmosElementKind.DYNAMIC_OBJECT &&
+            x < IDLE_ORIGIN_EPSILON && y < IDLE_ORIGIN_EPSILON && z < IDLE_ORIGIN_EPSILON
+
+    private companion object {
+        const val IDLE_ORIGIN_EPSILON = 0.005f
+    }
+}
 
 data class AcousticObjectEstimate(
     val band: AcousticBand,
@@ -206,6 +237,8 @@ data class BinauralParams(
     val surround51Mapping: Surround51Mapping = Surround51Mapping.DUAL_SPREAD,
     val headroomDb: Float = -3f,
     val lfeGainDb: Float = 0f,
+    /** Low-shelf (100 Hz) bass boost on the binaural output, `0..12` dB. */
+    val bassBoostDb: Float = 0f,
     val mixer: ChannelMixerState = ChannelMixerState(),
 )
 

@@ -3,6 +3,7 @@ package com.example.soundshare.binaural
 import com.example.soundshare.ui.binaural.AcousticBand
 import com.example.soundshare.ui.binaural.AcousticObjectEstimate
 import com.example.soundshare.ui.binaural.AcousticRoomSnapshot
+import com.example.soundshare.ui.binaural.AtmosElementKind
 import com.example.soundshare.ui.binaural.AtmosObjectState
 import com.example.soundshare.ui.binaural.BinauralTelemetry
 import com.example.soundshare.ui.binaural.DolbyDecodeStatus
@@ -27,6 +28,11 @@ object BinauralTelemetryDecoder {
     const val OBJECT_RECORD_BYTES: Int = 24
     const val RECORD_TYPE_ATMOS: Int = 1
     const val RECORD_TYPE_ACOUSTIC: Int = 2
+
+    /** Atmos record flag bits: bit 0 active, bit 1 bed element, bit 2 static object. */
+    const val FLAG_BED: Int = 0x02
+    const val FLAG_STATIC_OBJECT: Int = 0x04
+
     const val SELF_CHECK_PAYLOAD_BYTES: Int = 20
 
     data class DecodedTelemetry(
@@ -187,7 +193,11 @@ object BinauralTelemetryDecoder {
                                 z = z,
                                 size = 0f,
                                 gainDb = gainDb,
-                                isBed = (flags and 0x02) != 0,
+                                kind = when {
+                                    (flags and FLAG_BED) != 0 -> AtmosElementKind.BED
+                                    (flags and FLAG_STATIC_OBJECT) != 0 -> AtmosElementKind.STATIC_OBJECT
+                                    else -> AtmosElementKind.DYNAMIC_OBJECT
+                                },
                                 active = (flags and 0x01) != 0,
                             ),
                         )

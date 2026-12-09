@@ -43,6 +43,7 @@ import androidx.compose.ui.util.lerp as lerpFloat
 import com.example.soundshare.ui.binaural.AcousticBand
 import com.example.soundshare.ui.binaural.AcousticObjectEstimate
 import com.example.soundshare.ui.binaural.AcousticRoomSnapshot
+import com.example.soundshare.ui.binaural.AtmosGlyph
 import com.example.soundshare.ui.binaural.ObjectTrackingSource
 import com.example.soundshare.ui.binaural.Room3DHudOptions
 import com.example.soundshare.ui.binaural.RoomCameraPreset
@@ -50,6 +51,10 @@ import com.example.soundshare.ui.binaural.RoomDimensions
 import com.example.soundshare.ui.binaural.RoomViewMode
 import com.example.soundshare.ui.binaural.SpatialPoint
 import com.example.soundshare.ui.binaural.Speaker71
+import com.example.soundshare.ui.binaural.atmosElementColor
+import com.example.soundshare.ui.binaural.dolbyMeterColor
+import com.example.soundshare.ui.binaural.glyph
+import com.example.soundshare.ui.binaural.visibleAtmosElements
 import com.example.soundshare.ui.theme.FigtreeFontFamily
 import com.example.soundshare.ui.theme.SoundShareColors
 import com.example.soundshare.ui.theme.SoundShareThemeTokens
@@ -145,8 +150,9 @@ fun Room3DCanvas(
     var trailNowMs by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     var trailRevision by remember { mutableIntStateOf(0) }
 
-    val activeAtmosObjects = remember(roomSnapshot.atmosObjects) {
-        roomSnapshot.atmosObjects.filter { !it.isBed && it.active }
+    // Bed elements stay visible until Mute Bed is on; objects always are.
+    val activeAtmosObjects = remember(roomSnapshot.atmosObjects, muteBedActive) {
+        roomSnapshot.atmosObjects.visibleAtmosElements(muteBedActive)
     }
     val isRealAtmosActive = roomSnapshot.trackingSource == ObjectTrackingSource.REAL_ATMOS_OAMD &&
         activeAtmosObjects.isNotEmpty() &&
@@ -197,10 +203,12 @@ fun Room3DCanvas(
         }
         val now = SystemClock.uptimeMillis()
         trailNowMs = now
-        val activeIds = activeAtmosObjects.mapTo(HashSet()) { it.objectId }
+        // Only moving objects leave trails; bed and static elements hold their position.
+        val movingObjects = activeAtmosObjects.filter { it.glyph() == AtmosGlyph.OBJECT }
+        val activeIds = movingObjects.mapTo(HashSet()) { it.objectId }
         val staleIds = atmosTrails.keys.filter { it !in activeIds }
         staleIds.forEach { atmosTrails.remove(it) }
-        activeAtmosObjects.forEach { obj ->
+        movingObjects.forEach { obj ->
             val worldPos = Room3DMath.mapAtmosOamdToRoom3D(obj, dims)
             val buffer = atmosTrails.getOrPut(obj.objectId) { TrailBuffer() }
             buffer.append(
@@ -443,7 +451,9 @@ fun Room3DCanvas(
         if (vw <= 1f || vh <= 1f) return@Canvas
 
         val cam = currentCamera
-        val subdueBedSpeakers = muteBedActive
+        // Speakers are the rendered output channels and show their real level. Under Mute Bed
+        // they carry only objects; the LFE carries bed content only (objects have no LFE access).
+        val lfeBedMuted = muteBedActive
 
         // 1. Studio backdrop gradient from theme tokens only.
         drawRect(
@@ -480,7 +490,6 @@ fun Room3DCanvas(
             channelRmsDb = channelRmsDb,
             mutedSpeakers = mutedSpeakers,
             soloSpeaker = soloSpeaker,
-            subdueActivity = subdueBedSpeakers,
             isPlaying = isPlaying,
             ambientPhase = ambientPhase,
             path = reusablePath,
@@ -488,7 +497,7 @@ fun Room3DCanvas(
 
         // 4. LFE floor sub-pulse ring around LFE cabinet base.
         val lfePos = speakerPositions.getValue(Speaker71.LFE)
-        val lfeMuted = subdueBedSpeakers ||
+        val lfeMuted = lfeBedMuted ||
             Speaker71.LFE in mutedSpeakers ||
             (soloSpeaker != null && soloSpeaker != Speaker71.LFE)
         val lfeChanDb = if (lfeMuted) -96f else channelRmsDb.getOrElse(Speaker71.LFE.channelIndex) { -96f }
@@ -556,6 +565,7 @@ fun Room3DCanvas(
             val boxSize = speakerSizes.getValue(speaker)
             val yaw = speakerYaws.getValue(speaker)
 
+            val subdueBedSpeakers = lfeBedMuted && speaker == Speaker71.LFE
             val isExplicitlyMuted = !subdueBedSpeakers && speaker in mutedSpeakers
             val isEffectivelyMuted = subdueBedSpeakers ||
                 isExplicitlyMuted ||
@@ -563,6 +573,7 @@ fun Room3DCanvas(
             val isSolo = !subdueBedSpeakers && soloSpeaker == speaker
             val rmsDb = if (subdueBedSpeakers) -96f else channelRmsDb.getOrElse(speaker.channelIndex) { -96f }
             val rmsLevel = if (isEffectivelyMuted) 0f else ((rmsDb + 60f) / 60f).coerceIn(0f, 1f)
+            val meterColor = dolbyMeterColor(rmsDb, colors)
             val isFiring = !subdueBedSpeakers &&
                 ((activeSpeakerMask and speaker.maskBit) != 0 || rmsDb > -52f) &&
                 !isEffectivelyMuted
@@ -605,7 +616,7 @@ fun Room3DCanvas(
                 subdueBedSpeakers -> colors.border.copy(alpha = 0.28f)
                 isExplicitlyMuted -> colors.ledError.copy(alpha = 0.65f)
                 isSolo -> colors.ledWarning.copy(alpha = 0.90f)
-                isFiring -> colors.ledSuccess.copy(alpha = 0.85f)
+                isFiring -> meterColor.copy(alpha = 0.85f)
                 isEffectivelyMuted -> colors.border.copy(alpha = 0.38f)
                 else -> colors.border.copy(alpha = 0.72f)
             }
@@ -632,8 +643,8 @@ fun Room3DCanvas(
                         }
                         isFiring -> {
                             val glowMix = (0.28f + 0.64f * rmsLevel).coerceIn(0.28f, 0.92f)
-                            fill = lerp(fill, colors.ledSuccess, glowMix)
-                            frontGlow = colors.ledSuccess.copy(alpha = (0.40f + 0.56f * rmsLevel).coerceIn(0f, 1f))
+                            fill = lerp(fill, meterColor, glowMix)
+                            frontGlow = meterColor.copy(alpha = (0.40f + 0.56f * rmsLevel).coerceIn(0f, 1f))
                         }
                         else -> {
                             frontGlow = colors.inkMuted.copy(alpha = 0.22f)
@@ -663,14 +674,16 @@ fun Room3DCanvas(
                 } else {
                     null
                 }
+                val glyph = obj.glyph()
                 val safeSize = if (obj.size.isFinite()) obj.size.coerceIn(0f, 1f) else 0f
-                val radiusM = (0.14f + 0.31f * safeSize) * roomScaleFor(dims)
+                val glyphScale = if (glyph == AtmosGlyph.BED) BED_MARKER_SCALE else 1f
+                val radiusM = (0.14f + 0.31f * safeSize) * roomScaleFor(dims) * glyphScale
                 val gainNorm = atmosGainNorm(obj.gainDb)
                 val objAlpha = atmosObjectAlpha(obj.gainDb)
                 val rawRadiusPx = radiusM * proj.scale
-                val screenR = rawRadiusPx.coerceIn(6.dp.toPx(), 48.dp.toPx())
-                val baseColor = atmosObjectColor(obj.objectId, colors)
-                val trailPoints = if (hudOptions.showTrails) {
+                val screenR = rawRadiusPx.coerceIn(4.dp.toPx(), 48.dp.toPx())
+                val baseColor = atmosElementColor(obj.kind, colors)
+                val trailPoints = if (hudOptions.showTrails && glyph == AtmosGlyph.OBJECT) {
                     atmosTrails[obj.objectId]?.activeVec3Trail(
                         nowMs = frameNowMs,
                         maxCount = maxTrailPointsToDraw,
@@ -692,6 +705,7 @@ fun Room3DCanvas(
                         energyNorm = gainNorm,
                         showInteractiveRing = false,
                         trailPoints = trailPoints,
+                        glyph = glyph,
                     ),
                 )
             }
@@ -827,6 +841,7 @@ private sealed interface ScenePrimitive {
         val energyNorm: Float,
         val showInteractiveRing: Boolean,
         val trailPoints: List<Vec3> = emptyList(),
+        val glyph: AtmosGlyph = AtmosGlyph.OBJECT,
     ) : ScenePrimitive
 }
 
@@ -1049,7 +1064,6 @@ private fun DrawScope.drawFrontAcousticScreen(
     channelRmsDb: FloatArray,
     mutedSpeakers: Set<Speaker71>,
     soloSpeaker: Speaker71?,
-    subdueActivity: Boolean,
     isPlaying: Boolean,
     ambientPhase: Float,
     path: Path,
@@ -1070,7 +1084,6 @@ private fun DrawScope.drawFrontAcousticScreen(
     val p3 = Room3DMath.project(bl, camera, vw, vh) ?: return
 
     fun frontEnergy(speaker: Speaker71): Float {
-        if (subdueActivity) return 0f
         val muted = speaker in mutedSpeakers || (soloSpeaker != null && soloSpeaker != speaker)
         if (muted) return 0f
         val db = channelRmsDb.getOrElse(speaker.channelIndex) { -96f }
@@ -1362,6 +1375,40 @@ private fun DrawScope.drawFloatingSphere(
         )
     }
 
+    when (sphere.glyph) {
+        AtmosGlyph.OBJECT -> Unit
+        AtmosGlyph.BED -> {
+            // Bed element: channel content pinned at its speaker position. A flat neutral ring,
+            // no glow, so the bed reads as part of the room rather than as a moving source.
+            drawCircle(color = bodyColor.copy(alpha = 0.14f * alpha), radius = r, center = Offset(cx, cy))
+            drawCircle(
+                color = bodyColor.copy(alpha = 0.62f * alpha),
+                radius = r,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.3.dp.toPx()),
+            )
+            return
+        }
+        AtmosGlyph.IDLE_OBJECT -> {
+            // Moving object parked while unused: transparent fill, like a Dolby Renderer object
+            // with no signal.
+            drawCircle(
+                color = bodyColor.copy(alpha = 0.55f * alpha),
+                radius = r,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.2.dp.toPx()),
+            )
+            return
+        }
+        AtmosGlyph.STATIC_OBJECT -> drawCircle(
+            // Static object: an object (yellow) that holds still; the outer ring marks it as fixed.
+            color = bodyColor.copy(alpha = 0.7f * alpha),
+            radius = r * 1.32f,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.2.dp.toPx()),
+        )
+    }
+
     val bloomRadius = r * (1.85f + 0.35f * sphere.energyNorm)
     drawCircle(
         brush = Brush.radialGradient(
@@ -1502,18 +1549,6 @@ private fun atmosGainNorm(gainDb: Float): Float {
 private fun atmosObjectAlpha(gainDb: Float): Float =
     (0.38f + 0.62f * atmosGainNorm(gainDb)).coerceIn(0.38f, 1f)
 
-private fun atmosObjectColor(objectId: Int, colors: SoundShareColors): Color {
-    val paletteIndex = ((objectId % 6) + 6) % 6
-    return when (paletteIndex) {
-        0 -> colors.ledSuccess
-        1 -> colors.ledWarning
-        2 -> colors.inkPeak
-        3 -> lerp(colors.ledSuccess, colors.inkPeak, 0.45f)
-        4 -> lerp(colors.ledWarning, colors.inkPeak, 0.45f)
-        else -> lerp(colors.ledSuccess, colors.ledWarning, 0.50f)
-    }
-}
-
 private fun bandColorFor(band: AcousticBand, colors: SoundShareColors): Color = when (band) {
     AcousticBand.VOCAL_MID -> colors.inkPeak
     AcousticBand.PRESENCE -> colors.inkPrimary
@@ -1537,3 +1572,4 @@ private const val ORBIT_SENSITIVITY = 0.0072f
 private const val OBJECT_DRAG_FLOOR_Y = 1.2f
 private const val REDUCED_MOTION_TRAIL_SAMPLES = 4
 private const val MAX_TRAIL_JUMP_WIDTH_RATIO = 0.30f
+private const val BED_MARKER_SCALE = 0.72f

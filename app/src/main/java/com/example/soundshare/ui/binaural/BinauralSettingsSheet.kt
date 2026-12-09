@@ -112,6 +112,8 @@ private const val HEADROOM_MIN_DB = -18f
 private const val HEADROOM_MAX_DB = 6f
 private const val LFE_MIN_DB = -12f
 private const val LFE_MAX_DB = 6f
+private const val BASS_BOOST_MIN_DB = 0f
+private const val BASS_BOOST_MAX_DB = 12f
 private const val MIXER_METER_FLOOR_DB = -60f
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -614,6 +616,13 @@ private fun AudioAndMappingSection(
             valueRange = LFE_MIN_DB..LFE_MAX_DB,
             onValueChange = callbacks.onLfeGainChange,
         )
+        Spacer(modifier = Modifier.height(spacing.sm))
+        SheetSliderRow(
+            label = stringResource(R.string.binaural_bass_boost_label),
+            value = state.params.bassBoostDb,
+            valueRange = BASS_BOOST_MIN_DB..BASS_BOOST_MAX_DB,
+            onValueChange = callbacks.onBassBoostChange,
+        )
 
         Spacer(modifier = Modifier.height(spacing.gap))
         HairlineDivider()
@@ -899,12 +908,6 @@ private fun HrirProfilesAndSelfCheckSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) colors.ledSuccess else colors.border),
-                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

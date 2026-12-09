@@ -282,6 +282,11 @@ pub struct BinauralParams {
     pub channel_gains_db: [f32; 8],
     pub mute_mask: u8,
     pub solo_channel: Option<u8>,
+    /// Low-shelf bass boost on the binaural output in dB (`0..=12`).
+    pub bass_boost_db: f32,
+    /// Apply the fixed 10 m x 10 m room distance model (per-speaker delay + level) in the 7.1
+    /// spatial modes (`Native71`, `Upmix71`). See [`super::room`].
+    pub room_distance_model: bool,
 }
 
 impl Default for BinauralParams {
@@ -296,6 +301,8 @@ impl Default for BinauralParams {
             channel_gains_db: [0.0; 8],
             mute_mask: 0,
             solo_channel: None,
+            bass_boost_db: 0.0,
+            room_distance_model: true,
         }
     }
 }
